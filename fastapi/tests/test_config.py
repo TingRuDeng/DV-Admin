@@ -158,3 +158,95 @@ class TestConfig:
             "version": "1.0.0",
             "docs": "/api/swagger/",
         }
+
+
+class TestPostgresqlConfiguration:
+    """PostgreSQL URL 与 asyncpg 连接池契约。"""
+
+    @pytest.mark.parametrize(
+        "database_url",
+        [
+            "postgres://user:pass@postgres:5432/dv_admin",
+            "postgresql://user:pass@postgres:5432/dv_admin",
+            "postgresql+asyncpg://user:pass@postgres:5432/dv_admin",
+        ],
+    )
+    def test_postgres_urls_are_detected_and_normalized(self, database_url):
+        """三种 PostgreSQL URL 都归一为 postgres:// 并交给 asyncpg。"""
+        from app.core.config import Settings
+
+        configured = Settings(
+            _env_file=None,
+            APP_ENV="testing",
+            SECRET_KEY="test-secret",
+            DEFAULT_PASSWORD="ChangeMe!2026",
+            DATABASE_URL=database_url,
+        )
+
+        assert configured.is_postgres is True
+        assert configured.is_mysql is False
+        credentials = configured.tortoise_orm_config["connections"]["default"][
+            "credentials"
+        ]
+        assert credentials["min_size"] == 1
+        assert credentials["max_size"] == 10
+        assert "minsize" not in credentials
+        assert "maxsize" not in credentials
+
+    def test_postgres_pool_uses_asyncpg_size_keys(self):
+        """连接池参数遵循 asyncpg 的 min_size/max_size 契约。"""
+        from app.core.config import Settings
+
+        configured = Settings(
+            _env_file=None,
+            APP_ENV="testing",
+            SECRET_KEY="test-secret",
+            DEFAULT_PASSWORD="ChangeMe!2026",
+            DATABASE_URL="postgresql://user:pass@postgres:5432/dv_admin",
+            DATABASE_MIN_CONNECTIONS=2,
+            DATABASE_MAX_CONNECTIONS=8,
+        )
+        connection = configured.tortoise_orm_config["connections"]["default"]
+
+        assert connection["engine"] == "tortoise.backends.asyncpg"
+        assert connection["credentials"]["min_size"] == 2
+        assert connection["credentials"]["max_size"] == 8
+
+    def test_mysql_pool_uses_aiomysql_size_keys(self):
+        """MySQL 连接池继续使用 aiomysql 的 minsize/maxsize 契约。"""
+        from app.core.config import Settings
+
+        configured = Settings(
+            _env_file=None,
+            APP_ENV="testing",
+            SECRET_KEY="test-secret",
+            DEFAULT_PASSWORD="ChangeMe!2026",
+            DATABASE_URL="mysql://user:pass@mysql:3306/dv_admin",
+            DATABASE_MIN_CONNECTIONS=2,
+            DATABASE_MAX_CONNECTIONS=8,
+        )
+        credentials = configured.tortoise_orm_config["connections"]["default"][
+            "credentials"
+        ]
+
+        assert configured.is_postgres is False
+        assert configured.is_mysql is True
+        assert credentials["minsize"] == 2
+        assert credentials["maxsize"] == 8
+        assert "min_size" not in credentials
+        assert "max_size" not in credentials
+
+    def test_sqlite_is_not_postgres(self):
+        """SQLite 不应被识别为 PostgreSQL。"""
+        from app.core.config import Settings
+
+        configured = Settings(
+            _env_file=None,
+            APP_ENV="testing",
+            SECRET_KEY="test-secret",
+            DEFAULT_PASSWORD="ChangeMe!2026",
+            DATABASE_URL="sqlite://./test.db",
+        )
+
+        assert configured.is_postgres is False
+        assert configured.is_sqlite is True

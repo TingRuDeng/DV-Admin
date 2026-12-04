@@ -1,0 +1,84 @@
+"""Verify the controlled Nginx template renderer without a host Nginx install."""
+
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE = ROOT / "deploy/nginx/nginx.conf.template"
+RENDERER = ROOT / "deploy/nginx/render-nginx-conf.sh"
+
+
+def render(trusted_proxy_cidrs: str) -> subprocess.CompletedProcess[str]:
+    with tempfile.TemporaryDirectory(prefix="dv-nginx-render-") as directory:
+        output = Path(directory) / "default.conf"
+        environment = {
+            **os.environ,
+            "NGINX_TEMPLATE": str(TEMPLATE),
+            "NGINX_OUTPUT": str(output),
+            "NGINX_VALIDATE": "0",
+            "TRUSTED_PROXY_CIDRS": trusted_proxy_cidrs,
+        }
+        result = subprocess.run(
+            [shutil.which("sh") or "sh", str(RENDERER)],
+            env=environment,
+            text=True,
+            capture_output=True,
+            timeout=30,
+        )
+        rendered = output.read_text() if output.exists() else ""
+        return subprocess.CompletedProcess(
+            result.args, result.returncode, rendered, result.stderr
+        )
+
+
+class NginxRenderTests(unittest.TestCase):
+    def test_empty_trusted_cidrs_force_connection_scheme(self):
+        result = render("")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("geo $trusted_proxy {", result.stdout)
+        self.assertIn("default 0;", result.stdout)
+        self.assertNotIn(" 1;", result.stdout.split("geo $trusted_proxy {", 1)[1])
+        self.assertIn("map $trusted_proxy $forwarded_proto", result.stdout)
+        self.assertIn("default $scheme;", result.stdout)
+        self.assertIn("1       $upstream_forwarded_proto;", result.stdout)
+
+    def test_configured_cidrs_only_trust_matching_proxies(self):
+        result = render("10.0.0.0/8, 192.168.0.0/16")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("    10.0.0.0/8 1;", result.stdout)
+        self.assertIn("    192.168.0.0/16 1;", result.stdout)
+
+    def test_space_separated_cidrs_are_supported(self):
+        result = render("172.16.0.0/12 2001:db8::/32")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("    172.16.0.0/12 1;", result.stdout)
+        self.assertIn("    2001:db8::/32 1;", result.stdout)
+
+    def test_api_media_and_spa_routes_are_preserved(self):
+        result = render("10.0.0.0/8")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("location /api/ {", result.stdout)
+        self.assertIn("proxy_pass http://api:8000;", result.stdout)
+        self.assertIn("location ^~ /media/ {", result.stdout)
+        self.assertIn("alias /data/media/;", result.stdout)
+        self.assertIn("try_files $uri $uri/ /index.html;", result.stdout)
+        self.assertIn("location /ws/ {", result.stdout)
+
+    def test_invalid_cidr_is_rejected(self):
+        result = render("10.0.0.0/8;include")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("非法字符", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+
+if __name__ == "__main__":
+    unittest.main()

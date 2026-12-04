@@ -44,6 +44,15 @@ class LiveResponse(BaseModel):
     timestamp: str
 
 
+def database_type() -> str:
+    """按实际驱动上报数据库类型，避免把 PostgreSQL 误报为 MySQL。"""
+    if settings.is_sqlite:
+        return "sqlite"
+    if settings.is_postgres:
+        return "postgresql"
+    return "mysql"
+
+
 async def check_database() -> dict[str, Any]:
     """
     检查数据库连接状态
@@ -54,21 +63,18 @@ async def check_database() -> dict[str, Any]:
     try:
         # 使用 Tortoise ORM 执行简单查询测试连接
         conn = Tortoise.get_connection("default")
-        if settings.is_sqlite:
-            await conn.execute_query("SELECT 1")
-        else:
-            await conn.execute_query("SELECT 1")
+        await conn.execute_query("SELECT 1")
 
         return {
             "status": "healthy",
-            "type": "sqlite" if settings.is_sqlite else "mysql",
+            "type": database_type(),
             "message": "数据库连接正常",
         }
     except Exception as e:
         logger.error(f"数据库连接检查失败: {e}")
         return {
             "status": "unhealthy",
-            "type": "sqlite" if settings.is_sqlite else "mysql",
+            "type": database_type(),
             "message": "数据库连接不可用",
         }
 

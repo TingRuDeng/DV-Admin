@@ -107,7 +107,7 @@ DV-Admin 采用前后端分离架构，支持两种后端实现（Django 和 Fas
 ┌─────────────────────────────────────────────────────────────┐
 │                     数据存储层                               │
 │  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐   │
-│  │   MySQL 8.0   │  │  Redis 6.x    │  │   SQLite      │   │
+│  │ PostgreSQL 16 │  │  Redis 7.x    │  │   SQLite      │   │
 │  │   (生产环境)   │  │  (缓存/会话)  │  │  (开发环境)   │   │
 │  └───────────────┘  └───────────────┘  └───────────────┘   │
 └─────────────────────────────────────────────────────────────┘
@@ -659,9 +659,9 @@ CHANNEL_LAYERS = {
                          │
                     ┌────┴────┐
                     ▼         ▼
-               ┌────────┐ ┌────────┐
-               │ MySQL  │ │ Redis  │
-               └────────┘ └────────┘
+               ┌────────────┐ ┌────────┐
+               │PostgreSQL16│ │ Redis  │
+               └────────────┘ └────────┘
 ```
 
 ### 媒体与头像
@@ -672,17 +672,24 @@ CHANNEL_LAYERS = {
 ### Compose 模板
 
 生产持久化使用 `deploy/compose.production.yml` 加且仅加一个 `compose.django.yml` / `compose.fastapi.yml`。
+`postgres:16-alpine` 与 `redis:7-alpine` 只加入内部网络，不发布宿主机端口；API 也不直接暴露端口，只由前端 Nginx 同源接入。
+Nginx 镜像由 `deploy/frontend/Dockerfile` 多阶段构建：Node 24 构建 `frontend/dist`，Nginx 托管 SPA、`/api/`、`/ws/`、`/media/` 和健康探针。
+前端生产配置 `VITE_APP_BASE_API=''`，浏览器直接请求 `/api/v1/...`；Nginx `proxy_pass http://api:8000;` 不带末尾斜杠，保留完整 API 前缀。
+前端 Nginx 仅在 `TRUSTED_PROXY_CIDRS` 命中的上游代理网段采信 `X-Forwarded-Proto`，其他来源一律回退连接协议；后端仅在 `TRUSTED_PROXY_IPS` 命中的代理来源还原 `http/https`，否则 fail-closed。两端都按 `ALLOWED_HOSTS` 校验 Host，FastAPI 使用严格 Host 中间件并在非法 Host 时返回 400，不依赖 Starlette 默认实现。
+
 API 的 `/data/media` 为持久卷读写挂载，Nginx 同路径只读；Django `MEDIA_ROOT` 支持环境覆盖，开发默认不变。
 旧文件不会自动移动，发布前按 [媒体部署与回退](MEDIA_DEPLOYMENT.md) 备份、复制和逐文件校验，保持现有 URL/相对标识与数据库不变。
 
 生产后端镜像由 `backend/docker/Dockerfile` 和 `fastapi/docker/Dockerfile` 构建；
 `deploy/runtime-versions.json` 登记 Python 3.11 多架构摘要与 uv 版本/摘要，CI 使用同一 uv 版本，保留 FastAPI Python 3.10 源码兼容门禁。
 完整 `pyproject.toml`、`uv.lock`、README 和包数据参与 `uv sync --frozen --no-dev --no-editable`；运行层仅安装 wheel，不依赖源码挂载或 editable 链接，以 UID/GID 10001 运行。
+两端镜像入口先以非覆盖方式初始化 `${MEDIA_ROOT}/avatar/default.png`，再 `exec` 原 CMD；迁移与种子导入只由独立 Compose 服务执行。
 Django 镜像提供现有 WSGI/Gunicorn 入口，不代表 Channels/WebSocket 的 ASGI 部署已验收。
 参考 [uv 官方 Docker 指南](https://docs.astral.sh/uv/guides/integration/docker/)。
 
-`python3 scripts/verify_production_images.py` 实际构建两端镜像，使用临时卷和独立 Redis，验证非 root、包数据、无开发依赖、离线 Redis 下迁移、生产启动、Docker 探针、Redis 故障 503 与恢复。
-该测试还验证真实 Nginx 上传/读取、只读挂载及 API 容器替换后文件保留；不挂载开发库或真实媒体，不证明生产 MySQL 并发行为。镜像/数据库升级仍需独立发布验收。
+Django 生产迁移在临时 PostgreSQL 16 上以无 Redis 方式先执行 `migrate --env pro`，再由 `ops` profile 的一次性 `init-data` 服务执行 `bootstrap_seed --env pro`；该命令仅在空业务库或显式 `--force` 时导入 `backend/init_data.json`，并在 PostgreSQL 上重排自增序列。
+`python3 scripts/verify_production_images.py` 实际构建两端镜像，使用临时 PostgreSQL 16、媒体卷和独立 Redis，验证非 root、包数据、无开发依赖、离线 Redis 下迁移、生产启动、Docker 探针、Redis 故障 503 与恢复。
+该测试还验证真实 Nginx SPA 回退、默认头像、上传/读取、只读挂载、`/api/v1/` 透传、伪造 `Host` 返回 400、伪造 `X-Forwarded-Proto` 被忽略，以及 API 容器替换后文件保留；不挂载开发库或真实媒体，不证明所有 PostgreSQL 锁组合或生产并发行为。镜像/数据库升级仍需独立发布验收。
 
 仓库根目录提供 `compose.yaml` 作为本地容器化联调和预部署模板：
 

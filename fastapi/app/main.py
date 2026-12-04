@@ -29,6 +29,10 @@ from app.core.exceptions import (
 )
 from app.core.redis import redis_manager
 from app.middleware import RequestLoggingMiddleware, SlowQueryMiddleware
+from app.middleware.proxy import (
+    TrustedForwardedProtoMiddleware,
+    TrustedHostMiddleware,
+)
 from app.utils.logger import setup_logger
 
 API_DOCS_CONFIG: dict[str, str | None] = {
@@ -145,6 +149,10 @@ def create_app() -> FastAPI:
         log_response_body=False,
         max_body_length=1000,
     )
+
+    # 最后注册的中间件位于栈最外层：先拦非法 Host，再还原受信代理协议。
+    app.add_middleware(TrustedForwardedProtoMiddleware)
+    app.add_middleware(TrustedHostMiddleware)
 
     # 挂载静态文件目录
     import os

@@ -25,7 +25,11 @@ from drf_admin.settings_helpers import (
     build_rest_framework_config,
     build_simple_jwt_config,
     build_white_list,
+    is_production_environment,
+    resolve_db_conn_max_age,
     validate_oidc_startup,
+    validate_production_backends,
+    validate_production_configuration,
 )
 
 # 初始化 django-environ
@@ -37,7 +41,8 @@ BASE_DIR = Path(__file__).resolve().parent
 # 确定当前环境，默认为开发环境
 environment = os.environ.get("ENVIRONMENT", "dev")
 ENVIRONMENT = environment
-# 根据环境读取对应的 .env 文件
+IS_PRODUCTION = is_production_environment(environment)
+# 根据环境读取对应的 .env 文件；生产环境允许纯环境变量运行
 if environment == "dev":
     env_file = (BASE_DIR.parent / ".env.dev").resolve()
 elif environment == "pro":
@@ -45,18 +50,16 @@ elif environment == "pro":
 else:
     env_file = (BASE_DIR.parent / f".env.{environment}").resolve()
 
-# 确保文件存在
 if Path(env_file).exists():
     env.read_env(env_file)
-else:
+elif not IS_PRODUCTION:
+    # 非生产环境保留磁盘配置文件契约，避免开发/测试配置来源不清。
     raise FileNotFoundError(f"警告: 未找到环境变量文件: {env_file}")
 
 # 必须在加载 .env 之后读取：read_env 只补齐进程环境里没有的变量，进程环境仍然优先
 TRUSTED_PROXY_IPS = env.str("TRUSTED_PROXY_IPS", default="")
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env.str("SECRET_KEY")
-
+SECRET_KEY = env.str("SECRET_KEY", default="")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool("DEBUG")
 
@@ -64,7 +67,24 @@ DEBUG = env.bool("DEBUG")
 ENABLE_SWAGGER = env.bool("ENABLE_SWAGGER", default=False)
 SWAGGER_USE_COMPAT_RENDERERS = False
 
-ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
+DATABASE_URL = env.str("DATABASE_URL", default="")
+REDIS_HOST = env.str("REDIS_HOST", default="")
+REDIS_PORT = env.int("REDIS_PORT", default=None)
+
+if IS_PRODUCTION:
+    validate_production_configuration(
+        secret_key=SECRET_KEY,
+        allowed_hosts=ALLOWED_HOSTS,
+        database_url=DATABASE_URL,
+        redis_host=REDIS_HOST,
+        redis_port=REDIS_PORT,
+    )
+else:
+    if not SECRET_KEY:
+        raise ValueError("SECRET_KEY 未配置")
+    if not ALLOWED_HOSTS:
+        raise ValueError("ALLOWED_HOSTS 未配置")
 
 # Application definition
 
@@ -105,6 +125,8 @@ EXTRA_INSTALLED_APPS = [
 INSTALLED_APPS.extend(EXTRA_INSTALLED_APPS)
 
 MIDDLEWARE = [
+    # 最先读取受信代理协议，其他中间件随后才能看到正确的 scheme。
+    "drf_admin.utils.proxy_middleware.TrustedForwardedProtoMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -167,11 +189,13 @@ WSGI_APPLICATION = "drf_admin.wsgi.application"
 DATABASES = {
     "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR}/db.sqlite3")  # 默认为 SQLite
 }
+DATABASES["default"]["CONN_MAX_AGE"] = resolve_db_conn_max_age(
+    DATABASES["default"].get("ENGINE", ""),
+    env.int("DB_CONN_MAX_AGE", default=None),
+)
 
 # Redis configuration
 REDIS_PWD = env.str("REDIS_PWD", "")
-REDIS_HOST = env.str("REDIS_HOST", "")
-REDIS_PORT = env.int("REDIS_PORT", None)
 REDIS_STR = build_redis_auth_segment(REDIS_PWD)
 
 # 如果能获取到Redis配置，则使用Redis缓存；否则使用本地缓存
@@ -267,6 +291,8 @@ ASGI_APPLICATION = "drf_admin.routing.application"
 # django-channels配置 - 直接读取配置文件中的Redis配置
 # 如果能获取到Redis配置，则使用Redis作为Channel Layer后端；否则使用内存后端
 CHANNEL_LAYERS = build_channel_layers(REDIS_HOST, REDIS_PORT, REDIS_STR, SECRET_KEY)
+if IS_PRODUCTION:
+    validate_production_backends(CACHES, CHANNEL_LAYERS)
 
 # simpleui配置项
 SIMPLEUI_HOME_INFO = False  # 设置admin站点不显示simpleui的git页

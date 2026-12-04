@@ -97,32 +97,23 @@ FastAPI Uvicorn，使用隔离数据库和临时上传目录。日常前端 Mock
 
 ## 项目部署
 
-执行 `pnpm run build` 命令后，项目将被打包并生成 `dist` 目录。接下来，将 `dist` 目录下的文件上传到服务器 `/usr/share/nginx/html` 目录下，并配置 Nginx 进行反向代理。
+生产推荐直接使用仓库根的 `deploy/` 编排：`deploy/frontend/Dockerfile` 在 Node 24 + pnpm 构建阶段生成 `dist`，运行阶段由 `nginx:alpine` 托管，并由 `deploy/nginx/render-nginx-conf.sh` 在启动前生成最终配置。
 
 ```bash
+# 本地构建检查
 pnpm run build
+
+# 仓库根执行：Django 主用生产编排
+docker compose --env-file deploy/.env.example \
+  -f deploy/compose.production.yml -f deploy/compose.django.yml up -d --build
 ```
 
-以下是 Nginx 的配置示例：
+`frontend/.env.production` 使用同源直通：
 
-```nginx
-server {
-    listen      80;
-    server_name localhost;
-
-    location / {
-        root   /usr/share/nginx/html;
-        index  index.html index.htm;
-    }
-
-    # 反向代理配置
-    location /prod-api/ {
-        proxy_pass http://api.xxxx.com/;
-    }
-
-    # 后端返回 /media/... 相对路径时需要同源转发
-    location /media/ {
-        proxy_pass http://api.xxxx.com/media/;
-    }
-}
+```dotenv
+VITE_APP_BASE_API=''
 ```
+
+浏览器直接请求 `/api/v1/...`，Nginx 以不带末尾斜杠的 `proxy_pass http://api:8000;` 原样转发。不要改成 `/api`，否则会拼出 `/api/api/v1/...`；旧的 `/prod-api/` 前缀已不再使用。
+
+Nginx 模板同时托管 SPA 深链接、`/api/`、`/ws/`、`/media/` 和健康探针。仅 `TRUSTED_PROXY_CIDRS` 命中的上游代理网段可以覆盖 `X-Forwarded-Proto`，直连客户端的伪造协议头会被忽略。完整模板见 `deploy/nginx/nginx.conf.template`。

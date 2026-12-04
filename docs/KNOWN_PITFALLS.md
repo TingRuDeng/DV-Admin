@@ -125,25 +125,44 @@ uv run python manage.py migrate --env dev
 
 ---
 
-### 陷阱 4：SQLite 到 MySQL 迁移
+### 陷阱 4：SQLite 到生产数据库迁移
 
 **问题描述：**
-开发环境使用 SQLite，生产环境使用 MySQL，迁移时出现数据类型不兼容。
+开发环境使用 SQLite，生产环境使用 PostgreSQL 16（或兼容的 MySQL 8），迁移时出现数据类型、约束或序列不兼容。
 
 **常见问题：**
-- SQLite 的 `BOOLEAN` 在 MySQL 中是 `TINYINT(1)`
-- SQLite 的 `JSON` 字段处理方式不同
-- 自增主键起始值不同
+- SQLite 的 `BOOLEAN` 在 MySQL 中是 `TINYINT(1)`，PostgreSQL 使用原生 `boolean`
+- SQLite 的 `JSON` 字段处理方式与 PostgreSQL `jsonb` 或 MySQL `JSON` 不同
+- 自增主键起始值不同；PostgreSQL 显式主键导入后序列不会自动追上最大值
+- PostgreSQL 与 MySQL 的锁等待、唯一约束和事务可见性行为不能互相外推
 
 **解决方案：**
 1. 使用 Django 的 `dumpdata` 和 `loaddata` 导出导入数据
-2. 检查 SQL 兼容性
-3. 在 MySQL 环境下重新运行测试
-4. 如果通过 MCP 直连本地 SQLite 开发库排查问题，记得它只反映开发环境数据，不应直接据此判断生产 MySQL 的查询、锁或字段行为
+2. 检查 SQL 兼容性，优先在目标 PostgreSQL 16 容器内跑核心测试
+3. 在 PostgreSQL 环境下重新运行测试
+4. 如果通过 MCP 直连本地 SQLite 开发库排查问题，记得它只反映开发环境数据，不应直接据此判断生产 PostgreSQL 的查询、锁或字段行为
+5. 显式主键种子导入后执行 `bootstrap_seed` 的序列同步，或在 PostgreSQL 上单独运行 `sqlsequencereset`
 
 ---
 
-### 陷阱 4.1：FastAPI 迁移基线被自动建表掩盖
+### 陷阱 4.1：显式主键种子导致 PostgreSQL 主键冲突
+
+**问题描述：**
+`init_data.json` 为权限、角色、用户指定固定主键，`loaddata` 不会推进 PostgreSQL 自增序列。随后新增用户或权限时，数据库仍从 `1` 开始分配主键，触发 `duplicate key value violates unique constraint`。
+
+**已验证事实：**
+- Django 的 `sequence_reset_sql(no_style(), apps.get_models())` 会按每张表当前最大主键重排序列。
+- `bootstrap_seed` 在 `connection.vendor == "postgresql"` 时执行该语句，SQLite 上跳过。
+- 该命令只允许空业务库导入；已有用户或权限记录时必须显式 `--force`，避免重复种子覆盖初始化数据。
+
+**解决方案：**
+1. 生产初始化使用 `deploy/compose.django.yml` 的 `ops` profile：`docker compose ... --profile ops run --rm init-data`。
+2. 手工导入时运行 `uv run python manage.py bootstrap_seed --env pro`，不要直接 `loaddata` 后继续写入。
+3. 发现冲突时先备份，再执行 `uv run python manage.py sqlsequencereset system oauth --env pro` 并应用输出 SQL。
+
+---
+
+### 陷阱 4.2：FastAPI 迁移基线被自动建表掩盖
 
 **问题描述：**
 开发环境通过 `generate_schemas()` 能正常启动，但模型变更没有对应版本化迁移，部署到既有数据库后出现字段、索引或约束漂移。
@@ -844,9 +863,10 @@ server {
         root /usr/share/nginx/html;
         try_files $uri $uri/ /index.html;
     }
-    
-    location /prod-api/ {
-        proxy_pass http://backend:8769/;
+
+    # 同源直通：浏览器请求 /api/v1/...，proxy_pass 不带末尾斜杠
+    location /api/ {
+        proxy_pass http://backend:8769;
     }
 
     location ^~ /media/ {
@@ -854,6 +874,8 @@ server {
     }
 }
 ```
+
+生产入口统一使用 `deploy/nginx/nginx.conf.template` 渲染出的配置，前端 `VITE_APP_BASE_API=''`；不要再配置旧 `/prod-api/` 前缀，也不要写成 `/api`，否则会拼出 `/api/api/v1/...`。
 
 `location` 和 `alias` 的末尾都保留 `/`，例如 `/media/files/1/a.txt` 应映射为
 `/data/media/files/1/a.txt`。不要将项目根目录或配置目录作为媒体目录公开。

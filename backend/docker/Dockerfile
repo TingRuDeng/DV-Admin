@@ -14,12 +14,17 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /usr/local/bin/uv /usr/local/bin/uv
 COPY manage.py ./manage.py
-COPY docker/production.env /opt/venv/lib/python3.11/site-packages/.env.pro
+COPY init_data.json ./init_data.json
+COPY drf_admin/media/avatar/default.png ./assets/default-avatar.png
+COPY docker/bootstrap_default_media.py ./docker/bootstrap_default_media.py
+COPY docker/entrypoint.sh ./docker/entrypoint.sh
 RUN groupadd -g 10001 appgroup && useradd -u 10001 -g appgroup appuser \
     && mkdir -p /opt/venv/lib/python3.11/site-packages/logs /data/db /data/media \
+    && chmod 0755 /app/docker/entrypoint.sh /app/docker/bootstrap_default_media.py \
     && chown 10001:10001 /opt/venv/lib/python3.11/site-packages/logs /data/db /data/media
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=6s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=5)" || exit 1
+ENTRYPOINT ["/app/docker/entrypoint.sh"]
 CMD ["gunicorn", "drf_admin.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-", "--error-logfile", "-"]

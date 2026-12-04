@@ -15,11 +15,16 @@ ENV PATH="/opt/venv/bin:$PATH" VIRTUAL_ENV=/opt/venv UPLOAD_DIR=/data/media \
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /usr/local/bin/uv /usr/local/bin/uv
+COPY docker/default-avatar.png ./assets/default-avatar.png
+COPY docker/bootstrap_default_media.py ./docker/bootstrap_default_media.py
+COPY docker/entrypoint.sh ./docker/entrypoint.sh
 RUN groupadd -g 10001 appgroup && useradd -u 10001 -g appgroup appuser \
     && mkdir -p /app/uploads /app/logs /data/db /data/media \
+    && chmod 0755 /app/docker/entrypoint.sh /app/docker/bootstrap_default_media.py \
     && chown 10001:10001 /app/uploads /app/logs /data/db /data/media
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=6s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=5)" || exit 1
+ENTRYPOINT ["/app/docker/entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4", "--no-proxy-headers"]

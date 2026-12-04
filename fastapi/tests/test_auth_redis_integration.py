@@ -76,7 +76,7 @@ async def test_refresh_preserves_session_age_for_later_revocation(monkeypatch):
         app.include_router(session.router)
         app.add_exception_handler(APIException, api_exception_handler)
         try:
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
                 response = await client.post("/refresh-token/", json={"refreshToken": refresh})
                 assert response.status_code == 200
                 tokens = response.json()["data"]

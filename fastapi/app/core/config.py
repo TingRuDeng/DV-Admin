@@ -16,6 +16,8 @@ from app.core.oidc_policy import DEFAULT_SCOPES, settings_errors
 from app.core.password_policy import validate_bounds
 from app.core.security_validator import SecurityValidator
 
+DEFAULT_ALLOWED_HOSTS = "localhost,127.0.0.1"
+
 
 class Settings(BaseSettings):
     """应用配置类"""
@@ -87,6 +89,7 @@ class Settings(BaseSettings):
         default="http://localhost:9527,http://127.0.0.1:9527",
         alias="ALLOWED_ORIGINS",
     )
+    allowed_hosts_str: str = Field(default=DEFAULT_ALLOWED_HOSTS, alias="ALLOWED_HOSTS")
 
     # 文件上传配置
     max_upload_size: int = Field(
@@ -116,6 +119,8 @@ class Settings(BaseSettings):
     def model_post_init(self, __context) -> None:
         """模型初始化后的验证"""
         validate_bounds(self.password_min_length, self.password_max_length)
+        if self.is_production and not self.allowed_hosts:
+            raise ValueError("生产环境必须设置非空的 ALLOWED_HOSTS")
         oidc_errors = self.oidc_config_errors
         if oidc_errors and self.is_production:
             # 生产环境启用单点登录但配置不完整时拒绝启动，而不是只打印警告。
@@ -174,6 +179,22 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.allowed_origins_str.split(",") if origin.strip()]
 
     @property
+    def allowed_hosts(self) -> list[str]:
+        """解析 Host 白名单；非生产默认值额外兼容 TestClient 的 testserver。"""
+        hosts = [
+            host.strip().lower()
+            for host in self.allowed_hosts_str.split(",")
+            if host.strip()
+        ]
+        if (
+            not self.is_production
+            and self.allowed_hosts_str == DEFAULT_ALLOWED_HOSTS
+            and "testserver" not in hosts
+        ):
+            hosts.append("testserver")
+        return hosts
+
+    @property
     def effective_secret_key(self) -> str:
         """获取实际使用的密钥（可能是环境变量设置的或自动生成的）"""
         if self._actual_secret_key:
@@ -190,6 +211,13 @@ class Settings(BaseSettings):
     def is_mysql(self) -> bool:
         """是否使用 MySQL 数据库"""
         return self.database_url.startswith(("mysql://", "mysql+aiomysql://"))
+
+    @property
+    def is_postgres(self) -> bool:
+        """是否使用 PostgreSQL 数据库"""
+        return self.database_url.lower().startswith(
+            ("postgres://", "postgresql://", "postgresql+asyncpg://")
+        )
 
     @property
     def tortoise_orm_config(self) -> dict:
@@ -220,16 +248,30 @@ class Settings(BaseSettings):
                 "timezone": "Asia/Shanghai",
             }
 
-        # MySQL 配置
-        if db_url.startswith("mysql+aiomysql://"):
+        if db_url.startswith("postgresql+asyncpg://"):
+            db_url = "postgres://" + db_url[len("postgresql+asyncpg://") :]
+        elif db_url.startswith("postgresql://"):
+            db_url = "postgres://" + db_url[len("postgresql://") :]
+        elif db_url.startswith("mysql+aiomysql://"):
             db_url = "mysql://" + db_url[len("mysql+aiomysql://") :]
+
         connection_config = expand_db_url(db_url)
-        connection_config["credentials"].update(
-            {
-                "minsize": self.database_min_connections,
-                "maxsize": self.database_max_connections,
-            }
-        )
+        if self.is_postgres:
+            # asyncpg 使用 min_size/max_size。
+            connection_config["credentials"].update(
+                {
+                    "min_size": self.database_min_connections,
+                    "max_size": self.database_max_connections,
+                }
+            )
+        else:
+            # aiomysql 使用 minsize/maxsize。
+            connection_config["credentials"].update(
+                {
+                    "minsize": self.database_min_connections,
+                    "maxsize": self.database_max_connections,
+                }
+            )
 
         return {
             "connections": {"default": connection_config},

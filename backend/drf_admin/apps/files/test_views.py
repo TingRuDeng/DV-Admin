@@ -65,6 +65,46 @@ class FileApiTestCase(TestCase):
         self.assertEqual(delete_response.json()["code"], 20000)
         self.assertFalse(stored_file.exists())
 
+    @override_settings(TRUSTED_PROXY_IPS="10.0.0.0/8")
+    def test_trusted_proxy_https_forwarded_proto_returns_https_file_url(self):
+        """受信代理的 X-Forwarded-Proto 还原为 https 文件 URL。"""
+        response = self.upload_as_owner(
+            REMOTE_ADDR="10.1.2.3",
+            SERVER_PORT="443",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            response.json()["data"]["url"].startswith("https://testserver/media/")
+        )
+
+    @override_settings(TRUSTED_PROXY_IPS="10.0.0.0/8")
+    def test_untrusted_client_forwarded_proto_is_ignored_for_file_url(self):
+        """非受信来源伪造协议头时文件 URL 仍为 http。"""
+        response = self.upload_as_owner(
+            REMOTE_ADDR="192.0.2.10", HTTP_X_FORWARDED_PROTO="https"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            response.json()["data"]["url"].startswith("http://testserver/media/")
+        )
+
+    @override_settings(TRUSTED_PROXY_IPS="")
+    def test_unconfigured_trusted_proxy_keeps_http_file_url(self):
+        """未配置 TRUSTED_PROXY_IPS 时文件 URL 仍为 http。"""
+        response = self.upload_as_owner(
+            REMOTE_ADDR="10.1.2.3",
+            SERVER_PORT="80",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            response.json()["data"]["url"].startswith("http://testserver/media/")
+        )
+
     def test_other_user_cannot_delete_owner_file(self):
         data = self.upload_as_owner().json()["data"]
         stored_file = Path(self.media_root.name) / data["path"]
@@ -108,12 +148,13 @@ class FileApiTestCase(TestCase):
         self.assertIn("文件大小不能超过", str(oversized.json()["errors"]))
         self.assertFalse(any(path.is_file() for path in Path(self.media_root.name).rglob("*")))
 
-    def upload_as_owner(self):
+    def upload_as_owner(self, **extra):
         self.client.force_authenticate(user=self.owner)
         return self.client.post(
             "/api/v1/files/",
             {"file": self.uploaded_file()},
             format="multipart",
+            **extra,
         )
 
     @staticmethod

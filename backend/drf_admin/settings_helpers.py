@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,7 @@ from django.core.exceptions import ImproperlyConfigured
 from drf_admin.apps.oauth.oidc_policy import settings_errors
 
 PRODUCTION_ENVIRONMENTS = frozenset({"pro", "prod", "production"})
+DEFAULT_DB_CONN_MAX_AGE = 60
 CACHE_ALIASES = {
     "default": 0,
     "session": 1,
@@ -85,6 +87,65 @@ def build_white_list(base_api: str) -> list[str]:
 
 def is_production_environment(environment: str) -> bool:
     return environment in PRODUCTION_ENVIRONMENTS
+
+
+def is_sqlite_database_url(database_url: str) -> bool:
+    """识别 SQLite URL；生产启动不接受任何 SQLite 形式。"""
+    normalized = database_url.strip().lower()
+    return normalized.startswith(("sqlite:", "sqlite3:"))
+
+
+def validate_production_configuration(
+    *,
+    secret_key: str,
+    allowed_hosts: Sequence[str],
+    database_url: str,
+    redis_host: str,
+    redis_port: int | None,
+) -> None:
+    """生产环境缺少关键配置时拒绝启动，避免静默回落到本地开发依赖。"""
+    errors: list[str] = []
+    if not secret_key.strip():
+        errors.append("SECRET_KEY 必须显式配置")
+    if not [host for host in allowed_hosts if str(host).strip()]:
+        errors.append("ALLOWED_HOSTS 必须显式配置")
+    if not database_url.strip():
+        errors.append("DATABASE_URL 必须显式配置")
+    elif is_sqlite_database_url(database_url):
+        errors.append("DATABASE_URL 不能指向 SQLite")
+    if not redis_host.strip():
+        errors.append("REDIS_HOST 必须显式配置")
+    if redis_port is None or redis_port <= 0:
+        errors.append("REDIS_PORT 必须显式配置")
+    if errors:
+        raise ImproperlyConfigured("生产环境配置无效：" + "；".join(errors))
+
+
+def validate_production_backends(
+    caches: dict[str, Any], channel_layers: dict[str, Any]
+) -> None:
+    """生产环境禁止本地内存缓存和内存 Channel Layer 静默生效。"""
+    local_cache = "django.core.cache.backends.locmem.LocMemCache"
+    if any(config.get("BACKEND") == local_cache for config in caches.values()):
+        raise ImproperlyConfigured("生产环境缓存不能回落到 LocMemCache")
+    if (
+        channel_layers["default"].get("BACKEND")
+        == "channels.layers.InMemoryChannelLayer"
+    ):
+        raise ImproperlyConfigured("生产环境 Channel Layer 不能回落到 InMemoryChannelLayer")
+
+
+def resolve_db_conn_max_age(
+    database_engine: str, configured_value: int | None
+) -> int:
+    """SQLite 保持零连接复用；其他数据库默认复用连接以降低建连开销。"""
+    if "sqlite" in database_engine.lower():
+        return 0
+    if configured_value is None:
+        return DEFAULT_DB_CONN_MAX_AGE
+    if configured_value < 0:
+        raise ValueError("DB_CONN_MAX_AGE 不能为负数")
+    return configured_value
 
 
 def validate_oidc_startup(

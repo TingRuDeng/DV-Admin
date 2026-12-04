@@ -109,6 +109,44 @@ class OAuthInfoAvatarURLTestCase(TestCase):
         self.assertEqual(avatar, "http://qa.example.com:8088/media/avatar/default.png")
         self.assertNotIn(":8088:8000", avatar)
 
+    @override_settings(TRUSTED_PROXY_IPS="10.0.0.0/8")
+    def test_trusted_proxy_https_forwarded_proto_returns_https_avatar_url(self):
+        """受信代理的 X-Forwarded-Proto 还原为 https 绝对 URL。"""
+        avatar = self._get_avatar(
+            REMOTE_ADDR="10.1.2.3",
+            SERVER_PORT="443",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+
+        self.assertEqual(avatar, "https://testserver/media/avatar/default.png")
+
+    @override_settings(TRUSTED_PROXY_IPS="10.0.0.0/8")
+    def test_untrusted_client_forwarded_proto_is_ignored(self):
+        """非受信来源伪造 https 协议头仍返回 http 绝对 URL。"""
+        avatar = self._get_avatar(
+            REMOTE_ADDR="192.0.2.10", HTTP_X_FORWARDED_PROTO="https"
+        )
+
+        self.assertEqual(avatar, "http://testserver/media/avatar/default.png")
+
+    @override_settings(TRUSTED_PROXY_IPS="")
+    def test_unconfigured_trusted_proxy_keeps_http_avatar_url(self):
+        """未配置 TRUSTED_PROXY_IPS 时完全 fail-closed。"""
+        avatar = self._get_avatar(
+            REMOTE_ADDR="10.1.2.3",
+            SERVER_PORT="80",
+            HTTP_X_FORWARDED_PROTO="https",
+        )
+
+        self.assertEqual(avatar, "http://testserver/media/avatar/default.png")
+
+    @override_settings(TRUSTED_PROXY_IPS="10.0.0.0/8")
+    def test_invalid_forwarded_proto_is_ignored(self):
+        """非 http/https 协议值不会改变请求 scheme。"""
+        avatar = self._get_avatar(REMOTE_ADDR="10.1.2.3", HTTP_X_FORWARDED_PROTO="ftp")
+
+        self.assertEqual(avatar, "http://testserver/media/avatar/default.png")
+
 
 class OAuthInfoRoleContractTestCase(TestCase):
     """用户信息角色编码与权限契约测试"""
@@ -199,7 +237,7 @@ class OAuthInfoRoleContractTestCase(TestCase):
         """普通用户绑定空白或大小写 ROOT 变体角色也不输出 ROOT。"""
         spaced_role = self.create_role("空白ROOT角色", code=" root ")
         named_role = Roles.objects.create(name="Root", code=None, status=1, sort=1)
-        user = self.create_user("regular_fake_root_variant")
+        user = self.create_user("fake_root_variant")
         user.roles.add(spaced_role, named_role)
         client = authenticated_client(user)
 
