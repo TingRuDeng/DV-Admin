@@ -1,6 +1,6 @@
 <template>
-  <PageShell class="ff-dept-page">
-    <ProSearch
+  <PageShell class="ff-management-page ff-dept-page">
+    <ManagementToolbar
       ref="queryFormRef"
       :model="queryParams"
       @submit="handleQuery"
@@ -9,117 +9,123 @@
       <el-form-item label="关键字" prop="search" class="mb-0">
         <el-input
           v-model="queryParams.search"
+          class="ff-management-toolbar__keyword"
           placeholder="输入部门名称"
           @keyup.enter="handleQuery"
         />
       </el-form-item>
 
       <el-form-item label="部门状态" prop="status" class="mb-0">
-        <el-select v-model="queryParams.status" placeholder="全部" clearable style="width: 120px">
+        <el-select
+          v-model="queryParams.status"
+          class="ff-management-toolbar__select"
+          placeholder="全部"
+          clearable
+        >
           <el-option :value="1" label="正常" />
           <el-option :value="0" label="禁用" />
         </el-select>
       </el-form-item>
-    </ProSearch>
 
-    <ProTable
-      ref="tableRef"
-      title="部门数据"
-      :request="requestTableData"
-      :params="queryParams"
-      :show-pagination="false"
-      :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
-      @selection-change="handleSelectionChange"
-    >
       <template #actions>
-        <div class="ff-button-group">
-          <el-button
-            v-hasPerm="['system:departments:add']"
-            type="primary"
-            icon="plus"
-            class="ff-button-primary"
-            @click="handleOpenDialog()"
-          >
-            新增部门
-          </el-button>
-          <el-button
-            v-hasPerm="['system:departments:delete']"
-            type="danger"
-            plain
-            :disabled="selectIds.length === 0"
-            icon="delete"
-            class="ff-button-danger"
-            @click="handleDelete()"
-          >
-            批量删除
-          </el-button>
-        </div>
+        <el-button
+          v-hasPerm="['system:departments:add']"
+          type="primary"
+          class="ff-button-primary"
+          @click="handleOpenDialog()"
+        >
+          <template #icon><AppIcon name="plus" :size="15" /></template>
+          新增部门
+        </el-button>
+        <el-button
+          v-hasPerm="['system:departments:delete']"
+          type="danger"
+          plain
+          :disabled="selectIds.length === 0"
+          class="ff-button-danger"
+          @click="handleDelete()"
+        >
+          <template #icon><AppIcon name="trash" :size="15" /></template>
+          批量删除
+        </el-button>
       </template>
+    </ManagementToolbar>
 
-      <template #default>
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column prop="sort" label="排序" width="100" align="center">
-          <template #default="{ row }">
-            <span class="text-slate-400 font-mono bg-slate-50 px-2 py-0.5 rounded-md">
-              {{ row.sort }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="name" label="部门名称" min-width="200" />
-        <el-table-column prop="status" label="状态" width="120" align="center">
-          <template #default="scope">
-            <el-tag
-              :type="scope.row.status == 1 ? 'success' : 'info'"
-              class="ff-status-tag"
-              :class="scope.row.status == 1 ? 'success' : 'info'"
-            >
-              {{ scope.row.status == 1 ? "正常" : "禁用" }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" fixed="right" width="280">
-          <template #default="scope">
-            <el-button
-              v-hasPerm="['system:departments:add']"
-              type="primary"
-              link
-              icon="plus"
-              size="small"
-              @click.stop="handleOpenDialog(scope.row.id, undefined)"
-            >
-              新增
-            </el-button>
-            <el-button
-              v-hasPerm="['system:departments:edit']"
-              type="primary"
-              link
-              icon="edit"
-              size="small"
-              @click.stop="handleOpenDialog(scope.row.parentId, scope.row.id)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-hasPerm="['system:departments:delete']"
-              type="danger"
-              link
-              icon="delete"
-              size="small"
-              @click.stop="handleDelete(scope.row.id)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </template>
+    <section class="ff-management-data">
+      <ProTable
+        ref="tableRef"
+        title="部门数据"
+        :request="requestTableData"
+        :params="queryParams"
+        :show-pagination="false"
+        :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+        @selection-change="handleSelectionChange"
+      >
+        <template #default>
+          <el-table-column type="selection" width="55" align="center" />
+          <el-table-column prop="sort" label="排序" width="100" align="center">
+            <template #default="{ row }">
+              <span class="ff-management-sort">{{ row.sort }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="name" label="部门名称" min-width="200" />
+          <el-table-column prop="status" label="状态" width="120" align="center">
+            <template #default="scope">
+              <el-tag
+                :type="scope.row.status == 1 ? 'success' : 'info'"
+                class="ff-status-tag ff-management-status"
+                :class="scope.row.status == 1 ? 'success' : 'info'"
+              >
+                {{ scope.row.status == 1 ? "正常" : "禁用" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" fixed="right" align="right" width="220">
+            <template #default="scope">
+              <div class="ff-management-row-actions">
+                <el-button
+                  v-hasPerm="['system:departments:add']"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="handleOpenDialog(scope.row.id, undefined)"
+                >
+                  <template #icon><AppIcon name="plus" :size="14" /></template>
+                  新增
+                </el-button>
+                <el-button
+                  v-hasPerm="['system:departments:edit']"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="handleOpenDialog(scope.row.parentId, scope.row.id)"
+                >
+                  <template #icon><AppIcon name="pencil" :size="14" /></template>
+                  编辑
+                </el-button>
+                <el-button
+                  v-hasPerm="['system:departments:delete']"
+                  type="danger"
+                  link
+                  size="small"
+                  @click.stop="handleDelete(scope.row.id)"
+                >
+                  <template #icon><AppIcon name="trash" :size="14" /></template>
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </template>
 
-      <template #empty>
-        <div class="ff-table-empty">
-          <AppIcon name="building-2" :size="36" class="ff-table-empty__icon" />
-          <p class="ff-table-empty__text">当前没有部门记录</p>
-        </div>
-      </template>
-    </ProTable>
+        <template #empty>
+          <div class="ff-table-empty">
+            <AppIcon name="building-2" :size="36" class="ff-table-empty__icon" />
+            <p class="ff-table-empty__text">当前没有部门记录</p>
+          </div>
+        </template>
+      </ProTable>
+    </section>
 
     <DeptFormDrawer
       ref="deptFormRef"
@@ -141,14 +147,14 @@ defineOptions({
   inheritAttrs: false,
 });
 
-import ProSearch from "@/components/ProSearch/index.vue";
+import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createListRequest } from "@/utils/pro-table-request";
 import DeptAPI, { DeptForm, DeptQuery, DeptVO } from "@/api/system/dept-api";
 import DeptFormDrawer from "./components/DeptFormDrawer.vue";
 
-const queryFormRef = ref<InstanceType<typeof ProSearch> | null>(null);
+const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const deptFormRef = ref<InstanceType<typeof DeptFormDrawer> | null>(null);
 const tableRef = ref<ProTableExpose | null>(null);
 

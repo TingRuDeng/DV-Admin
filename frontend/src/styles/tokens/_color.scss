@@ -1,12 +1,12 @@
-// Liquid Chrome 色彩：浅色 #EAEAEE 画布，深色 #06060A 画布。
-// --ff-iri-* 与 --ff-on-iri 的值对应默认预设 #6E36D6，运行时由 utils/theme.ts 按当前预设色写到 html 行内覆盖。
+// Precision Tool 色彩：浅色 #F4F5F8 画布，深色 #0B0D12 画布。
+// --ff-iri-* 与 --ff-on-iri 的值对应默认预设 #3370FF，运行时由 utils/theme.ts 按当前预设色写到 html 行内覆盖。
 :root {
-  --ff-canvas: #eaeaee;
+  --ff-canvas: #f4f5f8;
   --ff-ink: #0b0b10;
 
-  --ff-iri-a: #2f4fd0;
-  --ff-iri-b: #6e36d6;
-  --ff-iri-c: #b4411a;
+  --ff-iri-a: #0b69da;
+  --ff-iri-b: #1e54d8;
+  --ff-iri-c: #3044c5;
   --ff-on-iri: #ffffff;
   --ff-iri: linear-gradient(100deg, var(--ff-iri-a) 0%, var(--ff-iri-b) 48%, var(--ff-iri-c) 100%);
   --ff-accent: var(--ff-iri-b);
@@ -27,22 +27,20 @@
   --ff-press: rgba(11, 11, 16, 0.09);
   --ff-danger: #c62828;
   --ff-ok: #1e7a52;
-  // 金属球：开关旋钮、头像占位和登录页标识共用，两种模式同值
-  --ff-orb: radial-gradient(circle at 32% 28%, #ffffff, #d4d4dc 45%, #8a8a96 100%);
 
   --ff-color-bg-page: var(--ff-canvas);
-  --ff-color-bg-panel: rgba(255, 255, 255, 0.55);
-  --ff-color-bg-panel-strong: rgba(248, 248, 251, 0.94);
+  --ff-color-bg-panel: rgba(255, 255, 255, 0.84);
+  --ff-color-bg-panel-strong: rgba(255, 255, 255, 0.96);
   // 对话框、抽屉必须完全不透明，否则下方表格文字会透到表单上
-  --ff-color-bg-sheet: #f8f8fb;
+  --ff-color-bg-sheet: #ffffff;
   --ff-color-border-soft: var(--ff-line);
-  --ff-field-bg: rgba(255, 255, 255, 0.6);
-  --ff-popper-bg: rgba(248, 248, 251, 0.9);
-  --ff-popper-edge: rgba(255, 255, 255, 0.9);
+  --ff-field-bg: rgba(255, 255, 255, 0.9);
+  --ff-popper-bg: rgba(255, 255, 255, 0.96);
+  --ff-popper-edge: rgba(11, 11, 16, 0.08);
 
   --ff-shell-bg: var(--ff-canvas);
-  --ff-shell-surface: rgba(250, 250, 252, 0.86);
-  --ff-shell-surface-muted: rgba(255, 255, 255, 0.5);
+  --ff-shell-surface: rgba(255, 255, 255, 0.9);
+  --ff-shell-surface-muted: rgba(255, 255, 255, 0.65);
   --ff-shell-border: var(--ff-line);
   --ff-shell-text: var(--ff-color-text-primary);
   --ff-shell-text-muted: var(--ff-color-text-secondary);
@@ -53,11 +51,11 @@
 }
 
 html.dark {
-  --ff-canvas: #06060a;
+  --ff-canvas: #0b0d12;
 
-  --ff-iri-a: #bfd7ff;
-  --ff-iri-b: #d9c2ff;
-  --ff-iri-c: #ffd6c2;
+  --ff-iri-a: #8ab9fd;
+  --ff-iri-b: #84acff;
+  --ff-iri-c: #87a0f0;
   --ff-on-iri: #0b0b10;
 
   --ff-color-text-primary: #f4f4f6;

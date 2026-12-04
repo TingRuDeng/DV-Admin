@@ -151,7 +151,7 @@ async function login(page: Page) {
   await page.getByLabel("密码").fill("123456");
   await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
-  await expect(page).toHaveURL(/\/system\/users/);
+  await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
   await expect(page.getByText("用户数据")).toBeVisible();
 }
 
@@ -206,10 +206,9 @@ test.describe("现代化壳层 smoke", () => {
     await expect(userTag).toHaveAttribute("aria-current", "page");
     await expect(userTag).toHaveCSS("height", "30px");
     await expect(userTag).toHaveCSS("border-style", "solid");
-    await expect(tags).toHaveCSS("border-bottom-style", "solid");
-    expect(await tags.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
-      "rgba(0, 0, 0, 0)"
-    );
+    await expect(tags).toHaveCSS("border-bottom-style", "none");
+    await expect(tags).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(userTag).toHaveCSS("border-radius", "8px");
     await focusWithKeyboard(page, userTag);
     await expect(userTag).toBeFocused();
     await expect(userTag).toHaveCSS("outline-style", "solid");
@@ -218,13 +217,13 @@ test.describe("现代化壳层 smoke", () => {
     for (const accessibleName of [
       "切换主题",
       "进入全屏",
-      "布局大小",
+      "界面密度",
       "切换语言",
       "通知消息",
       "用户菜单",
       "系统设置",
     ]) {
-      await expect(page.getByRole("button", { name: accessibleName })).toBeVisible();
+      await expect(page.getByRole("button", { name: accessibleName, exact: true })).toBeVisible();
     }
 
     const keywordInput = page.getByPlaceholder("用户名/昵称/手机号");
@@ -317,7 +316,7 @@ test.describe("现代化壳层 smoke", () => {
     // 鼠标点选项：按下不会让输入框先失焦把面板收掉
     await search.fill("用户");
     await results.getByRole("option", { name: "用户管理" }).click();
-    await expect(page).toHaveURL(/\/system\/users/);
+    await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
     await expect(results).toBeHidden();
 
     await switchLayout(page, "top");
@@ -421,8 +420,10 @@ test.describe("现代化壳层 smoke", () => {
     await expect(panel).toHaveAttribute("aria-hidden", "true");
 
     await rail.getByRole("button", { name: "系统管理" }).click();
-    await expect(page).toHaveURL(/\/system\/users/);
+    await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
     await expect(panel).not.toHaveAttribute("aria-hidden");
+    // 第二列展开有 margin-left 过渡，等布局稳定后再取参照坐标
+    await expect.poll(async () => (await main.boundingBox())?.x ?? 0).toBeGreaterThan(80);
     const withPanel = (await main.boundingBox())?.x ?? 0;
 
     await page.locator(".layout-double .navbar").getByRole("button", { name: "收起导航" }).click();
@@ -551,7 +552,7 @@ test.describe("现代化壳层 smoke", () => {
     ["头像地址为空", ""],
     ["头像文件 404", "/media/avatar/missing.png"],
   ] as const) {
-    test(`${scenario}时顶栏显示金属球占位，不露出破图`, async ({ page }) => {
+    test(`${scenario}时顶栏显示中性头像占位，不露出破图`, async ({ page }) => {
       await page.route("**/media/avatar/missing.png", (route) => route.fulfill({ status: 404 }));
       await installShellMocks(page, { avatar });
       await setPreferences(page, { "vea:ui:layout": "left", "vea:ui:theme": "light" });

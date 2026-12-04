@@ -1,6 +1,6 @@
 <template>
-  <PageShell class="ff-notice-page">
-    <ProSearch
+  <PageShell class="ff-management-page ff-notice-page">
+    <ManagementToolbar
       ref="queryFormRef"
       :model="queryParams"
       @submit="handleQuery"
@@ -9,6 +9,7 @@
       <el-form-item label="标题" prop="title" class="mb-0">
         <el-input
           v-model="queryParams.title"
+          class="ff-management-toolbar__keyword"
           placeholder="标题"
           clearable
           @keyup.enter="handleQuery"
@@ -18,168 +19,190 @@
       <el-form-item label="发布状态" prop="publishStatus" class="mb-0">
         <el-select
           v-model="queryParams.publishStatus"
+          class="ff-management-toolbar__select"
           clearable
           placeholder="全部"
-          style="width: 100px"
         >
           <el-option :value="0" label="未发布" />
           <el-option :value="1" label="已发布" />
           <el-option :value="-1" label="已撤回" />
         </el-select>
       </el-form-item>
-    </ProSearch>
 
-    <ProTable
-      ref="tableRef"
-      title="通知公告"
-      :request="requestTableData"
-      :params="queryParams"
-      @selection-change="handleSelectionChange"
-    >
       <template #actions>
-        <div class="ff-button-group">
-          <el-button
-            v-hasPerm="['system:notices:add']"
-            type="primary"
-            icon="plus"
-            class="ff-button-primary"
-            @click="handleOpenDialog()"
-          >
-            新增通知
-          </el-button>
-          <el-button
-            v-hasPerm="['system:notices:delete']"
-            type="danger"
-            plain
-            :loading="loading"
-            :disabled="selectIds.length === 0 || loading"
-            icon="delete"
-            class="ff-button-danger"
-            @click="handleDelete()"
-          >
-            批量删除
-          </el-button>
-        </div>
-        <ColumnSelector
-          :all-columns="NOTICE_COLUMNS"
-          :visible-columns="visibleColumns"
-          @update:visible-columns="(v) => (visibleColumns = v)"
-          @reset="resetColumns"
-        />
-      </template>
-      <template #default>
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column type="index" label="序号" width="60" align="center" />
-        <el-table-column v-if="isVisible('title')" label="通知标题" prop="title" min-width="200" />
-        <el-table-column v-if="isVisible('type')" align="center" label="通知类型" width="150">
-          <template #default="scope">
-            <NoticeOptionTag kind="type" :value="scope.row.type" />
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isVisible('publisherName')"
-          align="center"
-          label="发布人"
-          prop="publisherName"
-          width="150"
-        />
-        <el-table-column v-if="isVisible('level')" align="center" label="通知等级" width="100">
-          <template #default="scope">
-            <NoticeOptionTag kind="level" :value="scope.row.level" />
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isVisible('targetType')"
-          align="center"
-          label="通告目标类型"
-          prop="targetType"
-          width="120"
+        <el-button
+          v-hasPerm="['system:notices:add']"
+          type="primary"
+          class="ff-button-primary"
+          @click="handleOpenDialog()"
         >
-          <template #default="scope">
-            <NoticeStatusTag kind="target" :value="scope.row.targetType" />
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isVisible('publishStatus')"
-          align="center"
-          label="发布状态"
-          width="100"
+          <template #icon><AppIcon name="plus" :size="15" /></template>
+          新增通知
+        </el-button>
+        <el-button
+          v-hasPerm="['system:notices:delete']"
+          type="danger"
+          plain
+          :loading="loading"
+          :disabled="selectIds.length === 0 || loading"
+          class="ff-button-danger"
+          @click="handleDelete()"
         >
-          <template #default="scope">
-            <NoticeStatusTag kind="publish" :value="scope.row.publishStatus" />
-          </template>
-        </el-table-column>
-        <el-table-column v-if="isVisible('time')" label="操作时间" width="250">
-          <template #default="scope">
-            <div class="flex items-center gap-1 text-sm">
-              <span class="text-slate-400">创建：</span>
-              <span>{{ scope.row.createTime || "-" }}</span>
-            </div>
-
-            <div v-if="scope.row.publishStatus === 1" class="flex items-center gap-1 text-sm">
-              <span class="text-slate-400">发布：</span>
-              <span>{{ scope.row.publishTime || "-" }}</span>
-            </div>
-            <div v-else-if="scope.row.publishStatus === -1" class="flex items-center gap-1 text-sm">
-              <span class="text-slate-400">撤回：</span>
-              <span>{{ scope.row.revokeTime || "-" }}</span>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column align="center" fixed="right" label="操作" width="200">
-          <template #default="scope">
-            <el-button type="primary" link @click="openDetailDialog(scope.row.id)">查看</el-button>
-            <el-button
-              v-if="scope.row.publishStatus != 1"
-              v-hasPerm="['system:notices:publish']"
-              type="primary"
-              link
-              @click="handlePublish(scope.row.id)"
-            >
-              发布
-            </el-button>
-            <el-button
-              v-if="scope.row.publishStatus == 1"
-              v-hasPerm="['system:notices:revoke']"
-              type="primary"
-              link
-              @click="handleRevoke(scope.row.id)"
-            >
-              撤回
-            </el-button>
-            <el-button
-              v-if="scope.row.publishStatus != 1"
-              v-hasPerm="['system:notices:edit']"
-              type="primary"
-              link
-              icon="edit"
-              @click="handleOpenDialog(scope.row.id)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-if="scope.row.publishStatus != 1"
-              v-hasPerm="['system:notices:delete']"
-              type="danger"
-              link
-              icon="delete"
-              :loading="loading"
-              :disabled="loading"
-              @click="handleDelete(scope.row.id)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
+          <template #icon><AppIcon name="trash" :size="15" /></template>
+          批量删除
+        </el-button>
       </template>
+    </ManagementToolbar>
 
-      <template #empty>
-        <div class="ff-table-empty">
-          <AppIcon name="megaphone" :size="36" class="ff-table-empty__icon" />
-          <p class="ff-table-empty__text">当前没有通知公告记录</p>
-        </div>
-      </template>
-    </ProTable>
+    <section class="ff-management-data">
+      <ProTable
+        ref="tableRef"
+        title="通知公告"
+        :request="requestTableData"
+        :params="queryParams"
+        @selection-change="handleSelectionChange"
+      >
+        <template #actions>
+          <ColumnSelector
+            :all-columns="NOTICE_COLUMNS"
+            :visible-columns="visibleColumns"
+            @update:visible-columns="(v) => (visibleColumns = v)"
+            @reset="resetColumns"
+          />
+        </template>
+        <template #default>
+          <el-table-column type="selection" width="55" align="center" />
+          <el-table-column type="index" label="序号" width="60" align="center" />
+          <el-table-column v-if="isVisible('title')" label="通知标题" prop="title" min-width="200">
+            <template #default="scope">
+              <el-button
+                type="primary"
+                link
+                class="ff-management-code-link"
+                :title="scope.row.title"
+                @click="openDetailDialog(scope.row.id)"
+              >
+                {{ scope.row.title }}
+              </el-button>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="isVisible('type')" align="center" label="通知类型" width="150">
+            <template #default="scope">
+              <NoticeOptionTag kind="type" :value="scope.row.type" />
+            </template>
+          </el-table-column>
+          <el-table-column
+            v-if="isVisible('publisherName')"
+            align="center"
+            label="发布人"
+            prop="publisherName"
+            width="150"
+          />
+          <el-table-column v-if="isVisible('level')" align="center" label="通知等级" width="100">
+            <template #default="scope">
+              <NoticeOptionTag kind="level" :value="scope.row.level" />
+            </template>
+          </el-table-column>
+          <el-table-column
+            v-if="isVisible('targetType')"
+            align="center"
+            label="通告目标类型"
+            prop="targetType"
+            width="120"
+          >
+            <template #default="scope">
+              <NoticeStatusTag kind="target" :value="scope.row.targetType" />
+            </template>
+          </el-table-column>
+          <el-table-column
+            v-if="isVisible('publishStatus')"
+            align="center"
+            label="发布状态"
+            width="100"
+          >
+            <template #default="scope">
+              <NoticeStatusTag kind="publish" :value="scope.row.publishStatus" />
+            </template>
+          </el-table-column>
+          <el-table-column v-if="isVisible('time')" label="操作时间" width="250">
+            <template #default="scope">
+              <div class="flex items-center gap-1 text-sm">
+                <span class="text-slate-400">创建：</span>
+                <span class="ff-management-code">{{ scope.row.createTime || "—" }}</span>
+              </div>
+
+              <div v-if="scope.row.publishStatus === 1" class="flex items-center gap-1 text-sm">
+                <span class="text-slate-400">发布：</span>
+                <span class="ff-management-code">{{ scope.row.publishTime || "—" }}</span>
+              </div>
+              <div
+                v-else-if="scope.row.publishStatus === -1"
+                class="flex items-center gap-1 text-sm"
+              >
+                <span class="text-slate-400">撤回：</span>
+                <span class="ff-management-code">{{ scope.row.revokeTime || "—" }}</span>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column align="right" fixed="right" label="操作" width="260">
+            <template #default="scope">
+              <div class="ff-management-row-actions">
+                <el-button type="primary" link @click="openDetailDialog(scope.row.id)">
+                  查看
+                </el-button>
+                <el-button
+                  v-if="scope.row.publishStatus != 1"
+                  v-hasPerm="['system:notices:publish']"
+                  type="primary"
+                  link
+                  @click="handlePublish(scope.row.id)"
+                >
+                  发布
+                </el-button>
+                <el-button
+                  v-if="scope.row.publishStatus == 1"
+                  v-hasPerm="['system:notices:revoke']"
+                  type="primary"
+                  link
+                  @click="handleRevoke(scope.row.id)"
+                >
+                  撤回
+                </el-button>
+                <el-button
+                  v-if="scope.row.publishStatus != 1"
+                  v-hasPerm="['system:notices:edit']"
+                  type="primary"
+                  link
+                  @click="handleOpenDialog(scope.row.id)"
+                >
+                  <template #icon><AppIcon name="pencil" :size="14" /></template>
+                  编辑
+                </el-button>
+                <el-button
+                  v-if="scope.row.publishStatus != 1"
+                  v-hasPerm="['system:notices:delete']"
+                  type="danger"
+                  link
+                  :loading="loading"
+                  :disabled="loading"
+                  @click="handleDelete(scope.row.id)"
+                >
+                  <template #icon><AppIcon name="trash" :size="14" /></template>
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </template>
+
+        <template #empty>
+          <div class="ff-table-empty">
+            <AppIcon name="megaphone" :size="36" class="ff-table-empty__icon" />
+            <p class="ff-table-empty__text">当前没有通知公告记录</p>
+          </div>
+        </template>
+      </ProTable>
+    </section>
 
     <NoticeFormDrawer ref="noticeFormDrawerRef" @success="handleQuery" />
 
@@ -203,6 +226,7 @@ import BatchDeleteResultDialog from "@/components/BatchDeleteResultDialog/index.
 import ColumnSelector from "@/components/ColumnSelector/index.vue";
 import type { ColumnDef } from "@/components/ColumnSelector/index.vue";
 import { useColumnVisibility } from "@/composables/useColumnVisibility";
+import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import NoticeOptionTag from "./components/NoticeOptionTag.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createPageRequest } from "@/utils/pro-table-request";
@@ -234,7 +258,7 @@ const {
 );
 
 const noticeBatchDeleteLogger = createLogger("NoticeBatchDelete");
-const queryFormRef = ref<{ resetFields: () => void } | null>(null);
+const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const noticeDetailDialogRef = ref<InstanceType<typeof NoticeDetailDialog> | null>(null);
 const noticeFormDrawerRef = ref<InstanceType<typeof NoticeFormDrawer> | null>(null);
 const batchDeleteResultDialogRef = ref<InstanceType<typeof BatchDeleteResultDialog> | null>(null);

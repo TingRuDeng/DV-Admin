@@ -13,8 +13,8 @@ import { STORAGE_KEYS } from "@/constants";
 
 type SidebarColorScheme = AppSettings["sidebarColorScheme"];
 
-const LEGACY_DEFAULT_THEME_COLOR = "#FF705C";
-const THEME_COLOR_MIGRATION_VERSION = "liquid-chrome";
+const LEGACY_DEFAULT_THEME_COLORS = new Set(["#FF705C", "#6E36D6"]);
+const THEME_COLOR_MIGRATION_VERSION = "precision-tool";
 
 // 🎯 设置项类型定义
 interface SettingsState {
@@ -81,10 +81,10 @@ export const useSettingsStore = defineStore("setting", () => {
   // 主题颜色
   const themeColor = useStorage<string>(STORAGE_KEYS.THEME_COLOR, defaultSettings.themeColor);
 
-  // useStorage 会把旧默认色写进本地存储，这里一次性换成新默认色；之后用户主动选回珊瑚色不受影响
+  // useStorage 会把旧默认色写进本地存储，这里一次性换成新默认色；之后用户主动选回历史色不受影响
   const themeColorMigration = useStorage<string>(STORAGE_KEYS.THEME_COLOR_MIGRATION, "");
   if (themeColorMigration.value !== THEME_COLOR_MIGRATION_VERSION) {
-    if (themeColor.value?.toUpperCase() === LEGACY_DEFAULT_THEME_COLOR) {
+    if (LEGACY_DEFAULT_THEME_COLORS.has(themeColor.value?.toUpperCase() ?? "")) {
       themeColor.value = defaultSettings.themeColor;
     }
     themeColorMigration.value = THEME_COLOR_MIGRATION_VERSION;

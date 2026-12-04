@@ -11,8 +11,12 @@ describe("system dept style migration", () => {
     );
 
     expect(source).toContain("<PageShell");
-    expect(source).toContain("<ProSearch");
+    expect(source).toContain("<ManagementToolbar");
     expect(source).toContain("<ProTable");
+    expect(source).not.toContain("<ProSearch");
+    expect(source).toContain("ff-management-page");
+    expect(source).toContain("ff-management-data");
+    expect(source).toContain("ff-management-sort");
     expect(source).toContain("<DeptFormDrawer");
     expect(drawerSource).toContain("<ProFormDrawer");
     expect(source).toContain(':request="requestTableData"');

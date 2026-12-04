@@ -166,15 +166,17 @@ frontend/src/
 **前端样式治理：**
 - `frontend/src/styles` 采用分层结构：`tokens -> theme -> foundation -> skins -> pages`
 - 路由页应优先组合 `PageShell`、`FilterPanel`、`DataPanel`，而不是在页面内重复拼接 `glass-panel` 或 `minimal-*` 视觉类
+- 系统管理页统一采用 `PageShell.ff-management-page` + `ManagementToolbar` + `.ff-management-data > ProTable` 组合：`ManagementToolbar` 承载搜索、重置、页面主动作与“更多”溢出菜单，`ProTable` 只保留列选择/密度等工具，`.ff-management-data` 负责纵向撑满与表格滚动
 - `UnoCSS` 主要用于布局和局部原子样式，共享视觉皮肤统一放在 `skins/*`
-- 视觉系统按 [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 采用 Liquid Chrome：深浅两种模式的玻璃面板、静态虹彩光池、自托管 Geist 极细展示字和金属球控件。虹彩色标 `--ff-iri-a/b/c` 由 `utils/theme.ts` 的 `generateIridescentStops` 按当前预设色推导，在 settings-store 的主题监听里紧跟 `applyTheme` 写入；设置面板和 store 字段不变。
+- 视觉系统按 [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 采用现代精密工具风（Liquid Chrome 收敛版）：浅色 `#F4F5F8` / 深色 `#0B0D12` 画布、玻璃面板、自托管 Geist，以及单色微控件；默认预设 `#3370FF`，第二预设 `#5E6AD2`。虹彩色标 `--ff-iri-a/b/c` 由 `utils/theme.ts` 的 `generateIridescentStops` 按当前预设色在 `[-6°, 0°, +6°]` 内推导，在 settings-store 的主题监听里紧跟 `applyTheme` 写入；设置面板和 store 字段不变。
 - 玻璃统一用 `foundation/_glass.scss` 的 `ff-glass` mixin，模糊画在 `::before` 上，避免宿主成为 fixed 后代的包含块；`backdrop-filter` 只允许出现在该 mixin 与 `skins/_popper.scss`，自定义光标和 WebGL 由 style-governance 测试禁止。
 - 路由切换用 `AppMain` 的 `ff-route` 过渡（淡入加 8px 位移，离场只淡出），`prefers-reduced-motion` 下关闭；项目不再依赖 `animate.css`。
 - 顶栏交互：`ThemeToggle` 用 View Transitions 从点击位置圆形扩散切换主题（不支持或减少动效时直接切）；用户下拉顶部是只读的用户卡片。页签栏右侧的工具区提供"刷新当前页"和"内容最大化"，最大化是 `appStore.contentMaximized`（不持久化），三种布局都只在根节点加 `is-content-maximized`，由 `skins/_chrome.scss` 收起侧栏和顶栏，Esc 退出。页签可拖拽排序（`vue-draggable-plus`，仅桌面端），固定页签不参与排序。
 - 左侧布局收起时悬停侧栏会临时展开预览（`settingsStore.sidebarPeek`，默认开），预览状态只在组件内，侧栏浮在内容上方，主内容不重排，也不改写 `app-store` 持久化的展开状态。
-- 菜单、页签和面包屑的图标都经 `AppIcon/icon-map.ts` 的 `normalizeMenuIconName` 和映射表解析；`menu-icon-coverage.spec.ts` 要求种子菜单图标和页面里写死的图标名都有专属映射，避免回落成问号。
-- 登录页、全局壳层和首页仪表盘的图标通过 `components/AppIcon` 统一映射到 Lucide，页面层不直接新增手绘 SVG 或表情符号。登录页样式是以 `.ff-login-page` 为根的全局 `styles/pages/_login.scss`，这样才能改到 Element Plus 内部元素。
-- 首页仪表盘由 `views/dashboard/components` 下的 Hero（极细大号时钟与玻璃身份卡）、指标带和快捷入口组成，只从用户信息与权限路由派生数据，不新增首页专用 API。
+- 全站图标（菜单、页签、面包屑、IconSelect 选择器与业务按钮）统一经 `AppIcon/icon-map.ts` 映射到 Lucide 线性图标；`normalizeMenuIconName`、`hasAppIcon`、`resolveAppIcon` 保持旧菜单前缀兼容，`menu-icon-coverage.spec.ts` 要求种子菜单图标和页面里写死的图标名都有专属映射，避免回落成问号。
+- 信息密度统一由 `UiDensity`（`compact` / `comfortable`）驱动：`index.html` 首屏内联脚本先写 `data-density` 防闪烁并兼容旧 `size="large"`，`app-store` 持久化 `vea:ui:density` 并监听同步根节点，`SizeSelect` 与 `ProTable` 的密度按钮切换同一全局档位，字号/控件/菜单/表格行高由 `tokens/_typography.scss` 语义令牌统一联动；`App.vue` 固定向 Element Plus 传 `ComponentSize.DEFAULT`，避免 `large` 把弹窗按钮撑大。
+- 启动时不再全量注册 `@element-plus/icons-vue`，也不再依赖 `assets/icons` 的 `i-svg:` 图标；`IconSelect` 与演示页直接使用 `AppIcon` 分类目录，冻结的 `CURD` 兼容层只在局部按需导入仍需要的 Element Plus 图标。登录页、全局壳层和首页工作台的图标同样通过 `components/AppIcon` 统一管理，页面层不直接新增手绘 SVG 或表情符号。登录页仍是居中 `400px` 品牌玻璃卡片，样式以 `.ff-login-page` 为根的全局 `styles/pages/_login.scss` 承载，这样才能改到 Element Plus 内部元素。
+- 首页工作台由 `views/dashboard/components` 下的紧凑身份顶栏、四格指标、快捷入口/最近访问和待读通知组成，只从用户信息、权限路由和既有通知分页接口派生数据，不新增首页专用 API。
 - `_minimal-saas.scss` 仅作为未迁移页面的兼容层，不再作为新增样式的主入口
 - `components/CURD` 作为历史兼容层保留；新页面/重构页面统一使用 `ProSearch`、`ProTable`、`ProFormDrawer`
 - `ProTable` 支持受控模式与 `request(params)=>{list,total}` 请求驱动模式，对外分页参数统一为 `pageNum/pageSize`
@@ -201,7 +203,7 @@ frontend/src/
 - `frontend/e2e/profile.spec.ts` 与用户/通知 smoke 固化三个代表页的响应式、权限和关键业务行为；无 API Mock 的真实后端 smoke 同时覆盖 Django/FastAPI 下的共享页面流程和 RBAC 授权闭环。
 - 阶段 7 已停止批量页面迁移：登录、错误、文档承载和 Demo 等特殊页保持各自语义，只在有具体缺陷或产品需求时逐页改进；重新启动多页批量迁移必须先通过新 ADR 授权。
 - 七个串行阶段、阶段状态、性能预算和停止条件只在 [FRONTEND_OPTIMIZATION_BACKLOG.md](./FRONTEND_OPTIMIZATION_BACKLOG.md) 跟踪。
-- [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 在 ADR-0001 的边界内替换视觉系统：只改 tokens、skins、壳层样式和登录页、首页 hero 模板，不改菜单字段、组件路径、共享 API、store 或 Pro 组件协议。
+- [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 在 ADR-0001 的边界内替换视觉系统：只改 tokens、skins、壳层样式和登录页、首页工作台模板，不改菜单字段、组件路径、共享 API、store 或 Pro 组件协议。
 
 ---
 

@@ -1,6 +1,6 @@
 <template>
-  <PageShell class="ff-log-page">
-    <ProSearch
+  <PageShell class="ff-management-page ff-log-page">
+    <ManagementToolbar
       ref="queryFormRef"
       :model="queryParams"
       @submit="handleQuery"
@@ -34,7 +34,19 @@
         />
       </el-form-item>
 
-      <el-form-item prop="objectType" label="对象类型" class="mb-0">
+      <el-form-item prop="status" label="执行状态" class="mb-0">
+        <el-select v-model="queryParams.status" placeholder="全部" clearable style="width: 120px">
+          <el-option label="成功" :value="1" />
+          <el-option label="失败" :value="0" />
+        </el-select>
+      </el-form-item>
+
+      <el-form-item
+        v-show="advancedFiltersExpanded"
+        prop="objectType"
+        label="对象类型"
+        class="mb-0"
+      >
         <el-input
           v-model="queryParams.objectType"
           placeholder="如 system.users"
@@ -44,7 +56,7 @@
         />
       </el-form-item>
 
-      <el-form-item prop="objectId" label="对象 ID" class="mb-0">
+      <el-form-item v-show="advancedFiltersExpanded" prop="objectId" label="对象 ID" class="mb-0">
         <el-input
           v-model="queryParams.objectId"
           placeholder="完整对象 ID"
@@ -54,20 +66,18 @@
         />
       </el-form-item>
 
-      <el-form-item prop="method" label="请求方法" class="mb-0">
+      <el-form-item v-show="advancedFiltersExpanded" prop="method" label="请求方法" class="mb-0">
         <el-select v-model="queryParams.method" placeholder="全部" clearable style="width: 120px">
           <el-option v-for="method in HTTP_METHODS" :key="method" :label="method" :value="method" />
         </el-select>
       </el-form-item>
 
-      <el-form-item prop="status" label="执行状态" class="mb-0">
-        <el-select v-model="queryParams.status" placeholder="全部" clearable style="width: 120px">
-          <el-option label="成功" :value="1" />
-          <el-option label="失败" :value="0" />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item prop="createTime" label="操作时间" class="mb-0">
+      <el-form-item
+        v-show="advancedFiltersExpanded"
+        prop="createTime"
+        label="操作时间"
+        class="mb-0"
+      >
         <el-date-picker
           v-model="queryParams.createTime"
           :editable="false"
@@ -79,44 +89,82 @@
           style="width: 200px"
         />
       </el-form-item>
-    </ProSearch>
 
-    <ProTable ref="tableRef" title="操作日志" :request="requestTableData" :params="queryParams">
-      <el-table-column label="操作时间" prop="createdAt" width="180" />
-      <el-table-column label="操作人" prop="username" width="120" />
-      <el-table-column label="请求方法" prop="method" width="100" />
-      <el-table-column label="对象类型" prop="objectType" width="150" show-overflow-tooltip />
-      <el-table-column label="对象 ID" prop="objectId" width="150" show-overflow-tooltip />
-      <el-table-column label="执行状态" prop="status" width="100" align="center">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 1 ? 'success' : 'danger'" effect="light">
-            {{ row.status === 1 ? "成功" : "失败" }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="响应码" prop="responseStatus" width="100" align="center" />
-      <el-table-column label="日志内容" prop="operation" min-width="180" />
-      <el-table-column label="请求路径" prop="path" min-width="220" show-overflow-tooltip />
-      <el-table-column label="IP 地址" prop="ip" width="150" />
-      <el-table-column label="浏览器" prop="browser" width="150" />
-      <el-table-column label="终端系统" prop="os" width="200" show-overflow-tooltip />
-      <el-table-column label="执行时间(ms)" prop="executionTime" width="150" align="center" />
-      <el-table-column label="操作" fixed="right" width="100" align="center">
-        <template #default="{ row }">
-          <el-button type="primary" link size="small" @click="openDetailDialog(row.id)">
-            <template #icon><AppIcon name="eye" :size="14" /></template>
-            查看
-          </el-button>
-        </template>
-      </el-table-column>
-
-      <template #empty>
-        <div class="ff-table-empty">
-          <AppIcon name="scroll-text" :size="36" class="ff-table-empty__icon" />
-          <p class="ff-table-empty__text">当前没有操作日志记录</p>
-        </div>
+      <template #actions>
+        <el-button class="ff-button-secondary" @click="toggleAdvancedFilters">
+          <template #icon>
+            <AppIcon
+              name="chevron-down"
+              :size="14"
+              class="ff-log-filter-toggle__icon"
+              :class="{ 'is-expanded': advancedFiltersExpanded }"
+            />
+          </template>
+          {{ advancedFiltersExpanded ? "收起筛选" : advancedFilterLabel }}
+        </el-button>
       </template>
-    </ProTable>
+    </ManagementToolbar>
+
+    <section class="ff-management-data">
+      <ProTable ref="tableRef" title="操作日志" :request="requestTableData" :params="queryParams">
+        <el-table-column label="操作时间" prop="createdAt" width="180">
+          <template #default="{ row }">
+            <span class="ff-management-code">{{ row.createdAt || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作人" prop="username" width="120" />
+        <el-table-column label="请求方法" prop="method" width="100">
+          <template #default="{ row }">
+            <span class="ff-management-code">{{ row.method || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="对象类型" prop="objectType" width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="ff-management-code">{{ row.objectType || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="对象 ID" prop="objectId" width="150" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="ff-management-code">{{ row.objectId || "—" }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="执行状态" prop="status" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag
+              :type="row.status === 1 ? 'success' : 'danger'"
+              effect="light"
+              class="ff-status-tag ff-management-status"
+            >
+              {{ row.status === 1 ? "成功" : "失败" }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="响应码" prop="responseStatus" width="100" align="center" />
+        <el-table-column label="日志内容" prop="operation" min-width="180" />
+        <el-table-column label="请求路径" prop="path" min-width="220" show-overflow-tooltip />
+        <el-table-column label="IP 地址" prop="ip" width="150" />
+        <el-table-column label="浏览器" prop="browser" width="150" />
+        <el-table-column label="终端系统" prop="os" width="200" show-overflow-tooltip />
+        <el-table-column label="执行时间(ms)" prop="executionTime" width="150" align="center" />
+        <el-table-column label="操作" fixed="right" width="100" align="right">
+          <template #default="{ row }">
+            <div class="ff-management-row-actions">
+              <el-button type="primary" link size="small" @click="openDetailDialog(row.id)">
+                <template #icon><AppIcon name="eye" :size="14" /></template>
+                查看
+              </el-button>
+            </div>
+          </template>
+        </el-table-column>
+
+        <template #empty>
+          <div class="ff-table-empty">
+            <AppIcon name="scroll-text" :size="36" class="ff-table-empty__icon" />
+            <p class="ff-table-empty__text">当前没有操作日志记录</p>
+          </div>
+        </template>
+      </ProTable>
+    </section>
 
     <LogDetailDialog ref="logDetailDialogRef" />
   </PageShell>
@@ -129,6 +177,7 @@ defineOptions({
 });
 
 import LogAPI, { LogPageQuery, LogPageVO } from "@/api/system/log-api";
+import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createPageRequest } from "@/utils/pro-table-request";
 import LogDetailDialog from "./components/LogDetailDialog.vue";
@@ -146,9 +195,10 @@ interface LogPageRequestParams extends PageQuery {
   createTime?: [string, string];
 }
 
-const queryFormRef = ref<{ resetFields: () => void } | null>(null);
+const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const tableRef = ref<ProTableExpose | null>(null);
 const logDetailDialogRef = ref<InstanceType<typeof LogDetailDialog> | null>(null);
+const advancedFiltersExpanded = ref(false);
 
 const queryParams = reactive<Omit<LogPageRequestParams, "pageNum" | "pageSize">>({
   operation: "",
@@ -160,6 +210,25 @@ const queryParams = reactive<Omit<LogPageRequestParams, "pageNum" | "pageSize">>
   status: undefined,
   createTime: undefined,
 });
+
+const advancedFilterCount = computed(
+  () =>
+    [
+      queryParams.objectType,
+      queryParams.objectId,
+      queryParams.method,
+      queryParams.createTime,
+    ].filter(Boolean).length
+);
+
+const advancedFilterLabel = computed(() =>
+  advancedFilterCount.value > 0 ? `展开筛选 (${advancedFilterCount.value})` : "展开筛选"
+);
+
+/** 切换高级筛选字段的可见性。 */
+function toggleAdvancedFilters() {
+  advancedFiltersExpanded.value = !advancedFiltersExpanded.value;
+}
 
 /** 将页面筛选状态转换为双后端日志分页接口契约。 */
 function buildLogPageQuery(params: LogPageRequestParams): LogPageQuery {
@@ -209,9 +278,16 @@ function handleQuery() {
   tableRef.value?.reload(true);
 }
 
-/** 重置查询 */
+/** 重置查询，折叠状态下也清空全部 8 个筛选字段。 */
 function handleResetQuery() {
   queryFormRef.value?.resetFields();
+  queryParams.operation = "";
+  queryParams.username = "";
+  queryParams.requestId = "";
+  queryParams.objectType = "";
+  queryParams.objectId = "";
+  queryParams.method = undefined;
+  queryParams.status = undefined;
   queryParams.createTime = undefined;
   tableRef.value?.reload(true);
 }

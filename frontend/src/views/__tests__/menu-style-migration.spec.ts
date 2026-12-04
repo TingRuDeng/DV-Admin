@@ -7,8 +7,13 @@ describe("system menu style migration", () => {
     const source = readFileSync(resolve(process.cwd(), "src/views/system/menu/index.vue"), "utf8");
 
     expect(source).toContain("<PageShell");
-    expect(source).toContain("<ProSearch");
+    expect(source).toContain("<ManagementToolbar");
     expect(source).toContain("<ProTable");
+    expect(source).not.toContain("<ProSearch");
+    expect(source).toContain("ff-management-page");
+    expect(source).toContain("ff-management-data");
+    expect(source).toContain("ff-management-code");
+    expect(source).toContain("ff-management-status");
     expect(source).toContain("<MenuFormDrawer");
     expect(source).toContain(':request="requestTableData"');
     expect(source).toContain('ref="tableRef"');

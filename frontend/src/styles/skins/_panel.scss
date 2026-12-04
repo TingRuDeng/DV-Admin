@@ -12,7 +12,9 @@
 }
 
 .ff-filter-panel {
-  padding: var(--ff-panel-padding-lg);
+  padding: 14px 18px;
+  border: 1px solid var(--ff-line);
+  box-shadow: none;
 }
 
 .ff-data-panel {
@@ -34,6 +36,13 @@
 .ff-data-panel__body {
   flex: 1;
   min-height: 0;
+}
+
+.ff-data-panel__title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ff-color-text-primary);
+  letter-spacing: -0.01em;
 }
 
 .ff-data-panel__footer {

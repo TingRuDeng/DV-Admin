@@ -5,10 +5,12 @@
 
       <el-form-item v-if="showActions" class="ff-toolbar__actions">
         <slot name="actions" :submit="emitSubmit" :reset="handleReset">
-          <el-button type="primary" icon="search" class="ff-button-primary" @click="emitSubmit">
+          <el-button type="primary" class="ff-button-primary" @click="emitSubmit">
+            <template #icon><AppIcon name="search" :size="15" /></template>
             {{ submitText }}
           </el-button>
-          <el-button icon="refresh" class="ff-button-secondary" @click="handleReset">
+          <el-button class="ff-button-secondary" @click="handleReset">
+            <template #icon><AppIcon name="refresh" :size="15" /></template>
             {{ resetText }}
           </el-button>
         </slot>
@@ -21,6 +23,7 @@
 import { computed, ref } from "vue";
 import type { FormInstance, FormProps } from "element-plus";
 import FilterPanel from "@/components/FilterPanel/index.vue";
+import AppIcon from "@/components/AppIcon/index.vue";
 
 const props = withDefaults(
   defineProps<{

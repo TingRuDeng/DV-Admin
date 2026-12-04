@@ -59,9 +59,7 @@
               <br />
               如果是叶子节点，请选择"否"。
             </template>
-            <el-icon class="ml-1 cursor-pointer text-primary">
-              <QuestionFilled />
-            </el-icon>
+            <AppIcon name="circle-help" :size="15" class="ml-1 cursor-pointer text-primary" />
           </el-tooltip>
         </div>
       </template>

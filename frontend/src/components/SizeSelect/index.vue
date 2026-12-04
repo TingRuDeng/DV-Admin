@@ -1,16 +1,16 @@
 <template>
-  <!-- 布局大小 -->
+  <!-- 界面密度 -->
   <el-tooltip :content="t('sizeSelect.tooltip')" effect="dark" placement="bottom">
-    <el-dropdown trigger="click" @command="handleSizeChange">
+    <el-dropdown trigger="click" @command="handleDensityChange">
       <button type="button" class="navbar-icon-button" :aria-label="t('sizeSelect.tooltip')">
         <AppIcon name="sliders-horizontal" :size="18" />
       </button>
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item
-            v-for="item of sizeOptions"
+            v-for="item of densityOptions"
             :key="item.value"
-            :disabled="appStore.size == item.value"
+            :disabled="appStore.density === item.value"
             :command="item.value"
           >
             {{ item.label }}
@@ -22,22 +22,21 @@
 </template>
 
 <script setup lang="ts">
-import { ComponentSize } from "@/enums/settings/layout-enum";
+import { UiDensity } from "@/enums/settings/density-enum";
 import { useAppStore } from "@/store/modules/app-store";
 import AppIcon from "@/components/AppIcon/index.vue";
 
 const { t } = useI18n();
-const sizeOptions = computed(() => {
+const densityOptions = computed(() => {
   return [
-    { label: t("sizeSelect.default"), value: ComponentSize.DEFAULT },
-    { label: t("sizeSelect.large"), value: ComponentSize.LARGE },
-    { label: t("sizeSelect.small"), value: ComponentSize.SMALL },
+    { label: t("sizeSelect.compact"), value: UiDensity.COMPACT },
+    { label: t("sizeSelect.comfortable"), value: UiDensity.COMFORTABLE },
   ];
 });
 
 const appStore = useAppStore();
-function handleSizeChange(size: string) {
-  appStore.changeSize(size);
+function handleDensityChange(density: string) {
+  appStore.changeDensity(density);
   ElMessage.success(t("sizeSelect.message.success"));
 }
 </script>

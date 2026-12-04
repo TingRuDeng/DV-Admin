@@ -76,8 +76,10 @@ declare global {
     themeColor: string;
     /** 主题模式(dark|light) */
     theme: import("@/enums/settings/theme-enum").ThemeMode;
-    /** 布局大小(default |large |small) */
+    /** 布局大小(default |large |small)，保留给 Element Plus 类型兼容 */
     size: string;
+    /** 界面信息密度(compact | comfortable) */
+    density: import("@/enums/settings/density-enum").UiDensity;
     /** 语言( zh-cn| en) */
     language: string;
     /** 是否显示水印 */

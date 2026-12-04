@@ -10,6 +10,7 @@
   "login": {
     "themeToggle": "主题切换",
     "languageToggle": "语言切换",
+    "subtitle": "统一权限 · 安全访问 · 高效协作",
     "dark": "暗黑",
     "light": "明亮",
     "username": "用户名",
@@ -69,12 +70,14 @@
     "userCard": "当前用户"
   },
   "sizeSelect": {
-    "tooltip": "布局大小",
+    "tooltip": "界面密度",
+    "compact": "紧凑",
+    "comfortable": "舒适",
     "default": "默认",
     "large": "大型",
     "small": "小型",
     "message": {
-      "success": "切换布局大小成功！"
+      "success": "切换界面密度成功"
     }
   },
   "langSelect": {

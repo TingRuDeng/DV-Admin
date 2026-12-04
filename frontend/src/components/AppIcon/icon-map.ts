@@ -1,36 +1,47 @@
 import type { Component } from "vue";
 import {
   Activity,
+  AlignCenter,
+  AlignJustify,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   ArrowUpRight,
+  BarChart3,
   Bell,
   BellRing,
+  Bookmark,
   Building2,
   CalendarDays,
   Camera,
   Check,
   ChevronDown,
+  CircleAlert,
   CircleHelp,
+  Clock,
+  Code2,
   Command,
   Copy,
-  Delete,
+  Database,
   Download,
   Edit3,
   Eye,
   FileText,
+  FolderOpen,
   FolderTree,
   Gauge,
   Globe2,
+  Inbox,
   KeyRound,
   Languages,
+  Layers,
   LayoutDashboard,
   Link,
   ListFilter,
   LoaderCircle,
   LockKeyhole,
   LogOut,
+  MapPin,
   Mars,
   Maximize2,
   Megaphone,
@@ -43,52 +54,69 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
+  PieChart,
   PlugZap,
   Plus,
   RefreshCw,
+  RotateCcw,
   ScanLine,
   ScrollText,
   Search,
+  Send,
+  Server,
   Settings2,
   ShieldCheck,
   ShieldUser,
   SlidersHorizontal,
   Sun,
+  Tag,
+  Terminal,
   Trash2,
   Upload,
   UserRound,
   UsersRound,
   Venus,
   Video,
+  Wrench,
   X,
   ZoomIn,
 } from "lucide-vue-next";
 
 const iconMap: Record<string, Component> = {
   activity: Activity,
+  "align-center": AlignCenter,
+  "align-justify": AlignJustify,
   api: PlugZap,
   "arrow-left": ArrowLeft,
   "arrow-right": ArrowRight,
   "arrow-up": ArrowUp,
   "arrow-up-right": ArrowUpRight,
+  "bar-chart": BarChart3,
   bell: Bell,
+  bookmark: Bookmark,
   "building-2": Building2,
   calendar: CalendarDays,
   "calendar-days": CalendarDays,
   camera: Camera,
   captcha: ScanLine,
+  "chart-bar": BarChart3,
+  "chart-pie": PieChart,
   check: Check,
   "chevron-down": ChevronDown,
+  "circle-alert": CircleAlert,
   "circle-help": CircleHelp,
+  clock: Clock,
   close: X,
   close_all: X,
   close_left: ArrowLeft,
   close_other: X,
   close_right: ArrowRight,
+  code: Code2,
   command: Command,
   copy: Copy,
   dashboard: LayoutDashboard,
-  delete: Delete,
+  database: Database,
+  delete: Trash2,
   document: FileText,
   download: Download,
   edit: Pencil,
@@ -96,16 +124,20 @@ const iconMap: Record<string, Component> = {
   eye: Eye,
   "file-text": FileText,
   folder: FolderTree,
+  "folder-open": FolderOpen,
   gauge: Gauge,
   globe: Globe2,
   homepage: LayoutDashboard,
+  inbox: Inbox,
   key: KeyRound,
   languages: Languages,
+  layers: Layers,
   "layout-dashboard": LayoutDashboard,
   link: Link,
   list: Menu,
   "list-filter": ListFilter,
   "loader-circle": LoaderCircle,
+  location: MapPin,
   lock: LockKeyhole,
   log: ScrollText,
   logout: LogOut,
@@ -117,6 +149,7 @@ const iconMap: Record<string, Component> = {
   minimize: Minimize2,
   moon: Moon,
   more: MoreHorizontal,
+  network: Network,
   notice: Megaphone,
   notification: BellRing,
   "panel-left-close": PanelLeftClose,
@@ -125,8 +158,12 @@ const iconMap: Record<string, Component> = {
   plus: Plus,
   position: Activity,
   refresh: RefreshCw,
+  "refresh-left": RotateCcw,
   role: ShieldUser,
+  "rotate-ccw": RotateCcw,
   search: Search,
+  send: Send,
+  server: Server,
   settings: Settings2,
   shield: ShieldCheck,
   "shield-check": ShieldCheck,
@@ -134,6 +171,8 @@ const iconMap: Record<string, Component> = {
   "scroll-text": ScrollText,
   sun: Sun,
   system: Settings2,
+  tag: Tag,
+  terminal: Terminal,
   trash: Trash2,
   tree: Network,
   upload: Upload,
@@ -143,9 +182,116 @@ const iconMap: Record<string, Component> = {
   "users-round": UsersRound,
   venus: Venus,
   video: Video,
+  wrench: Wrench,
   x: X,
   "zoom-in": ZoomIn,
 };
+
+export type AppIconCategoryKey = "all" | "navigation" | "action" | "status";
+
+export interface AppIconCategory {
+  key: AppIconCategoryKey;
+  label: string;
+  icons: readonly string[];
+}
+
+const APP_ICON_GROUPS = {
+  navigation: [
+    "dashboard",
+    "menu",
+    "tree",
+    "folder",
+    "folder-open",
+    "building-2",
+    "file-text",
+    "scroll-text",
+    "globe",
+    "languages",
+    "settings",
+    "role",
+    "user",
+    "users",
+    "key",
+    "lock",
+    "logout",
+    "database",
+    "server",
+    "terminal",
+    "code",
+    "layers",
+    "bookmark",
+    "location",
+  ],
+  action: [
+    "plus",
+    "pencil",
+    "trash",
+    "upload",
+    "download",
+    "copy",
+    "search",
+    "refresh",
+    "rotate-ccw",
+    "close",
+    "check",
+    "eye",
+    "camera",
+    "zoom-in",
+    "link",
+    "list-filter",
+    "sliders-horizontal",
+    "more",
+    "maximize",
+    "minimize",
+    "arrow-left",
+    "arrow-right",
+    "arrow-up",
+    "arrow-up-right",
+    "chevron-down",
+    "send",
+    "wrench",
+    "tag",
+  ],
+  status: [
+    "circle-help",
+    "circle-alert",
+    "bell",
+    "notification",
+    "megaphone",
+    "calendar",
+    "clock",
+    "command",
+    "api",
+    "video",
+    "message",
+    "gauge",
+    "mars",
+    "venus",
+    "loader-circle",
+    "captcha",
+    "shield-check",
+    "activity",
+    "inbox",
+    "chart-bar",
+    "chart-pie",
+  ],
+} as const;
+
+/** 图标选择器展示的规范主名，排除 close_all、user-round、refresh-left 等纯兼容别名。 */
+export const SELECTABLE_APP_ICONS: readonly string[] = [
+  ...new Set<string>([
+    ...APP_ICON_GROUPS.navigation,
+    ...APP_ICON_GROUPS.action,
+    ...APP_ICON_GROUPS.status,
+  ]),
+].sort();
+
+export const APP_ICON_CATEGORIES: readonly AppIconCategory[] = [
+  { key: "all", label: "全部", icons: SELECTABLE_APP_ICONS },
+  { key: "navigation", label: "导航模块", icons: APP_ICON_GROUPS.navigation },
+  { key: "action", label: "操作交互", icons: APP_ICON_GROUPS.action },
+  { key: "status", label: "状态通用", icons: APP_ICON_GROUPS.status },
+];
 
 /**
  * 后端菜单图标名的规范化：兼容 IconSelect 写入的 el-icon-Xxx 和 i-svg:xxx 前缀
@@ -154,12 +300,20 @@ export function normalizeMenuIconName(value?: string | null, fallback = "menu") 
   return (value || fallback).replace(/^el-icon-/, "").replace(/^i-svg:/, "");
 }
 
+// AppIcon 直接接收数据库历史值时也要能命中映射，不受前缀和大小写影响
+function stripIconPrefix(name: string) {
+  return name
+    .trim()
+    .replace(/^el-icon-/i, "")
+    .replace(/^i-svg:/i, "")
+    .toLowerCase();
+}
+
 /** 名称是否有专属图标（没有时 resolveAppIcon 会回落到问号） */
 export function hasAppIcon(name: string) {
-  return name.trim().toLowerCase() in iconMap;
+  return stripIconPrefix(name) in iconMap;
 }
 
 export function resolveAppIcon(name: string): Component {
-  const normalizedName = name.trim().toLowerCase();
-  return iconMap[normalizedName] ?? CircleHelp;
+  return iconMap[stripIconPrefix(name)] ?? CircleHelp;
 }

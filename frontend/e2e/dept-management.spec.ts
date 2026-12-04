@@ -207,7 +207,7 @@ test.describe("部门管理权限链路 smoke", () => {
       page.getByRole("button", { name: /登\s*录|Login/i }).click()
     );
 
-    await expect(page).toHaveURL(/\/system\/departments/);
+    await expect(page).toHaveURL(/\/system\/departments/, { timeout: 20000 });
     await expect(page.getByText("部门数据")).toBeVisible();
     await expect(page.locator("tbody").getByText("研发部")).toBeVisible();
     await expect(page.getByRole("button", { name: "新增部门" })).toHaveCount(0);

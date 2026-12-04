@@ -1,6 +1,12 @@
 .ff-notice-page {
   min-width: 0;
-  min-height: 0;
+}
+
+// 通知标题使用正文无衬线字体，长标题在单元格内以省略号截断
+.ff-notice-page .ff-management-code-link.el-button.is-link,
+.ff-my-notice-page .ff-management-code-link.el-button.is-link {
+  font-family: var(--ff-font-sans);
+  font-size: var(--ff-font-size-body);
 }
 
 .ff-notice-detail-dialog .dialog-toolbar {
@@ -17,7 +23,6 @@
 
 .ff-my-notice-page {
   min-width: 0;
-  min-height: 0;
 }
 
 .ff-my-notice-detail-dialog .el-dialog__header {

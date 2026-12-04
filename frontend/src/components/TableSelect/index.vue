@@ -17,14 +17,14 @@
               :placeholder="placeholder"
             >
               <template #suffix>
-                <el-icon
+                <AppIcon
+                  name="chevron-down"
+                  :size="15"
+                  class="table-select__arrow"
                   :style="{
                     transform: popoverVisible ? 'rotate(180deg)' : 'rotate(0)',
-                    transition: 'transform .5s',
                   }"
-                >
-                  <ArrowDown />
-                </el-icon>
+                />
               </template>
             </el-input>
           </slot>
@@ -71,6 +71,7 @@
 <script lang="ts" setup>
 import { computed, reactive, ref } from "vue";
 import { useResizeObserver } from "@vueuse/core";
+import AppIcon from "@/components/AppIcon/index.vue";
 import TableSelectDataTable from "./TableSelectDataTable.vue";
 import TableSelectFooter from "./TableSelectFooter.vue";
 import TableSelectSearchForm from "./TableSelectSearchForm.vue";
@@ -204,5 +205,10 @@ function handleClose() {
 .reference :deep(.el-input__wrapper),
 .reference :deep(.el-input__inner) {
   cursor: pointer;
+}
+
+.table-select__arrow {
+  color: var(--ff-color-text-secondary);
+  transition: transform var(--ff-duration-base) var(--ff-ease-standard);
 }
 </style>

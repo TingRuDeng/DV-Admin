@@ -4,7 +4,7 @@
 :root {
   --el-font-family: var(--ff-font-sans);
 
-  --el-bg-color: #f6f6f8;
+  --el-bg-color: #ffffff;
   --el-bg-color-page: var(--ff-color-bg-page);
   --el-bg-color-overlay: var(--ff-color-bg-panel-strong);
 
@@ -36,7 +36,7 @@
   --el-box-shadow: var(--ff-shadow-overlay);
   --el-box-shadow-light: var(--ff-shadow-popover);
 
-  --el-border-radius-base: 12px;
+  --el-border-radius-base: 8px;
   --el-border-radius-small: 6px;
   --el-border-radius-round: 999px;
 }

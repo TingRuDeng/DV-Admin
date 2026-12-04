@@ -1,5 +1,11 @@
 <template>
-  <article :class="['dashboard-metric', `dashboard-metric--${accent}`]">
+  <article
+    :class="[
+      'dashboard-metric',
+      `dashboard-metric--${accent}`,
+      { 'is-danger-positive': isDangerPositive },
+    ]"
+  >
     <div class="dashboard-metric__icon">
       <AppIcon :name="icon" :size="18" />
     </div>
@@ -16,12 +22,12 @@
 <script setup lang="ts">
 import AppIcon from "@/components/AppIcon/index.vue";
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     label: string;
     value: string | number;
     icon: string;
-    accent?: "coral" | "blue" | "neutral";
+    accent?: "coral" | "blue" | "neutral" | "danger";
     loading?: boolean;
   }>(),
   {
@@ -29,6 +35,9 @@ withDefaults(
     loading: false,
   }
 );
+
+// 只有异常请求这类危险指标在确认为正数时才用警示色，"-" 和 0 保持中性
+const isDangerPositive = computed(() => props.accent === "danger" && Number(props.value) > 0);
 </script>
 
 <style lang="scss" scoped>

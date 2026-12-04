@@ -26,7 +26,7 @@
             :auto-upload="false"
             :on-exceed="handleFileExceed"
           >
-            <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+            <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
             <div class="el-upload__text">
               <span>将文件拖到此处，或</span>
               <em>点击上传</em>
@@ -37,7 +37,7 @@
                 <el-link
                   v-if="hasImportTemplate"
                   type="primary"
-                  icon="download"
+                  :icon="Download"
                   underline="never"
                   @click="emit('downloadTemplate')"
                 >
@@ -67,6 +67,7 @@
 
 <script setup lang="ts">
 import ProDialog from "@/components/ProDialog/index.vue";
+import { Download, UploadFilled } from "@element-plus/icons-vue";
 import { useThrottleFn } from "@vueuse/core";
 import {
   genFileId,

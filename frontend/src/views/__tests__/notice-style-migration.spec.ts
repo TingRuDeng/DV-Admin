@@ -10,8 +10,12 @@ describe("system notice style migration", () => {
     );
 
     expect(source).toContain("<PageShell");
-    expect(source).toContain("<ProSearch");
+    expect(source).toContain("<ManagementToolbar");
     expect(source).toContain("<ProTable");
+    expect(source).not.toContain("<ProSearch");
+    expect(source).toContain("ff-management-page");
+    expect(source).toContain("ff-management-data");
+    expect(source).toContain("ff-management-code-link");
     expect(source).toContain("<NoticeFormDrawer");
     expect(source).toContain("<NoticeDetailDialog");
     expect(source).toContain("<NoticeStatusTag");
@@ -60,5 +64,6 @@ describe("system notice style migration", () => {
     expect(statusSource).toContain("STATUS_META_MAP");
     expect(statusSource).toContain("kind: NoticeStatusKind");
     expect(statusSource).toContain('class="ff-status-tag"');
+    expect(statusSource).toContain("ff-management-status");
   });
 });

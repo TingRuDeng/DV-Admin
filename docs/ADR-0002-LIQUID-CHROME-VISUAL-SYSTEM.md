@@ -1,6 +1,6 @@
 ---
 ai_summary:
-  purpose: "记录 DV-Admin 前端 Liquid Chrome 视觉系统的已接受决策、否决效果、token 分层与玻璃写法约束。"
+  purpose: "记录 DV-Admin 前端现代精密工具风视觉系统的已接受决策、否决效果、token 分层与玻璃写法约束。"
   read_when:
     - "修改前端配色、字体、玻璃面板、动效或主题预设色时"
     - "准备给页面加新的视觉效果或新的 backdrop-filter 时"
@@ -21,10 +21,10 @@ ai_summary:
   stale_when:
     - "tokens、玻璃 mixin、虹彩推导或默认预设色变化"
     - "backdrop-filter 允许清单或自定义光标、WebGL 禁令变化"
-    - "登录页、首页 hero 或壳层视觉结构重做"
+    - "登录页、首页工作台或壳层视觉结构重做"
 ---
 
-# ADR-0002：前端采用 Liquid Chrome 视觉系统
+# ADR-0002：前端采用现代精密工具风视觉系统（Liquid Chrome 收敛版）
 
 - **状态：** Accepted
 - **决策日期：** 2026-09-24
@@ -46,12 +46,15 @@ ai_summary:
 
 ## Key facts
 
-- 视觉语言：深色底 `#06060A`、浅色底 `#EAEAEE`，面板是玻璃加细描边，展示字体为自托管 Geist 极细字重，主按钮、激活导航、徽标和当前页码使用三段虹彩渐变，开关旋钮和无图头像是金属球。深色和浅色两种模式都保留。
-- 预设色驱动虹彩：设置面板和 store 字段不变，默认预设为 `#6E36D6`；`--ff-iri-a/b/c` 与 `--ff-on-iri` 由 `generateIridescentStops` 按预设色的 OKLCH 色相在运行时推导。
-- 旧默认色 `#FF705C` 只在 `vea:ui:theme_color_migration` 未标记时迁移一次；之后用户主动选回珊瑚色不受影响。
+- 视觉语言：浅色画布 `#F4F5F8`、深色画布 `#0B0D12`，面板是半透明白玻璃加细描边，展示字体为自托管 Geist。主按钮保留同色系微过渡，导航、页签、开关、复选、单选和徽标改为单色微控件；不再使用金属球控件、巨字海报和大号时钟。深色和浅色两种模式都保留。
+- 预设色驱动色彩：设置面板和 store 字段不变，共 10 个预设，默认 `#3370FF`（飞书办公蓝），第二预设 `#5E6AD2`（Linear 灰调冷靛蓝）；`--ff-iri-a/b/c` 与 `--ff-on-iri` 由 `generateIridescentStops` 按预设色的 OKLCH 色相在运行时推导。
+- 同色系微过渡：三段色标只做 `[-6°, 0°, +6°]` 的色相偏移。深色模式明度 `0.78 / 0.75 / 0.72`、彩度 `0.11 / 0.13 / 0.12`，配 `#0b0b10` 文字；浅色模式明度 `0.54 / 0.5 / 0.46`、彩度 `0.19 / 0.21 / 0.2`，配白色文字。
+- 旧默认色 `#FF705C` 与 `#6E36D6` 只在 `vea:ui:theme_color_migration` 不等于 `precision-tool` 时迁移一次到 `#3370FF`；之后用户主动选回历史色不受影响。
+- 圆角收敛为面板 `12px`、弹层/对话框 `16px`、按钮/输入/菜单项/页签 `8px`（仅圆标与状态标签保留 `999px` 胶囊形）；按钮不再混搭胶囊与方角。
+- 登录页是居中 `400px` 品牌玻璃卡片（`32px` 内边距、`16px` 圆角），首页是紧凑身份顶栏、四格指标与 `7fr / 5fr` 双栏工作台。
 - 玻璃模糊只允许出现在 `foundation/_glass.scss` 的 `ff-glass` mixin 和 `skins/_popper.scss`，由 style-governance 测试强制。
 - 全站使用系统光标，`src` 下不允许 `cursor: url(` 和 WebGL canvas，同样由 style-governance 测试强制。
-- 交互只有 hover 变色和进场动画；弹簧缓动 `--ff-ease-spring` 只用于开关。`prefers-reduced-motion` 下关闭进场、路由过渡和数值渐变。
+- 交互只有 hover 变色和进场动画，且收敛到 `180–320ms`。`prefers-reduced-motion` 下关闭进场、路由过渡和数值动画。
 
 ## How to verify
 
@@ -64,7 +67,7 @@ ai_summary:
 
 - tokens、玻璃 mixin、虹彩推导参数或默认预设色变化。
 - style-governance 的 backdrop-filter 允许清单、光标或 WebGL 禁令调整。
-- 登录页、首页 hero 或壳层的视觉结构被重新设计。
+- 登录页、首页工作台或壳层的视觉结构被重新设计。
 - 新 ADR 取代本视觉系统。
 
 ---
@@ -73,7 +76,7 @@ ai_summary:
 
 原视觉是"深色画布 + 霓虹珊瑚"，产品方希望对标 Awwwards / FWA / CSS Design Awards 的视觉品质，并且不接受描述性的装饰文字。三个 HTML 原型（Acid Ink、Editorial Klein、Liquid Chrome）并排对比后，选定 Liquid Chrome。
 
-改造受 ADR-0001 的兼容边界约束：不改后端菜单字段、组件路径、共享 API、store 协议，也不改 ProSearch / ProTable / ProFormDrawer 协议；页面模板只在登录页和首页 hero 调整，其他页面通过全局 skin 换装。
+改造受 ADR-0001 的兼容边界约束：不改后端菜单字段、组件路径、共享 API、store 协议，也不改 ProSearch / ProTable / ProFormDrawer 协议；页面模板只在登录页和首页工作台调整，其他页面通过全局 skin 换装。
 
 ## 决策
 
@@ -81,7 +84,7 @@ ai_summary:
 
 | 效果 | 结论 | 原因 |
 |------|------|------|
-| 玻璃面板、虹彩主色、极细展示字、金属球控件 | 采用 | 原型的核心识别度，成本可控 |
+| 玻璃面板、同色系主色、极细展示字、单色微控件 | 采用 | 原型的核心识别度，成本可控 |
 | 静态虹彩光池（`body::before` 上的 radial-gradient） | 采用 | 给玻璃提供可折射的底色，不动画、不用 JS |
 | 进场动画、路由淡入、hover 变色 | 采用 | 纯 CSS，可被 reduced-motion 关闭 |
 | WebGL / canvas 液态金属背景、银色金属团 | 否决 | 持续占用 GPU，与管理后台的长时间使用场景不符 |
@@ -95,7 +98,7 @@ ai_summary:
 
 沿用 `tokens -> theme -> foundation -> skins -> pages`，并沿用 `--ff-*` 命名：
 
-- `tokens/_color.scss`：画布、正文四级（primary / regular / secondary / dim）、线条、hover / press、`--ff-iri*` 兜底值和 `--ff-orb` 金属球。旧的 `--ff-accent*`、`--ff-shell-*` 名称保留并改为引用新值，避免全仓改名。
+- `tokens/_color.scss`：画布、正文四级（primary / regular / secondary / dim）、线条、hover / press、`--ff-iri*` 兜底值和浅色面板/弹层表面色。旧的 `--ff-accent*`、`--ff-shell-*` 名称保留并改为引用新值，避免全仓改名。
 - `tokens/_glass.scss`：`--ff-glass`、`--ff-glass-strong`、`--ff-glass-tint`、`--ff-glass-edge`、`--ff-glass-hi`、`--ff-glass-fx(-thick)`、`--ff-glass-fallback` 和光池色 `--ff-glow-*`，深浅两组值。
 - `tokens/_typography.scss`：Geist 与 Geist Mono 的 Latin 子集 woff2 放在 `src/assets/fonts/` 并附 OFL 许可；中文回落到系统字体。
 - `tokens/_motion.scss`：`--ff-ease-out`、`--ff-ease-standard`、`--ff-ease-spring` 和三档时长。
@@ -106,9 +109,10 @@ ai_summary:
 
 `generateIridescentStops(primary, theme)` 以预设色的 OKLCH 色相 h 为中心取三个色标：
 
-- 深色模式：色相偏移 −32° / +10° / +115°，高明度低彩度的粉彩，`--ff-on-iri` 为 `#0b0b10`。
-- 浅色模式：色相偏移 −25° / 0° / +105°，中明度高彩度的饱和色，`--ff-on-iri` 为白色。
-- 超出 sRGB 色域时保持明度和色相、二分降彩度；与 on-iri 文字对比度低于 4.5:1 时按 0.01 步长调整明度直到达标。
+- 深色模式：色相偏移 −6° / 0° / +6°，明度 `0.78 / 0.75 / 0.72`、彩度 `0.11 / 0.13 / 0.12`，`--ff-on-iri` 为 `#0b0b10`。
+- 浅色模式：色相偏移 −6° / 0° / +6°，明度 `0.54 / 0.5 / 0.46`、彩度 `0.19 / 0.21 / 0.2`，`--ff-on-iri` 为白色。
+- 三段色标只做同色系微过渡，不再跨 140° 生成彩虹；超出 sRGB 色域时保持明度和色相、二分降彩度；与 on-iri 文字对比度低于 4.5:1 时按 0.01 步长调整明度直到达标。
+- 默认预设 `#3370FF` 的静态兜底为：浅色 `#0b69da` / `#1e54d8` / `#3044c5`，深色 `#8ab9fd` / `#84acff` / `#87a0f0`；全部 10 个预设色在深浅模式下都保持 `>= 4.5:1` 对比度。
 - settings-store 在已有的 `watch([theme, themeColor])` 里紧跟 `applyTheme` 调用 `applyIridescence`，store 字段和 action 不变。
 - "经典蓝"侧栏在 `html.sidebar-color-blue` 下改为蓝调玻璃加白字，仍只在浅色模式出现。
 
@@ -116,14 +120,14 @@ ai_summary:
 
 - 统一用 `@include ff-glass($variant, $position, $inset)`。模糊画在 `::before` 上，宿主设 `isolation: isolate`。原因是 `backdrop-filter`、`filter`、`transform` 放在宿主上会让它成为 `position: fixed` 后代的包含块（mix 布局移动端侧栏会被带偏）。
 - 壳层宿主（侧栏、顶栏、面板）不加 `filter` 或 `transform`；进场动画用 `backwards` 填充，结束后不残留 transform。动画进行中玻璃模糊暂时缺席是可接受的代价。
-- 表格固定列、粘性表头、tags 栏、`.el-menu--popup` 保留元素自身的近不透明底色，防止滚动内容透出。
+- 表格固定列、粘性表头和 `.el-menu--popup` 保留元素自身的近不透明底色，防止滚动内容透出。
 - 使用 mixin 的文件必须显式 `@use "../foundation/glass" as *;`，因为样式测试用的 `sass.compile` 不带 additionalData。
 - 不新增 `.glass-panel` 类名。
 - 渐变文字用 `color: transparent` 加 `background-clip: text`，不用 `-webkit-text-fill-color`：`_minimal-saas.scss` 的深色兜底会把 `.ff-page-shell` 内的 text-fill 强制回填为 `currentColor`。
 
 ### 5. 性能边界
 
-- 同屏常驻的 backdrop-filter 只有侧栏、顶栏和页面面板这几层，外加按需出现的弹层；首页快捷入口这类重复方块只用半透明底，不逐个模糊。
+- 同屏常驻的 backdrop-filter 只有侧栏、顶栏、页面面板和登录卡片这几层，外加按需出现的弹层；首页快捷入口和指标卡只用半透明底与细描边，不逐个模糊。
 - 光池是静态渐变，不动画、不跟随指针；页面不引入 canvas、WebGL 或新的运行时动画依赖，`animate.css` 已移除。
 - 构建总 JS 与构建时间的三次中位数不得比改造前回退超过 10%，沿用 ADR-0001 的硬停止条件。
 

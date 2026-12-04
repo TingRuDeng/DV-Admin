@@ -10,6 +10,7 @@
   "login": {
     "themeToggle": "Theme Switch",
     "languageToggle": "Language Switch",
+    "subtitle": "Unified access · Secure by design · Built for focus",
     "dark": "Dark",
     "light": "Light",
     "username": "Username",
@@ -69,12 +70,14 @@
     "userCard": "Current user"
   },
   "sizeSelect": {
-    "tooltip": "Layout Size",
+    "tooltip": "UI Density",
+    "compact": "Compact",
+    "comfortable": "Comfortable",
     "default": "Default",
     "large": "Large",
     "small": "Small",
     "message": {
-      "success": "Switch Layout Size Successful!"
+      "success": "UI density switched"
     }
   },
   "langSelect": {

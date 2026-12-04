@@ -7,8 +7,12 @@ describe("system role style migration", () => {
     const source = readFileSync(resolve(process.cwd(), "src/views/system/role/index.vue"), "utf8");
 
     expect(source).toContain("<PageShell");
-    expect(source).toContain("<ProSearch");
+    expect(source).toContain("<ManagementToolbar");
     expect(source).toContain("<ProTable");
+    expect(source).not.toContain("<ProSearch");
+    expect(source).toContain("ff-management-page");
+    expect(source).toContain("ff-management-data");
+    expect(source).toContain("ff-management-sort");
     expect(source).toContain("<RoleFormDrawer");
     expect(source).toContain("<RolePermissionDrawer");
     expect(source).toContain(':request="requestTableData"');

@@ -1,5 +1,5 @@
 <template>
-  <el-config-provider :locale="locale" :size="size">
+  <el-config-provider :locale="locale" :size="ComponentSize.DEFAULT">
     <!-- 开启水印 -->
     <el-watermark
       :font="{ color: fontColor }"
@@ -21,7 +21,6 @@ const appStore = useAppStore();
 const settingsStore = useSettingsStore();
 
 const locale = computed(() => appStore.locale);
-const size = computed(() => appStore.size as ComponentSize);
 const showWatermark = computed(() => settingsStore.showWatermark);
 
 // 明亮/暗黑主题水印字体颜色适配

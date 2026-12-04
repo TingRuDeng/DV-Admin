@@ -7,8 +7,13 @@ describe("system user style migration", () => {
     const source = readFileSync(resolve(process.cwd(), "src/views/system/user/index.vue"), "utf8");
 
     expect(source).toContain("<PageShell");
-    expect(source).toContain("<ProSearch");
+    expect(source).toContain("<ManagementToolbar");
     expect(source).toContain("<ProTable");
+    expect(source).not.toContain("<ProSearch");
+    expect(source).toContain("ff-management-page");
+    expect(source).toContain("ff-management-data");
+    expect(source).toContain(":overflow-perms");
+    expect(source).toContain("ff-management-overflow-menu__danger");
     expect(source).toContain("<UserFormDrawer");
     expect(source).toContain("<UserImport");
     expect(source).toContain("<UserStatusTag");
@@ -46,6 +51,7 @@ describe("system user style migration", () => {
 
     expect(statusSource).toContain("UserStatusTag");
     expect(statusSource).toContain("USER_STATUS_META_MAP");
-    expect(statusSource).toContain('class="ff-status-tag"');
+    expect(statusSource).toContain("ff-status-tag");
+    expect(statusSource).toContain("ff-management-status");
   });
 });
