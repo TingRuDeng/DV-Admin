@@ -1,3 +1,4 @@
+# Django 主用覆盖文件：与 deploy/compose.production.yml 组合启动。
 x-build: &build
   context: ../backend
   dockerfile: docker/Dockerfile
@@ -8,11 +9,13 @@ x-environment: &environment
   MEDIA_ROOT: /data/media
   SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
   DEFAULT_PWD: ${DEFAULT_PWD:?set a compliant DEFAULT_PWD}
-  DATABASE_URL: ${DATABASE_URL:?set the Django database URL}
+  DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-dv_admin}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-dv_admin}}
   ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1,localhost}
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:9527}
   REDIS_HOST: redis
   REDIS_PORT: "6379"
+  REDIS_PWD: ${REDIS_PWD:-}
+  DB_CONN_MAX_AGE: ${DB_CONN_MAX_AGE:-60}
   TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-}
   OIDC_ENABLED: ${OIDC_ENABLED:-false}
   OIDC_ISSUER: ${OIDC_ISSUER:-}
@@ -29,6 +32,16 @@ services:
     environment: *environment
   migrate:
     build: *build
-    restart: "no"
     environment: *environment
     command: python /app/manage.py migrate --env pro --noinput
+  init-data:
+    build: *build
+    profiles: ["ops"]
+    restart: "no"
+    environment: *environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    command: python /app/manage.py bootstrap_seed --env pro

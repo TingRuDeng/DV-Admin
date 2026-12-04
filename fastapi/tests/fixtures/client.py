@@ -2,15 +2,16 @@
 
 import httpx
 import pytest
-from fixtures.database import TEST_DB_PATH
+from fixtures.database import TEST_DATABASE_URL, TEST_DB_PATH
 
 
 class SyncASGIClient:
     """让同步测试通过同一事件循环驱动 ASGI 请求。"""
 
-    def __init__(self, app, loop):
+    def __init__(self, app, loop, client_address=None):
         self._app = app
         self._loop = loop
+        self._client_address = client_address
         self._lifespan_cm = None
         self._client: httpx.AsyncClient | None = None
 
@@ -19,7 +20,14 @@ class SyncASGIClient:
         self._lifespan_cm = self._app.router.lifespan_context(self._app)
         self._loop.run_until_complete(self._lifespan_cm.__aenter__())
         self._client = httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=self._app),
+            transport=httpx.ASGITransport(
+                app=self._app,
+                **(
+                    {"client": self._client_address}
+                    if self._client_address is not None
+                    else {}
+                ),
+            ),
             base_url="http://testserver",
         )
         self._loop.run_until_complete(self._client.__aenter__())
@@ -69,11 +77,35 @@ def client(session_loop) -> SyncASGIClient:
     from app.main import create_app
 
     original_database_url = settings.database_url
-    settings.database_url = f"sqlite://{TEST_DB_PATH}"
+    if not TEST_DATABASE_URL:
+        settings.database_url = f"sqlite://{TEST_DB_PATH}"
     sync_client = None
     try:
         app = create_app()
         sync_client = SyncASGIClient(app, session_loop).start()
+        yield sync_client
+    finally:
+        if sync_client is not None:
+            sync_client.close()
+        settings.database_url = original_database_url
+
+
+@pytest.fixture(scope="function")
+def trusted_proxy_client(session_loop, monkeypatch) -> SyncASGIClient:
+    """创建客户端地址命中受信代理、并保留测试数据库配置的客户端。"""
+    from app.core.config import settings
+    from app.main import create_app
+
+    original_database_url = settings.database_url
+    if not TEST_DATABASE_URL:
+        settings.database_url = f"sqlite://{TEST_DB_PATH}"
+    monkeypatch.setattr(settings, "trusted_proxy_ips", "127.0.0.1/32")
+    sync_client = None
+    try:
+        app = create_app()
+        sync_client = SyncASGIClient(
+            app, session_loop, client_address=("127.0.0.1", 50000)
+        ).start()
         yield sync_client
     finally:
         if sync_client is not None:

@@ -236,3 +236,30 @@ test.describe("日志管理链路 smoke", () => {
     await expect.poll(() => state.seenPaths.join("|")).toContain("/api/v1/system/logs/901");
   });
 });
+
+test.describe("日志高级筛选", () => {
+  test("展开后显示低频条件，重置同时清空高级字段", async ({ page }) => {
+    const state = createMockState();
+    await installLogManagementMocks(page, state);
+
+    await page.goto("/login?redirect=%2Fsystem%2Flogs");
+    await page.getByLabel("用户名").fill("admin");
+    await page.getByLabel("密码").fill("123456");
+    await page.getByRole("button", { name: /登\s*录|Login/i }).click();
+    await expect(page).toHaveURL(/\/system\/logs/);
+
+    await page.getByRole("button", { name: /展开筛选/ }).click();
+    await expect(page.getByLabel("对象类型")).toBeVisible();
+    await expect(page.locator(".el-form-item", { hasText: "操作时间" })).toBeVisible();
+
+    await page.getByLabel("请求 ID").fill("audit-request-901");
+    await page.getByLabel("对象类型").fill("system.users");
+    await page.getByRole("button", { name: "搜索", exact: true }).click();
+    await expect.poll(() => state.seenRequestIds).toContain("audit-request-901");
+
+    await page.getByRole("button", { name: "重置", exact: true }).click();
+    await expect(page.getByLabel("请求 ID")).toHaveValue("");
+    await expect(page.getByLabel("对象类型")).toHaveValue("");
+    await expect.poll(() => state.seenRequestIds.at(-1)).toBe("");
+  });
+});

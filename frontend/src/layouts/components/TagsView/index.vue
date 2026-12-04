@@ -212,8 +212,8 @@ useRouteTagSync();
   height: $tags-view-height;
   // 左右与顶栏面板、页面内容对齐
   padding: 0 var(--ff-shell-gutter);
-  background: var(--ff-shell-surface-muted);
-  border-bottom: 1px solid var(--ff-shell-border);
+  background: transparent !important;
+  border-bottom: 0;
 
   .scroll-container {
     width: 100%;

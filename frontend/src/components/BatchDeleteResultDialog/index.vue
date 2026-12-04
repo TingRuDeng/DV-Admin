@@ -35,10 +35,10 @@
               type="primary"
               link
               size="small"
-              icon="RefreshRight"
               :loading="isRetrying(scope.row.objectId)"
               @click="handleRetry(scope.row)"
             >
+              <template #icon><AppIcon name="refresh" :size="14" /></template>
               重试
             </el-button>
             <el-tag v-else type="info" size="small">不可重试</el-tag>
@@ -58,6 +58,7 @@ import type {
   BatchDeleteResult,
 } from "@/api/system/batch-delete";
 import ProDialog from "@/components/ProDialog/index.vue";
+import AppIcon from "@/components/AppIcon/index.vue";
 import { createLogger } from "@/utils/logger";
 import {
   isCurrentBatchToken,

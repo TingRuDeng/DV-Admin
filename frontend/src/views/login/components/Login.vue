@@ -54,12 +54,12 @@
             class="flex-1"
             @keyup.enter="handleLoginSubmit"
           />
-          <div cursor-pointer h-52px w-120px flex-center @click="getCaptcha">
+          <div cursor-pointer h-42px w-120px flex-center @click="getCaptcha">
             <AppIcon v-if="codeLoading" name="loader-circle" :size="20" class="is-loading" />
 
             <img
               v-else-if="captchaBase64"
-              border-rd-16px
+              border-rd-8px
               w-full
               h-full
               object-cover
@@ -71,6 +71,11 @@
           </div>
         </div>
       </el-form-item>
+
+      <!-- 记住我 -->
+      <div class="login-form__options">
+        <el-checkbox v-model="loginFormData.rememberMe">{{ t("login.rememberMe") }}</el-checkbox>
+      </div>
 
       <!-- 登录按钮 -->
       <el-form-item>

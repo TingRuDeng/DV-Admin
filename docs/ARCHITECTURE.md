@@ -107,7 +107,7 @@ DV-Admin 采用前后端分离架构，支持两种后端实现（Django 和 Fas
 ┌─────────────────────────────────────────────────────────────┐
 │                     数据存储层                               │
 │  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐   │
-│  │   MySQL 8.0   │  │  Redis 6.x    │  │   SQLite      │   │
+│  │ PostgreSQL 16 │  │  Redis 7.x    │  │   SQLite      │   │
 │  │   (生产环境)   │  │  (缓存/会话)  │  │  (开发环境)   │   │
 │  └───────────────┘  └───────────────┘  └───────────────┘   │
 └─────────────────────────────────────────────────────────────┘
@@ -166,15 +166,17 @@ frontend/src/
 **前端样式治理：**
 - `frontend/src/styles` 采用分层结构：`tokens -> theme -> foundation -> skins -> pages`
 - 路由页应优先组合 `PageShell`、`FilterPanel`、`DataPanel`，而不是在页面内重复拼接 `glass-panel` 或 `minimal-*` 视觉类
+- 系统管理页统一采用 `PageShell.ff-management-page` + `ManagementToolbar` + `.ff-management-data > ProTable` 组合：`ManagementToolbar` 承载搜索、重置、页面主动作与“更多”溢出菜单，`ProTable` 只保留列选择/密度等工具，`.ff-management-data` 负责纵向撑满与表格滚动
 - `UnoCSS` 主要用于布局和局部原子样式，共享视觉皮肤统一放在 `skins/*`
-- 视觉系统按 [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 采用 Liquid Chrome：深浅两种模式的玻璃面板、静态虹彩光池、自托管 Geist 极细展示字和金属球控件。虹彩色标 `--ff-iri-a/b/c` 由 `utils/theme.ts` 的 `generateIridescentStops` 按当前预设色推导，在 settings-store 的主题监听里紧跟 `applyTheme` 写入；设置面板和 store 字段不变。
+- 视觉系统按 [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 采用现代精密工具风（Liquid Chrome 收敛版）：浅色 `#F4F5F8` / 深色 `#0B0D12` 画布、玻璃面板、自托管 Geist，以及单色微控件；默认预设 `#3370FF`，第二预设 `#5E6AD2`。虹彩色标 `--ff-iri-a/b/c` 由 `utils/theme.ts` 的 `generateIridescentStops` 按当前预设色在 `[-6°, 0°, +6°]` 内推导，在 settings-store 的主题监听里紧跟 `applyTheme` 写入；设置面板和 store 字段不变。
 - 玻璃统一用 `foundation/_glass.scss` 的 `ff-glass` mixin，模糊画在 `::before` 上，避免宿主成为 fixed 后代的包含块；`backdrop-filter` 只允许出现在该 mixin 与 `skins/_popper.scss`，自定义光标和 WebGL 由 style-governance 测试禁止。
 - 路由切换用 `AppMain` 的 `ff-route` 过渡（淡入加 8px 位移，离场只淡出），`prefers-reduced-motion` 下关闭；项目不再依赖 `animate.css`。
 - 顶栏交互：`ThemeToggle` 用 View Transitions 从点击位置圆形扩散切换主题（不支持或减少动效时直接切）；用户下拉顶部是只读的用户卡片。页签栏右侧的工具区提供"刷新当前页"和"内容最大化"，最大化是 `appStore.contentMaximized`（不持久化），三种布局都只在根节点加 `is-content-maximized`，由 `skins/_chrome.scss` 收起侧栏和顶栏，Esc 退出。页签可拖拽排序（`vue-draggable-plus`，仅桌面端），固定页签不参与排序。
 - 左侧布局收起时悬停侧栏会临时展开预览（`settingsStore.sidebarPeek`，默认开），预览状态只在组件内，侧栏浮在内容上方，主内容不重排，也不改写 `app-store` 持久化的展开状态。
-- 菜单、页签和面包屑的图标都经 `AppIcon/icon-map.ts` 的 `normalizeMenuIconName` 和映射表解析；`menu-icon-coverage.spec.ts` 要求种子菜单图标和页面里写死的图标名都有专属映射，避免回落成问号。
-- 登录页、全局壳层和首页仪表盘的图标通过 `components/AppIcon` 统一映射到 Lucide，页面层不直接新增手绘 SVG 或表情符号。登录页样式是以 `.ff-login-page` 为根的全局 `styles/pages/_login.scss`，这样才能改到 Element Plus 内部元素。
-- 首页仪表盘由 `views/dashboard/components` 下的 Hero（极细大号时钟与玻璃身份卡）、指标带和快捷入口组成，只从用户信息与权限路由派生数据，不新增首页专用 API。
+- 全站图标（菜单、页签、面包屑、IconSelect 选择器与业务按钮）统一经 `AppIcon/icon-map.ts` 映射到 Lucide 线性图标；`normalizeMenuIconName`、`hasAppIcon`、`resolveAppIcon` 保持旧菜单前缀兼容，`menu-icon-coverage.spec.ts` 要求种子菜单图标和页面里写死的图标名都有专属映射，避免回落成问号。
+- 信息密度统一由 `UiDensity`（`compact` / `comfortable`）驱动：`index.html` 首屏内联脚本先写 `data-density` 防闪烁并兼容旧 `size="large"`，`app-store` 持久化 `vea:ui:density` 并监听同步根节点，`SizeSelect` 与 `ProTable` 的密度按钮切换同一全局档位，字号/控件/菜单/表格行高由 `tokens/_typography.scss` 语义令牌统一联动；`App.vue` 固定向 Element Plus 传 `ComponentSize.DEFAULT`，避免 `large` 把弹窗按钮撑大。
+- 启动时不再全量注册 `@element-plus/icons-vue`，也不再依赖 `assets/icons` 的 `i-svg:` 图标；`IconSelect` 与演示页直接使用 `AppIcon` 分类目录，冻结的 `CURD` 兼容层只在局部按需导入仍需要的 Element Plus 图标。登录页、全局壳层和首页工作台的图标同样通过 `components/AppIcon` 统一管理，页面层不直接新增手绘 SVG 或表情符号。登录页仍是居中 `400px` 品牌玻璃卡片，样式以 `.ff-login-page` 为根的全局 `styles/pages/_login.scss` 承载，这样才能改到 Element Plus 内部元素。
+- 首页工作台由 `views/dashboard/components` 下的紧凑身份顶栏、四格指标、快捷入口/最近访问和待读通知组成，只从用户信息、权限路由和既有通知分页接口派生数据，不新增首页专用 API。
 - `_minimal-saas.scss` 仅作为未迁移页面的兼容层，不再作为新增样式的主入口
 - `components/CURD` 作为历史兼容层保留；新页面/重构页面统一使用 `ProSearch`、`ProTable`、`ProFormDrawer`
 - `ProTable` 支持受控模式与 `request(params)=>{list,total}` 请求驱动模式，对外分页参数统一为 `pageNum/pageSize`
@@ -201,7 +203,7 @@ frontend/src/
 - `frontend/e2e/profile.spec.ts` 与用户/通知 smoke 固化三个代表页的响应式、权限和关键业务行为；无 API Mock 的真实后端 smoke 同时覆盖 Django/FastAPI 下的共享页面流程和 RBAC 授权闭环。
 - 阶段 7 已停止批量页面迁移：登录、错误、文档承载和 Demo 等特殊页保持各自语义，只在有具体缺陷或产品需求时逐页改进；重新启动多页批量迁移必须先通过新 ADR 授权。
 - 七个串行阶段、阶段状态、性能预算和停止条件只在 [FRONTEND_OPTIMIZATION_BACKLOG.md](./FRONTEND_OPTIMIZATION_BACKLOG.md) 跟踪。
-- [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 在 ADR-0001 的边界内替换视觉系统：只改 tokens、skins、壳层样式和登录页、首页 hero 模板，不改菜单字段、组件路径、共享 API、store 或 Pro 组件协议。
+- [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 在 ADR-0001 的边界内替换视觉系统：只改 tokens、skins、壳层样式和登录页、首页工作台模板，不改菜单字段、组件路径、共享 API、store 或 Pro 组件协议。
 
 ---
 
@@ -480,6 +482,7 @@ IdP ──302 /oidc/callback?code&state[&iss]──▶ 回调页先清掉地址�
 - 按 ID 查询或写入不可见对象时统一按不存在处理；用户、角色和通知的初次批量删除先预检全部目标是否存在且处于当前范围，预检失败整批拒绝且不产生删除。预检通过后，保护对象、已发布通知或单条执行异常可以逐条失败，成功项继续处理；失败项以稳定错误码和 `retryable` 标记返回，并通过专用端点逐条重试。
 - 创建用户或显式变更用户部门时，目标部门必须处于操作者的数据范围；`SELF` 范围不产生可创建用户的目标部门。FastAPI 角色 ID 必须完整解析，禁止静默忽略不存在项。
 - 后台通知管理按通知 `publisher_id` 映射可见用户集合；列表和按 ID 后台管理动作均必须经过该范围过滤，FastAPI 表单查询也使用同一规则。“我的通知”仍按接收人可见性判断，不复用后台管理数据范围。
+- 个人通知接口（`/notices/my-page/`、`/notices/{id}/detail`、`/notices/read-all`）仅要求登录态，服务端按当前用户可见的已发布通知范围过滤；后台管理接口仍要求对应的 `system:notices:*` 权限。
 - 两端用户范围使用数据库条件，日志/通知使用单列用户子查询，不把全量可见用户 ID 读入 Python；SELF/部门范围仍按 OR 并集。用户导入只预加载本文件引用的唯一字段、部门和角色，默认每批 500 项，保持原逐行结果和事务；重复提交依靠数据库唯一约束、保存点和 `skippedCount` 语义安全重试，不引入异步队列。万级测试、查询形态守卫及测量边界见 [PERFORMANCE_BASELINE.md](./PERFORMANCE_BASELINE.md)。
 
 **字段读取控制：**
@@ -656,9 +659,9 @@ CHANNEL_LAYERS = {
                          │
                     ┌────┴────┐
                     ▼         ▼
-               ┌────────┐ ┌────────┐
-               │ MySQL  │ │ Redis  │
-               └────────┘ └────────┘
+               ┌────────────┐ ┌────────┐
+               │PostgreSQL16│ │ Redis  │
+               └────────────┘ └────────┘
 ```
 
 ### 媒体与头像
@@ -669,17 +672,24 @@ CHANNEL_LAYERS = {
 ### Compose 模板
 
 生产持久化使用 `deploy/compose.production.yml` 加且仅加一个 `compose.django.yml` / `compose.fastapi.yml`。
+`postgres:16-alpine` 与 `redis:7-alpine` 只加入内部网络，不发布宿主机端口；API 也不直接暴露端口，只由前端 Nginx 同源接入。
+Nginx 镜像由 `deploy/frontend/Dockerfile` 多阶段构建：Node 24 构建 `frontend/dist`，Nginx 托管 SPA、`/api/`、`/ws/`、`/media/` 和健康探针。
+前端生产配置 `VITE_APP_BASE_API=''`，浏览器直接请求 `/api/v1/...`；Nginx `proxy_pass http://api:8000;` 不带末尾斜杠，保留完整 API 前缀。
+前端 Nginx 仅在 `TRUSTED_PROXY_CIDRS` 命中的上游代理网段采信 `X-Forwarded-Proto`，其他来源一律回退连接协议；后端仅在 `TRUSTED_PROXY_IPS` 命中的代理来源还原 `http/https`，否则 fail-closed。两端都按 `ALLOWED_HOSTS` 校验 Host，FastAPI 使用严格 Host 中间件并在非法 Host 时返回 400，不依赖 Starlette 默认实现。
+
 API 的 `/data/media` 为持久卷读写挂载，Nginx 同路径只读；Django `MEDIA_ROOT` 支持环境覆盖，开发默认不变。
 旧文件不会自动移动，发布前按 [媒体部署与回退](MEDIA_DEPLOYMENT.md) 备份、复制和逐文件校验，保持现有 URL/相对标识与数据库不变。
 
 生产后端镜像由 `backend/docker/Dockerfile` 和 `fastapi/docker/Dockerfile` 构建；
 `deploy/runtime-versions.json` 登记 Python 3.11 多架构摘要与 uv 版本/摘要，CI 使用同一 uv 版本，保留 FastAPI Python 3.10 源码兼容门禁。
 完整 `pyproject.toml`、`uv.lock`、README 和包数据参与 `uv sync --frozen --no-dev --no-editable`；运行层仅安装 wheel，不依赖源码挂载或 editable 链接，以 UID/GID 10001 运行。
+两端镜像入口先以非覆盖方式初始化 `${MEDIA_ROOT}/avatar/default.png`，再 `exec` 原 CMD；迁移与种子导入只由独立 Compose 服务执行。
 Django 镜像提供现有 WSGI/Gunicorn 入口，不代表 Channels/WebSocket 的 ASGI 部署已验收。
 参考 [uv 官方 Docker 指南](https://docs.astral.sh/uv/guides/integration/docker/)。
 
-`python3 scripts/verify_production_images.py` 实际构建两端镜像，使用临时卷和独立 Redis，验证非 root、包数据、无开发依赖、离线 Redis 下迁移、生产启动、Docker 探针、Redis 故障 503 与恢复。
-该测试还验证真实 Nginx 上传/读取、只读挂载及 API 容器替换后文件保留；不挂载开发库或真实媒体，不证明生产 MySQL 并发行为。镜像/数据库升级仍需独立发布验收。
+Django 生产迁移在临时 PostgreSQL 16 上以无 Redis 方式先执行 `migrate --env pro`，再由 `ops` profile 的一次性 `init-data` 服务执行 `bootstrap_seed --env pro`；该命令仅在空业务库或显式 `--force` 时导入 `backend/init_data.json`，并在 PostgreSQL 上重排自增序列。
+`python3 scripts/verify_production_images.py` 实际构建两端镜像，使用临时 PostgreSQL 16、媒体卷和独立 Redis，验证非 root、包数据、无开发依赖、离线 Redis 下迁移、生产启动、Docker 探针、Redis 故障 503 与恢复。
+该测试还验证真实 Nginx SPA 回退、默认头像、上传/读取、只读挂载、`/api/v1/` 透传、伪造 `Host` 返回 400、伪造 `X-Forwarded-Proto` 被忽略，以及 API 容器替换后文件保留；不挂载开发库或真实媒体，不证明所有 PostgreSQL 锁组合或生产并发行为。镜像/数据库升级仍需独立发布验收。
 
 仓库根目录提供 `compose.yaml` 作为本地容器化联调和预部署模板：
 

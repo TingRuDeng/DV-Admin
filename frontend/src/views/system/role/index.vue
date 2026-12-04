@@ -1,6 +1,6 @@
 <template>
-  <PageShell class="ff-role-page">
-    <ProSearch
+  <PageShell class="ff-management-page ff-role-page">
+    <ManagementToolbar
       ref="queryFormRef"
       :model="queryParams"
       @submit="handleQuery"
@@ -9,141 +9,145 @@
       <el-form-item prop="search" label="关键字">
         <el-input
           v-model="queryParams.search"
+          class="ff-management-toolbar__keyword"
           placeholder="角色名称"
           clearable
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-    </ProSearch>
 
-    <ProTable
-      ref="tableRef"
-      title="角色数据"
-      :request="requestTableData"
-      :params="queryParams"
-      @selection-change="handleSelectionChange"
-    >
       <template #actions>
-        <div class="ff-button-group">
-          <el-button
-            v-hasPerm="['system:roles:add']"
-            type="primary"
-            icon="plus"
-            class="ff-button-primary"
-            @click="handleOpenDialog()"
-          >
-            新增角色
-          </el-button>
-          <el-button
-            v-hasPerm="['system:roles:delete']"
-            type="danger"
-            plain
-            :loading="loading"
-            :disabled="ids.length === 0 || loading"
-            icon="delete"
-            class="ff-button-danger"
-            @click="handleDelete()"
-          >
-            批量删除
-          </el-button>
-        </div>
-        <ColumnSelector
-          :all-columns="ROLE_COLUMNS"
-          :visible-columns="visibleColumns"
-          @update:visible-columns="(v) => (visibleColumns = v)"
-          @reset="resetColumns"
-        />
-      </template>
-
-      <template #default>
-        <el-table-column type="selection" width="55" align="center" />
-        <el-table-column
-          v-if="isVisible('sort')"
-          label="排序"
-          align="center"
-          width="80"
-          prop="sort"
+        <el-button
+          v-hasPerm="['system:roles:add']"
+          type="primary"
+          class="ff-button-primary"
+          @click="handleOpenDialog()"
         >
-          <template #default="{ row }">
-            <span class="text-slate-400 font-mono bg-slate-50 px-2 py-0.5 rounded-md">
-              {{ row.sort }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column v-if="isVisible('name')" label="角色名称" prop="name" min-width="100" />
-        <el-table-column v-if="isVisible('status')" label="状态" align="center" width="100">
-          <template #default="scope">
-            <el-tag
-              :type="scope.row.status === 1 ? 'success' : 'info'"
-              class="ff-status-tag"
-              :class="scope.row.status === 1 ? 'success' : 'info'"
-            >
-              {{ scope.row.status === 1 ? "正常" : "禁用" }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="isVisible('isDefault')"
-          label="是否默认角色"
-          align="center"
-          width="120"
+          <template #icon><AppIcon name="plus" :size="15" /></template>
+          新增角色
+        </el-button>
+        <el-button
+          v-hasPerm="['system:roles:delete']"
+          type="danger"
+          plain
+          :loading="loading"
+          :disabled="ids.length === 0 || loading"
+          class="ff-button-danger"
+          @click="handleDelete()"
         >
-          <template #default="scope">
-            <el-tag
-              :type="scope.row.isDefault ? 'success' : 'info'"
-              class="ff-status-tag"
-              :class="scope.row.isDefault ? 'success' : 'info'"
-            >
-              {{ scope.row.isDefault ? "是" : "否" }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column v-if="isVisible('desc')" label="备注" prop="desc" min-width="200" />
-        <el-table-column fixed="right" label="操作" width="280">
-          <template #default="scope">
-            <el-button
-              v-hasPerm="'system:roles:edit'"
-              type="primary"
-              link
-              icon="position"
-              size="small"
-              @click="handleOpenAssignPermDialog(scope.row)"
-            >
-              分配权限
-            </el-button>
-            <el-button
-              v-hasPerm="'system:roles:edit'"
-              type="primary"
-              link
-              icon="edit"
-              size="small"
-              @click="handleOpenDialog(scope.row.id)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              v-hasPerm="'system:roles:delete'"
-              type="danger"
-              link
-              icon="delete"
-              :loading="loading"
-              :disabled="loading"
-              size="small"
-              @click="handleDelete(scope.row.id)"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
+          <template #icon><AppIcon name="trash" :size="15" /></template>
+          批量删除
+        </el-button>
       </template>
+    </ManagementToolbar>
 
-      <template #empty>
-        <div class="ff-table-empty">
-          <AppIcon name="shield" :size="36" class="ff-table-empty__icon" />
-          <p class="ff-table-empty__text">当前没有角色记录</p>
-        </div>
-      </template>
-    </ProTable>
+    <section class="ff-management-data">
+      <ProTable
+        ref="tableRef"
+        title="角色数据"
+        :request="requestTableData"
+        :params="queryParams"
+        @selection-change="handleSelectionChange"
+      >
+        <template #actions>
+          <ColumnSelector
+            :all-columns="ROLE_COLUMNS"
+            :visible-columns="visibleColumns"
+            @update:visible-columns="(v) => (visibleColumns = v)"
+            @reset="resetColumns"
+          />
+        </template>
+
+        <template #default>
+          <el-table-column type="selection" width="55" align="center" />
+          <el-table-column
+            v-if="isVisible('sort')"
+            label="排序"
+            align="center"
+            width="80"
+            prop="sort"
+          >
+            <template #default="{ row }">
+              <span class="ff-management-sort">{{ row.sort }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="isVisible('name')" label="角色名称" prop="name" min-width="100" />
+          <el-table-column v-if="isVisible('status')" label="状态" align="center" width="100">
+            <template #default="scope">
+              <el-tag
+                :type="scope.row.status === 1 ? 'success' : 'info'"
+                class="ff-status-tag ff-management-status"
+                :class="scope.row.status === 1 ? 'success' : 'info'"
+              >
+                {{ scope.row.status === 1 ? "正常" : "禁用" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column
+            v-if="isVisible('isDefault')"
+            label="是否默认角色"
+            align="center"
+            width="120"
+          >
+            <template #default="scope">
+              <el-tag
+                :type="scope.row.isDefault ? 'success' : 'info'"
+                class="ff-status-tag"
+                :class="scope.row.isDefault ? 'success' : 'info'"
+              >
+                {{ scope.row.isDefault ? "是" : "否" }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column v-if="isVisible('desc')" label="备注" prop="desc" min-width="200" />
+          <el-table-column fixed="right" label="操作" align="right" width="260">
+            <template #default="scope">
+              <div class="ff-management-row-actions">
+                <el-button
+                  v-hasPerm="'system:roles:edit'"
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleOpenAssignPermDialog(scope.row)"
+                >
+                  <template #icon><AppIcon name="shield-check" :size="14" /></template>
+                  分配权限
+                </el-button>
+                <el-button
+                  v-hasPerm="'system:roles:edit'"
+                  type="primary"
+                  link
+                  size="small"
+                  @click="handleOpenDialog(scope.row.id)"
+                >
+                  <template #icon><AppIcon name="pencil" :size="14" /></template>
+                  编辑
+                </el-button>
+                <el-button
+                  v-hasPerm="'system:roles:delete'"
+                  type="danger"
+                  link
+                  :loading="loading"
+                  :disabled="loading"
+                  size="small"
+                  @click="handleDelete(scope.row.id)"
+                >
+                  <template #icon><AppIcon name="trash" :size="14" /></template>
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </template>
+
+        <template #empty>
+          <div class="ff-table-empty">
+            <AppIcon name="shield" :size="36" class="ff-table-empty__icon" />
+            <p class="ff-table-empty__text">当前没有角色记录</p>
+          </div>
+        </template>
+      </ProTable>
+    </section>
 
     <RoleFormDrawer ref="roleFormDrawerRef" @success="handleQuery" />
 
@@ -163,7 +167,7 @@ import ColumnSelector from "@/components/ColumnSelector/index.vue";
 import type { ColumnDef } from "@/components/ColumnSelector/index.vue";
 import { useColumnVisibility } from "@/composables/useColumnVisibility";
 import PageShell from "@/components/PageShell/index.vue";
-import ProSearch from "@/components/ProSearch/index.vue";
+import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createPageRequest } from "@/utils/pro-table-request";
@@ -199,7 +203,7 @@ defineOptions({
   inheritAttrs: false,
 });
 
-const queryFormRef = ref<InstanceType<typeof ProSearch> | null>(null);
+const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const roleFormDrawerRef = ref<InstanceType<typeof RoleFormDrawer> | null>(null);
 const rolePermissionDrawerRef = ref<InstanceType<typeof RolePermissionDrawer> | null>(null);
 const batchDeleteResultDialogRef = ref<InstanceType<typeof BatchDeleteResultDialog> | null>(null);

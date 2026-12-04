@@ -3,10 +3,10 @@ import { ThemeMode } from "@/enums/settings/theme-enum";
 import { defaultSettings, themeColorPresets } from "@/settings";
 import { applyIridescence, contrastRatio, generateIridescentStops } from "@/utils/theme";
 
-// Liquid Chrome 原型里的三段色标
+// 默认预设 #3370FF 的同色系微过渡色标（±6° 色相偏移）
 const PROTOTYPE_STOPS = {
-  [ThemeMode.DARK]: ["#bfd7ff", "#d9c2ff", "#ffd6c2"],
-  [ThemeMode.LIGHT]: ["#2f4fd0", "#6e36d6", "#b4411a"],
+  [ThemeMode.DARK]: ["#8ab9fd", "#84acff", "#87a0f0"],
+  [ThemeMode.LIGHT]: ["#0b69da", "#1e54d8", "#3044c5"],
 };
 
 const HEX_PATTERN = /^#[0-9a-f]{6}$/i;
@@ -24,19 +24,20 @@ describe("generateIridescentStops", () => {
   });
 
   it.each([ThemeMode.DARK, ThemeMode.LIGHT] as const)(
-    "默认预设在 %s 模式下贴近原型色标",
+    "默认预设在 %s 模式下输出同色系微过渡色标",
     (mode) => {
       const stops = generateIridescentStops(defaultSettings.themeColor, mode);
 
+      expect([stops.a, stops.b, stops.c]).toEqual(PROTOTYPE_STOPS[mode]);
       [stops.a, stops.b, stops.c].forEach((stop, index) => {
-        expect(channelDistance(stop, PROTOTYPE_STOPS[mode][index])).toBeLessThanOrEqual(6);
+        expect(channelDistance(stop, PROTOTYPE_STOPS[mode][index])).toBeLessThanOrEqual(2);
       });
     }
   );
 
   it("深色模式配深色文字，浅色模式配白字", () => {
-    expect(generateIridescentStops("#6E36D6", ThemeMode.DARK).onIri).toBe("#0b0b10");
-    expect(generateIridescentStops("#6E36D6", ThemeMode.LIGHT).onIri).toBe("#ffffff");
+    expect(generateIridescentStops("#3370FF", ThemeMode.DARK).onIri).toBe("#0b0b10");
+    expect(generateIridescentStops("#3370FF", ThemeMode.LIGHT).onIri).toBe("#ffffff");
   });
 
   it("所有预设在两种模式下都输出合法色值且对比度不低于 4.5:1", () => {

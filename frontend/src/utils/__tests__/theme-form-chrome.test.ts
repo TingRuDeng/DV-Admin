@@ -24,7 +24,7 @@ describe("theme form and shell chrome", () => {
     const filterPanel = document.querySelector(".ff-filter-panel") as HTMLElement;
     const dataPanel = document.querySelector(".ff-data-panel") as HTMLElement;
 
-    expect(getComputedStyle(filterPanel).borderRadius).toBe("22px");
+    expect(getComputedStyle(filterPanel).borderRadius).toBe("12px");
     expect(getComputedStyle(dataPanel).backgroundColor).not.toBe("");
   });
 

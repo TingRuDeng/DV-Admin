@@ -1,9 +1,9 @@
 @forward "element-plus/theme-chalk/src/common/var.scss" with (
   $colors: (
     "primary": (
-      // 默认主题色 - Liquid Chrome 紫
+      // 默认主题色 - 现代办公蓝
       // 修改此值时需同步修改 src/settings.ts 中的 themeColor
-      "base": #6e36d6,
+      "base": #3370ff,
     ),
     "success": (
       "base": #10b981,
@@ -20,18 +20,18 @@
   ),
 
   $bg-color: (
-    "page": #eaeaee,
+    "page": #f4f5f8,
   ),
 
-  // 统一圆角设置：按钮与标签为胶囊形
+  // 统一圆角设置：按钮统一 8px，消除胶囊与方角混搭
   $button-border-radius: (
-      "large": 999px,
-      "default": 999px,
-      "small": 999px,
+      "large": 8px,
+      "default": 8px,
+      "small": 8px,
     ),
 
   $input: (
-    "border-radius": 12px,
+    "border-radius": 8px,
   ),
 
   $tag: (
@@ -39,11 +39,11 @@
   ),
 
   $card: (
-    "border-radius": 22px,
+    "border-radius": 12px,
   ),
 
   $dialog: (
-    "border-radius": 28px,
+    "border-radius": 16px,
   )
 );
 

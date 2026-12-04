@@ -28,3 +28,44 @@
   --ff-font-weight-display: 200;
   --ff-tracking-display: -0.035em;
 }
+
+// 桌面端默认紧凑档：字号、控件与行高统一由语义令牌驱动
+:root,
+html[data-density="compact"] {
+  --ff-font-size-meta: 12px;
+  --ff-font-size-label: 12.5px;
+  --ff-font-size-body: 13px;
+  --ff-font-size-control: 13px;
+  --ff-control-height: 32px;
+  --ff-menu-item-height: 38px;
+  --ff-menu-child-height: 35px;
+  --ff-table-row-height: 40px;
+  --el-component-size: 32px;
+  --el-font-size-base: 13px;
+}
+
+html[data-density="comfortable"] {
+  --ff-font-size-meta: 12px;
+  --ff-font-size-label: 13px;
+  --ff-font-size-body: 14px;
+  --ff-font-size-control: 14px;
+  --ff-control-height: 36px;
+  --ff-menu-item-height: 42px;
+  --ff-menu-child-height: 38px;
+  --ff-table-row-height: 46px;
+  --el-component-size: 36px;
+  --el-font-size-base: 14px;
+}
+
+// 触控设备保留可点面积保底，优先于两档密度的桌面值
+@media (max-width: 767px) {
+  :root,
+  html[data-density="compact"],
+  html[data-density="comfortable"] {
+    --ff-control-height: 38px;
+    --ff-font-size-body: 14px;
+    --ff-font-size-control: 14px;
+    --ff-table-row-height: 44px;
+    --el-component-size: 38px;
+  }
+}

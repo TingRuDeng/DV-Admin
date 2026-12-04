@@ -29,16 +29,35 @@ const route = useRoute();
 const enabled = isOidcEnabled();
 const providerName = import.meta.env.VITE_OIDC_PROVIDER_NAME || t("login.oidcProvider");
 const loading = ref(false);
+let isUnmounted = false;
+
+function handlePageShow(event: PageTransitionEvent) {
+  // 从 BFCache 恢复时浏览器可能保留 loading 态，需复位为可点击。
+  if (event.persisted) {
+    loading.value = false;
+  }
+}
+
+window.addEventListener("pageshow", handlePageShow);
+
+onBeforeUnmount(() => {
+  isUnmounted = true;
+  window.removeEventListener("pageshow", handlePageShow);
+});
 
 async function startOidcLogin() {
+  if (loading.value) return;
   loading.value = true;
   try {
     const { authorizationUrl, state, flowSecret } = await AuthAPI.oidcAuthorize();
+    if (isUnmounted) return;
     saveOidcFlow({ state, flowSecret, redirect: resolveSafeRedirect(route.query.redirect) });
     navigateToProvider(authorizationUrl);
   } catch (error) {
     oidcLogger.error("发起单点登录失败:", error);
-    loading.value = false;
+    if (!isUnmounted) {
+      loading.value = false;
+    }
   }
 }
 </script>

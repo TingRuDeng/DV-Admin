@@ -14,7 +14,7 @@
         <div class="dialog-toolbar">
           <el-button circle aria-label="关闭通知详情" @click="close">
             <template #icon>
-              <Close />
+              <AppIcon name="close" :size="16" />
             </template>
           </el-button>
         </div>
@@ -66,6 +66,7 @@
 <script setup lang="ts">
 import ProDialog from "@/components/ProDialog/index.vue";
 import SafeHtml from "@/components/SafeHtml/index.vue";
+import AppIcon from "@/components/AppIcon/index.vue";
 import NoticeAPI, { type NoticeDetailVO } from "@/api/system/notice-api";
 
 const detailDialog = reactive({

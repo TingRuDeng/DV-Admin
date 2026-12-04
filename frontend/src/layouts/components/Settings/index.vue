@@ -97,14 +97,16 @@ function syncSectionState() {
  */
 const generateSettingsCode = (): string => {
   const settings = {
-    title: "pkg.name",
+    title: "import.meta.env.VITE_APP_TITLE || pkg.name",
     version: "pkg.version",
     showSettings: true,
     showTagsView: settingsStore.showTagsView,
+    sidebarPeek: settingsStore.sidebarPeek,
     showAppLogo: settingsStore.showAppLogo,
     layout: `LayoutMode.${settingsStore.layout.toUpperCase()}`,
     theme: `ThemeMode.${settingsStore.theme.toUpperCase()}`,
     size: "ComponentSize.DEFAULT",
+    density: "UiDensity.COMPACT",
     language: "LanguageEnum.ZH_CN",
     themeColor: `"${settingsStore.themeColor}"`,
     showWatermark: settingsStore.showWatermark,
@@ -117,10 +119,12 @@ const generateSettingsCode = (): string => {
   version: ${settings.version},
   showSettings: ${settings.showSettings},
   showTagsView: ${settings.showTagsView},
+  sidebarPeek: ${settings.sidebarPeek},
   showAppLogo: ${settings.showAppLogo},
   layout: ${settings.layout},
   theme: ${settings.theme},
   size: ${settings.size},
+  density: ${settings.density},
   language: ${settings.language},
   themeColor: ${settings.themeColor},
   showWatermark: ${settings.showWatermark},
@@ -139,19 +143,31 @@ const handleCloseDrawer = () => {
 
 <style lang="scss" scoped>
 /* 设置抽屉样式 */
-.settings-drawer {
-  :deep(.el-drawer__body) {
-    position: relative;
-    height: 100%;
-    padding: 0;
-    overflow: hidden;
-  }
+/* 设置抽屉样式：el-drawer 被 Teleport 到 body，没有父级 scoped 属性，必须用全局选择器命中 */
+:global(.settings-drawer .el-drawer__body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+// ProDrawer 在插槽外包了一层 v-loading 容器，必须一并撑开，.settings-content 的 flex: 1 才会生效
+:global(.settings-drawer .el-drawer__body > div) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* 设置内容区域 */
 .settings-content {
-  height: calc(100vh - 120px); /* 减去头部和底部按钮的高度 */
-  padding: 20px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 0;
+  padding: 18px 20px 24px;
   overflow-y: auto;
 }
 </style>

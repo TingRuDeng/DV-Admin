@@ -1,6 +1,6 @@
 <!-- 用户管理 -->
 <template>
-  <PageShell class="ff-user-page">
+  <PageShell class="ff-management-page ff-user-page">
     <div class="ff-user-page__grid">
       <aside class="ff-side-panel">
         <DeptTree
@@ -11,15 +11,17 @@
       </aside>
 
       <section class="ff-user-page__main">
-        <ProSearch
+        <ManagementToolbar
           ref="queryFormRef"
           :model="queryParams"
+          :overflow-perms="['system:users:import', 'system:users:export', 'system:users:delete']"
           @submit="handleQuery"
           @reset="handleResetQuery"
         >
           <el-form-item label="关键字" prop="search">
             <el-input
               v-model="queryParams.search"
+              class="ff-management-toolbar__keyword"
               placeholder="用户名/昵称/手机号"
               clearable
               @keyup.enter="handleQuery"
@@ -29,157 +31,160 @@
           <el-form-item label="状态" prop="isActive">
             <el-select
               v-model="queryParams.isActive"
+              class="ff-management-toolbar__select"
               placeholder="全部"
               clearable
-              style="width: 100px"
             >
               <el-option label="正常" :value="1" />
               <el-option label="禁用" :value="0" />
             </el-select>
           </el-form-item>
-        </ProSearch>
 
-        <ProTable
-          ref="tableRef"
-          title="用户数据"
-          :request="requestTableData"
-          :params="queryParams"
-          @selection-change="handleSelectionChange"
-        >
           <template #actions>
-            <div class="ff-button-group">
-              <el-button
-                v-hasPerm="['system:users:add']"
-                type="primary"
-                icon="plus"
-                class="ff-button-primary"
-                @click="handleOpenDialog()"
-              >
-                新增用户
-              </el-button>
-              <el-button
-                v-hasPerm="['system:users:import']"
-                icon="upload"
-                @click="importDialogVisible = true"
-              >
-                导入用户
-              </el-button>
-              <el-button
-                v-hasPerm="['system:users:export']"
-                icon="download"
-                :loading="exporting"
-                @click="handleExport"
-              >
-                导出用户
-              </el-button>
-              <el-button
-                v-hasPerm="['system:users:delete']"
-                type="danger"
-                plain
-                icon="delete"
-                class="ff-button-danger"
-                :loading="loading"
-                :disabled="selectIds.length === 0 || loading"
-                @click="handleDelete()"
-              >
-                批量删除
-              </el-button>
-            </div>
-            <ColumnSelector
-              :all-columns="USER_COLUMNS"
-              :visible-columns="visibleColumns"
-              @update:visible-columns="(v) => (visibleColumns = v)"
-              @reset="resetColumns"
-            />
-          </template>
-
-          <template #default>
-            <el-table-column type="selection" width="50" align="center" />
-            <el-table-column v-if="isVisible('username')" label="用户名" prop="username" />
-            <el-table-column
-              v-if="isVisible('name')"
-              label="昵称"
-              width="150"
-              align="center"
-              prop="name"
-            />
-            <el-table-column
-              v-if="isVisible('deptName')"
-              label="部门"
-              width="120"
-              align="center"
-              prop="deptName"
-            />
-            <el-table-column
-              v-if="isVisible('mobile')"
-              label="手机号码"
-              align="center"
-              prop="mobile"
-              width="120"
-            />
-            <el-table-column
-              v-if="isVisible('email')"
-              label="邮箱"
-              align="center"
-              prop="email"
-              min-width="160"
-            />
-            <el-table-column
-              v-if="isVisible('isActive')"
-              label="状态"
-              align="center"
-              prop="isActive"
-              width="80"
+            <el-button
+              v-hasPerm="['system:users:add']"
+              type="primary"
+              class="ff-button-primary"
+              @click="handleOpenDialog()"
             >
-              <template #default="scope">
-                <UserStatusTag :value="scope.row.isActive" />
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" fixed="right" width="280">
-              <template #default="scope">
-                <el-button
-                  v-hasPerm="'system:users:password:reset'"
-                  type="primary"
-                  icon="RefreshLeft"
-                  size="small"
-                  link
-                  @click="handleResetPassword(scope.row)"
-                >
-                  重置密码
-                </el-button>
-                <el-button
-                  v-hasPerm="'system:users:edit'"
-                  type="primary"
-                  icon="edit"
-                  link
-                  size="small"
-                  @click="handleOpenDialog(scope.row.id)"
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  v-hasPerm="'system:users:delete'"
-                  type="danger"
-                  icon="delete"
-                  link
-                  :loading="loading"
-                  :disabled="loading"
-                  size="small"
-                  @click="handleDelete(scope.row.id)"
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-table-column>
+              <template #icon><AppIcon name="plus" :size="15" /></template>
+              新增用户
+            </el-button>
           </template>
 
-          <template #empty>
-            <div class="ff-table-empty">
-              <AppIcon name="users-round" :size="36" class="ff-table-empty__icon" />
-              <p class="ff-table-empty__text">当前没有用户记录</p>
-            </div>
+          <template #overflow-actions>
+            <el-dropdown-item v-if="canImportUsers" @click="importDialogVisible = true">
+              <AppIcon name="upload" :size="15" />
+              导入用户
+            </el-dropdown-item>
+            <el-dropdown-item v-if="canExportUsers" :disabled="exporting" @click="handleExport">
+              <AppIcon name="download" :size="15" />
+              导出用户
+            </el-dropdown-item>
+            <el-dropdown-item
+              v-if="canDeleteUsers"
+              :divided="canImportUsers || canExportUsers"
+              class="ff-management-overflow-menu__danger"
+              :disabled="selectIds.length === 0 || loading"
+              @click="handleDelete()"
+            >
+              <AppIcon name="trash" :size="15" />
+              批量删除
+            </el-dropdown-item>
           </template>
-        </ProTable>
+        </ManagementToolbar>
+
+        <section class="ff-management-data">
+          <ProTable
+            ref="tableRef"
+            title="用户数据"
+            :request="requestTableData"
+            :params="queryParams"
+            @selection-change="handleSelectionChange"
+          >
+            <template #actions>
+              <ColumnSelector
+                :all-columns="USER_COLUMNS"
+                :visible-columns="visibleColumns"
+                @update:visible-columns="(v) => (visibleColumns = v)"
+                @reset="resetColumns"
+              />
+            </template>
+
+            <template #default>
+              <el-table-column type="selection" width="50" align="center" />
+              <el-table-column v-if="isVisible('username')" label="用户名" prop="username" />
+              <el-table-column
+                v-if="isVisible('name')"
+                label="昵称"
+                width="150"
+                align="center"
+                prop="name"
+              />
+              <el-table-column
+                v-if="isVisible('deptName')"
+                label="部门"
+                width="120"
+                align="center"
+                prop="deptName"
+              />
+              <el-table-column
+                v-if="isVisible('mobile')"
+                label="手机号码"
+                align="center"
+                prop="mobile"
+                width="120"
+              >
+                <template #default="scope">
+                  <span class="ff-management-code">{{ scope.row.mobile || "—" }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column
+                v-if="isVisible('email')"
+                label="邮箱"
+                align="center"
+                prop="email"
+                min-width="160"
+              />
+              <el-table-column
+                v-if="isVisible('isActive')"
+                label="状态"
+                align="center"
+                prop="isActive"
+                width="80"
+              >
+                <template #default="scope">
+                  <UserStatusTag :value="scope.row.isActive" />
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" fixed="right" align="right" width="260">
+                <template #default="scope">
+                  <div class="ff-management-row-actions">
+                    <el-button
+                      v-hasPerm="'system:users:password:reset'"
+                      type="primary"
+                      size="small"
+                      link
+                      @click="handleResetPassword(scope.row)"
+                    >
+                      <template #icon><AppIcon name="rotate-ccw" :size="14" /></template>
+                      重置密码
+                    </el-button>
+                    <el-button
+                      v-hasPerm="'system:users:edit'"
+                      type="primary"
+                      link
+                      size="small"
+                      @click="handleOpenDialog(scope.row.id)"
+                    >
+                      <template #icon><AppIcon name="pencil" :size="14" /></template>
+                      编辑
+                    </el-button>
+                    <el-button
+                      v-hasPerm="'system:users:delete'"
+                      type="danger"
+                      link
+                      :loading="loading"
+                      :disabled="loading"
+                      size="small"
+                      @click="handleDelete(scope.row.id)"
+                    >
+                      <template #icon><AppIcon name="trash" :size="14" /></template>
+                      删除
+                    </el-button>
+                  </div>
+                </template>
+              </el-table-column>
+            </template>
+
+            <template #empty>
+              <div class="ff-table-empty">
+                <AppIcon name="users-round" :size="36" class="ff-table-empty__icon" />
+                <p class="ff-table-empty__text">当前没有用户记录</p>
+              </div>
+            </template>
+          </ProTable>
+        </section>
       </section>
     </div>
 
@@ -204,7 +209,7 @@ import BatchDeleteResultDialog from "@/components/BatchDeleteResultDialog/index.
 import ColumnSelector from "@/components/ColumnSelector/index.vue";
 import type { ColumnDef } from "@/components/ColumnSelector/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
-import ProSearch from "@/components/ProSearch/index.vue";
+import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createPageRequest } from "@/utils/pro-table-request";
@@ -224,6 +229,7 @@ import UserImport from "./components/UserImport.vue";
 import UserFormDrawer from "./components/UserFormDrawer.vue";
 import UserStatusTag from "./components/UserStatusTag.vue";
 import { useUserStore } from "@/store";
+import { hasPerm } from "@/utils/auth";
 
 const userBatchDeleteLogger = createLogger("UserBatchDelete");
 const userStore = useUserStore();
@@ -250,7 +256,7 @@ const {
   USER_COLUMNS.map((c) => c.key)
 );
 
-const queryFormRef = ref<InstanceType<typeof ProSearch> | null>(null);
+const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const userFormDrawerRef = ref<InstanceType<typeof UserFormDrawer> | null>(null);
 const batchDeleteResultDialogRef = ref<InstanceType<typeof BatchDeleteResultDialog> | null>(null);
 const tableRef = ref<ProTableExpose | null>(null);
@@ -264,6 +270,10 @@ const exporting = ref(false);
 const selectIds = ref<string[]>([]);
 // 导入弹窗显示状态
 const importDialogVisible = ref(false);
+
+const canImportUsers = computed(() => hasPerm("system:users:import"));
+const canExportUsers = computed(() => hasPerm("system:users:export"));
+const canDeleteUsers = computed(() => hasPerm("system:users:delete"));
 
 async function handleExport() {
   exporting.value = true;

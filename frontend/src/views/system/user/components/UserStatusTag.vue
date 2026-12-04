@@ -1,5 +1,9 @@
 <template>
-  <el-tag class="ff-status-tag" :class="statusMeta.className" :type="statusMeta.type">
+  <el-tag
+    class="ff-status-tag ff-management-status"
+    :class="statusMeta.className"
+    :type="statusMeta.type"
+  >
     {{ statusMeta.label }}
   </el-tag>
 </template>

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
-import { onMounted } from "vue";
+import { onBeforeUnmount, onMounted } from "vue";
 import AuthAPI from "@/api/auth-api";
 import { STORAGE_KEYS } from "@/constants";
 import { isOidcEnabled, navigateToProvider } from "../../oidc-flow";
@@ -33,6 +33,7 @@ beforeEach(() => {
   vi.stubGlobal("useI18n", () => ({ t: (key: string) => key }));
   vi.stubGlobal("useRoute", () => route);
   vi.stubGlobal("onMounted", onMounted);
+  vi.stubGlobal("onBeforeUnmount", onBeforeUnmount);
   route.query = {};
   sessionStorage.clear();
   vi.mocked(AuthAPI.oidcAuthorize).mockReset();
@@ -104,10 +105,94 @@ describe("单点登录入口", () => {
     await flushPromises();
     expect(JSON.parse(sessionStorage.getItem(STORAGE_KEYS.OIDC_FLOW)!).redirect).toBe("/");
 
+    // 成功跳转后组件保持加载态；用户返回页面后重新挂载再发起失败重试。
+    wrapper.unmount();
     vi.mocked(navigateToProvider).mockClear();
-    await wrapper.get("button").trigger("click");
+    const retryWrapper = renderButton();
+    await retryWrapper.get("button").trigger("click");
     await flushPromises();
     expect(navigateToProvider).not.toHaveBeenCalled();
+    expect(retryWrapper.get("button").attributes("aria-busy")).toBe("false");
+  });
+
+  it("从 BFCache 恢复后解除加载态并允许重新点击", async () => {
+    vi.stubEnv("VITE_OIDC_ENABLED", "true");
+    type AuthorizeResult = Awaited<ReturnType<typeof AuthAPI.oidcAuthorize>>;
+    let resolveAuthorize!: (value: AuthorizeResult) => void;
+    const pending = new Promise<AuthorizeResult>((resolve) => {
+      resolveAuthorize = resolve;
+    });
+    vi.mocked(AuthAPI.oidcAuthorize).mockReturnValue(pending);
+
+    const wrapper = renderButton();
+    await wrapper.get("button").trigger("click");
+    await flushPromises();
+    expect(wrapper.get("button").attributes("aria-busy")).toBe("true");
+
+    const pageShowEvent = new Event("pageshow");
+    Object.defineProperty(pageShowEvent, "persisted", { value: true });
+    window.dispatchEvent(pageShowEvent);
+    await flushPromises();
     expect(wrapper.get("button").attributes("aria-busy")).toBe("false");
+
+    await wrapper.get("button").trigger("click");
+    await flushPromises();
+    expect(AuthAPI.oidcAuthorize).toHaveBeenCalledTimes(2);
+
+    resolveAuthorize({
+      authorizationUrl: "https://idp.example/authorize",
+      state: "s",
+      flowSecret: "f",
+    });
+    await flushPromises();
+    wrapper.unmount();
+  });
+
+  it("加载中重复点击不会二次发起授权请求", async () => {
+    vi.stubEnv("VITE_OIDC_ENABLED", "true");
+    type AuthorizeResult = Awaited<ReturnType<typeof AuthAPI.oidcAuthorize>>;
+    const pending = new Promise<AuthorizeResult>(() => undefined);
+    vi.mocked(AuthAPI.oidcAuthorize).mockReturnValue(pending);
+
+    const wrapper = renderButton();
+    await wrapper.get("button").trigger("click");
+    await wrapper.get("button").trigger("click");
+    await flushPromises();
+
+    expect(AuthAPI.oidcAuthorize).toHaveBeenCalledTimes(1);
+    wrapper.unmount();
+  });
+
+  it("授权返回前卸载后不再保存流程或跳转，并移除 pageshow 监听", async () => {
+    vi.stubEnv("VITE_OIDC_ENABLED", "true");
+    type AuthorizeResult = Awaited<ReturnType<typeof AuthAPI.oidcAuthorize>>;
+    let resolveAuthorize!: (value: AuthorizeResult) => void;
+    const pending = new Promise<AuthorizeResult>((resolve) => {
+      resolveAuthorize = resolve;
+    });
+    vi.mocked(AuthAPI.oidcAuthorize).mockReturnValue(pending);
+    const addSpy = vi.spyOn(window, "addEventListener");
+    const removeSpy = vi.spyOn(window, "removeEventListener");
+
+    const wrapper = renderButton();
+    const addedHandler = addSpy.mock.calls.find(([type]) => type === "pageshow")?.[1];
+    await wrapper.get("button").trigger("click");
+    wrapper.unmount();
+    const removedHandler = removeSpy.mock.calls.find(([type]) => type === "pageshow")?.[1];
+
+    expect(addedHandler).toBeDefined();
+    expect(removedHandler).toBe(addedHandler);
+
+    resolveAuthorize({
+      authorizationUrl: "https://idp.example/authorize",
+      state: "s",
+      flowSecret: "f",
+    });
+    await flushPromises();
+    expect(navigateToProvider).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(STORAGE_KEYS.OIDC_FLOW)).toBeNull();
+
+    addSpy.mockRestore();
+    removeSpy.mockRestore();
   });
 });

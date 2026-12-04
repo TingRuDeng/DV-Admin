@@ -1,6 +1,6 @@
 <template>
   <section class="config-section">
-    <el-divider>{{ t("settings.navigation") }}</el-divider>
+    <h3 class="settings-section-title">{{ t("settings.navigation") }}</h3>
 
     <div class="layout-select">
       <div class="layout-grid">
@@ -33,9 +33,6 @@
               <div class="layout-main"></div>
             </div>
             <div class="layout-name">{{ item.label }}</div>
-            <div v-if="settingsStore.layout === item.value" class="layout-check">
-              <AppIcon name="check" :size="12" />
-            </div>
           </div>
         </el-tooltip>
       </div>
@@ -47,7 +44,6 @@
 import { LayoutMode } from "@/enums";
 import { useSettingsStore } from "@/store";
 import type { LayoutOption } from "./types";
-import AppIcon from "@/components/AppIcon/index.vue";
 
 const { t } = useI18n();
 const settingsStore = useSettingsStore();
@@ -68,177 +64,144 @@ function handleLayoutChange(layout: LayoutMode) {
 
 <style lang="scss" scoped>
 .config-section {
-  margin-bottom: 24px;
+  min-width: 0;
+}
+
+.settings-section-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ff-color-text-secondary);
+  letter-spacing: 0.02em;
 }
 
 .layout-select {
-  padding: 16px 8px;
+  min-width: 0;
+}
 
-  .layout-grid {
-    display: grid;
-    // 四种布局放一行：抽屉内容区约 290px 宽，每个预览 62px、间距 8px
-    grid-template-columns: repeat(4, 62px);
-    gap: 8px;
-    justify-content: center;
-  }
+.layout-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .layout-item {
-  position: relative;
-  width: 62px;
-  height: 80px;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 6px 7px;
   cursor: pointer;
   background: var(--ff-field-bg);
-  border: 2px solid var(--ff-line);
-  border-radius: 14px;
+  border: 1px solid var(--ff-line);
+  border-radius: var(--ff-radius-control);
   transition:
-    background-color var(--ff-duration-fast) ease,
-    border-color var(--ff-duration-fast) ease;
+    background-color var(--ff-duration-fast) var(--ff-ease-standard),
+    border-color var(--ff-duration-fast) var(--ff-ease-standard),
+    box-shadow var(--ff-duration-fast) var(--ff-ease-standard);
 
   &:hover {
     background: var(--ff-hover);
-    border-color: color-mix(in srgb, var(--ff-iri-b) 40%, transparent);
+    border-color: var(--ff-line-strong);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ff-iri-b);
+    outline-offset: 2px;
   }
 
   .layout-preview {
     position: relative;
     width: 100%;
-    height: 50px;
-    margin: 8px 0 4px 0;
+    height: 44px;
+    overflow: hidden;
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--ff-line);
+    border-radius: 5px;
   }
 
   .layout-header {
     position: absolute;
-    top: 0;
+    top: 4px;
     right: 4px;
     left: 4px;
     height: 8px;
-    background: var(--ff-iri);
+    background: var(--ff-iri-b);
     border-radius: 2px;
   }
 
   .layout-sidebar {
     position: absolute;
+    top: 4px;
+    bottom: 4px;
     left: 4px;
-    width: 12px;
-    background: linear-gradient(180deg, var(--ff-iri-a) 0%, var(--ff-iri-b) 100%);
+    width: 10px;
+    background: var(--ff-iri-b) !important;
     border-radius: 2px;
   }
 
   .layout-panel {
     position: absolute;
-    left: 14px;
-    width: 12px;
-    background: color-mix(in srgb, var(--ff-iri-b) 35%, transparent);
+    top: 4px;
+    bottom: 4px;
+    left: 12px;
+    width: 9px;
+    background: color-mix(in srgb, var(--ff-iri-b) 28%, transparent);
     border-radius: 2px;
   }
 
   .layout-main {
     position: absolute;
-    background: linear-gradient(135deg, var(--ff-hover) 0%, var(--ff-press) 100%);
+    top: 4px;
+    right: 4px;
+    bottom: 4px;
+    left: 18px;
+    background: var(--ff-color-bg-sheet);
     border: 1px solid var(--ff-line);
     border-radius: 2px;
   }
 
   .layout-name {
-    position: absolute;
-    right: 0;
-    bottom: 6px;
-    left: 0;
-    font-size: 10px;
-    font-weight: 500;
-    color: var(--el-text-color-regular);
-    text-align: center;
-    transition: color var(--ff-duration-fast) ease;
-  }
-
-  .layout-check {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    font-size: 10px;
-    color: var(--ff-on-iri);
-    background: var(--ff-iri);
-    border-radius: 50%;
-  }
-
-  &.left {
-    .layout-sidebar {
-      top: 4px;
-      bottom: 4px;
-    }
-
-    .layout-main {
-      top: 4px;
-      right: 4px;
-      bottom: 4px;
-      left: 20px;
-    }
+    font-size: 12px;
+    line-height: 1.2;
+    color: var(--ff-color-text-secondary);
+    white-space: nowrap;
   }
 
   &.top {
-    .layout-header {
-      height: 12px;
+    .layout-main {
+      top: 16px;
+      left: 4px;
+    }
+  }
+
+  &.mix {
+    .layout-sidebar {
+      top: 16px;
     }
 
     .layout-main {
       top: 16px;
-      right: 4px;
-      bottom: 4px;
-      left: 4px;
     }
   }
 
   &.double {
     .layout-sidebar {
-      top: 4px;
-      bottom: 4px;
-      width: 8px;
-    }
-
-    .layout-panel {
-      top: 4px;
-      bottom: 4px;
+      width: 6px;
     }
 
     .layout-main {
-      top: 4px;
-      right: 4px;
-      bottom: 4px;
-      left: 30px;
+      left: 23px;
     }
   }
 
-  &.mix {
-    .layout-header {
-      height: 10px;
-    }
-
-    .layout-sidebar {
-      top: 14px;
-      bottom: 4px;
-    }
-
-    .layout-main {
-      top: 14px;
-      right: 4px;
-      bottom: 4px;
-      left: 20px;
-    }
-  }
-
-  // 当前布局：面板底色 + 虹彩描边
   &.is-active {
-    background:
-      linear-gradient(var(--ff-color-bg-panel-strong), var(--ff-color-bg-panel-strong)) padding-box,
-      var(--ff-iri) border-box;
-    border-color: transparent;
+    background: var(--ff-color-bg-sheet);
+    border-color: var(--ff-iri-b);
+    box-shadow:
+      0 0 0 1px var(--ff-iri-b),
+      0 2px 8px -2px color-mix(in srgb, var(--ff-iri-b) 24%, transparent);
 
     .layout-name {
       font-weight: 600;

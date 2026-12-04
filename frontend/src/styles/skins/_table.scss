@@ -37,13 +37,17 @@ html.dark .ff-table.el-table {
 }
 
 html .ff-table th.el-table__cell {
-  font-weight: 500;
+  height: var(--ff-table-row-height);
+  font-size: var(--ff-font-size-label);
+  font-weight: 600;
   color: var(--ff-color-text-secondary);
-  background-color: transparent;
+  background-color: var(--el-fill-color-lighter);
   border-bottom: 1px solid var(--ff-line) !important;
 }
 
 html .ff-table td.el-table__cell {
+  height: calc(var(--ff-table-row-height) + 4px);
+  font-size: var(--ff-font-size-body);
   background-color: transparent;
   border-bottom: 1px solid var(--ff-line) !important;
   transition: background-color var(--ff-duration-fast) var(--ff-ease-standard);
@@ -78,15 +82,15 @@ html .ff-table .el-table__body tr.current-row > td.el-table__cell.el-table-fixed
 .ff-table-wrap {
   overflow: hidden;
   background: transparent;
-  border: 1px solid var(--ff-line);
-  border-radius: var(--ff-radius-control);
+  border: 0;
+  border-radius: 0;
 }
 
 .ff-table .el-button.is-link {
   height: auto !important;
   padding: 6px 10px !important;
   font-weight: 500 !important;
-  border-radius: var(--ff-radius-chip) !important;
+  border-radius: var(--ff-radius-control) !important;
   transition:
     color var(--ff-duration-fast) var(--ff-ease-standard),
     background-color var(--ff-duration-fast) var(--ff-ease-standard) !important;
@@ -110,11 +114,9 @@ html .ff-table .el-table__body tr.current-row > td.el-table__cell.el-table-fixed
   background-color: color-mix(in srgb, var(--ff-danger) 10%, transparent) !important;
 }
 
-.ff-table .el-table__cell .cell {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
+// 操作列自身处理按钮间距；普通数据列保持单行，避免 show-overflow-tooltip 省略失效
+.ff-table .el-table__cell .cell > .el-button + .el-button {
+  margin-left: 4px;
 }
 
 @media (max-width: 767px) {

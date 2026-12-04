@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterable
 
 from app.core.cache import CacheKeys, cache_service
 from app.db.models.system import Permissions, Roles
@@ -10,6 +10,7 @@ from app.db.models.system import Permissions, Roles
 if TYPE_CHECKING:
     from app.db.models.oauth import Users
 
+ROLE_ROOT = "ROOT"
 USER_ACCESS_CACHE_TTL_SECONDS = 600
 MENU_PERMISSION_TYPES = {
     Permissions.TYPE_CATALOG,
@@ -19,6 +20,21 @@ MENU_PERMISSION_TYPES = {
 
 MenuItem = dict[str, Any]
 MenuEntry = dict[str, Any]
+
+
+def collect_user_role_codes(user: Users, roles: Iterable[Roles]) -> list[str]:
+    """收集启用角色的稳定编码，编码去空白且 ROOT 仅由超管以规范值下发。"""
+    codes: list[str] = []
+    for role in roles:
+        if role.status != 1:
+            continue
+        code = (role.code or role.name or "").strip()
+        if not code or code.casefold() == ROLE_ROOT.casefold() or code in codes:
+            continue
+        codes.append(code)
+    if user.is_superuser and ROLE_ROOT not in codes:
+        codes.append(ROLE_ROOT)
+    return codes
 
 
 async def get_user_permissions(user: Users, *, fresh: bool = False) -> list[str]:

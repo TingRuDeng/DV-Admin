@@ -1,7 +1,6 @@
 <template>
   <div class="ff-login-page">
     <header class="ff-login-page__top">
-      <i class="ff-login-page__orb" aria-hidden="true"></i>
       <div class="ff-login-page__actions">
         <el-tooltip :content="t('login.themeToggle')" placement="bottom">
           <CommonWrapper>
@@ -17,25 +16,16 @@
     </header>
 
     <main class="ff-login-page__main" aria-labelledby="login-page-title">
-      <h2
-        id="login-page-title"
-        ref="wordRef"
-        class="ff-login-page__word"
-        :aria-label="defaultSettings.title"
-        :style="wordFit ? { '--word-fit': wordFit } : undefined"
-      >
-        <span
-          v-for="(glyph, index) in titleGlyphs"
-          :key="index"
-          class="ff-login-page__glyph"
-          :style="{ '--i': index }"
-          aria-hidden="true"
-          v-text="glyph"
-        />
-      </h2>
-
       <section class="ff-login-page__slab">
-        <transition name="fade-slide" mode="out-in">
+        <header class="ff-login-page__brand">
+          <img class="ff-login-page__logo" :src="logoUrl" alt="" aria-hidden="true" />
+          <h2 id="login-page-title" class="ff-login-page__title">
+            {{ defaultSettings.title }}
+          </h2>
+          <p class="ff-login-page__subtitle">{{ t("login.subtitle") }}</p>
+        </header>
+
+        <transition name="fade" mode="out-in">
           <component :is="formComponents[component]" v-model="component" class="login-form" />
         </transition>
       </section>
@@ -47,6 +37,7 @@
 
 <script setup lang="ts">
 import { defaultSettings } from "@/settings";
+import logoUrl from "@/assets/logo.png";
 import CommonWrapper from "@/components/CommonWrapper/index.vue";
 import DarkModeSwitch from "@/components/DarkModeSwitch/index.vue";
 import LangSelect from "@/components/LangSelect/index.vue";
@@ -60,45 +51,16 @@ const formComponents = {
   register: defineAsyncComponent(() => import("./components/Register.vue")),
   resetPwd: defineAsyncComponent(() => import("./components/ResetPwd.vue")),
 };
-
-// 字标逐字入场。字号按逐字实测宽度缩放到铺满视口宽度（左右各留 padding-left），高度上限交给样式的 min()
-const titleGlyphs = [...defaultSettings.title];
-const wordRef = ref<HTMLElement>();
-const wordFit = ref("");
-
-function fitWord() {
-  const word = wordRef.value;
-  if (!word) return;
-  const style = getComputedStyle(word);
-  const glyphWidth = Array.from(word.children).reduce(
-    (sum, glyph) => sum + (glyph as HTMLElement).offsetWidth,
-    0
-  );
-  if (!glyphWidth) return;
-  const available = word.clientWidth - parseFloat(style.paddingLeft) * 2;
-  wordFit.value = `${Math.floor((parseFloat(style.fontSize) * available * 10) / glyphWidth) / 10}px`;
-}
-
-useEventListener(window, "resize", fitWord);
-onMounted(() => {
-  fitWord();
-  document.fonts?.ready.then(fitWord);
-});
 </script>
 
 <style lang="scss" scoped>
-.fade-slide-leave-active,
-.fade-slide-enter-active {
-  transition: all var(--ff-duration-base) var(--ff-ease-out);
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 180ms var(--ff-ease-out);
 }
 
-.fade-slide-enter-from {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
-  transform: translateX(-18px);
-}
-
-.fade-slide-leave-to {
-  opacity: 0;
-  transform: translateX(18px);
 }
 </style>

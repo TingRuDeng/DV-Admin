@@ -553,6 +553,127 @@ class NoticesMyPageTestCase(TestCase):
         self.assertEqual(targeted["targetUserIds"], [self.user.id])
 
 
+class NoticesPersonalAccessWithoutAdminPermissionTestCase(TestCase):
+    """无后台通知权限的普通登录用户仍可读取本人可见的个人通知。"""
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+        self.user = Users.objects.create_user(
+            username="notice_plain_employee",
+            password="admin123",
+            name="普通员工",
+            is_active=1,
+        )
+        self.client.force_authenticate(user=self.user)
+        self.notice_all = Notices.objects.create(
+            title="全员通知",
+            content="全员内容",
+            publish_status=1,
+            target_type=1,
+        )
+        self.notice_targeted = Notices.objects.create(
+            title="本人定向通知",
+            content="本人内容",
+            publish_status=1,
+            target_type=2,
+            target_user_ids=[self.user.id],
+        )
+        self.notice_other = Notices.objects.create(
+            title="他人定向通知",
+            content="他人内容",
+            publish_status=1,
+            target_type=2,
+            target_user_ids=[self.user.id + 999],
+        )
+        self.notice_draft = Notices.objects.create(
+            title="草稿通知",
+            content="草稿内容",
+            publish_status=0,
+            target_type=1,
+        )
+        self.notice_revoked = Notices.objects.create(
+            title="撤回通知",
+            content="撤回内容",
+            publish_status=-1,
+            target_type=1,
+        )
+
+    def test_my_page_accessible_without_admin_permission(self):
+        """普通登录用户可读取我的通知，且不泄露他人目标字段。"""
+        response = self.client.get("/api/v1/system/notices/my-page/", {"pageNum": 1, "pageSize": 10})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()["data"]
+        self.assertEqual(data["total"], 2)
+        self.assertEqual({item["title"] for item in data["list"]}, {"全员通知", "本人定向通知"})
+        for item in data["list"]:
+            self.assertEqual(item["targetUserIds"], [])
+            self.assertNotIn(self.user.id + 999, item["targetUserIds"])
+
+    def test_detail_accessible_and_marks_visible_notice_read(self):
+        """普通登录用户可查看本人可见通知并写入已读。"""
+        response = self.client.get(f"/api/v1/system/notices/{self.notice_targeted.id}/detail")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["data"]["title"], "本人定向通知")
+        self.assertTrue(
+            NoticeReads.objects.filter(
+                notice=self.notice_targeted,
+                user_id=self.user.id,
+            ).exists()
+        )
+
+    def test_detail_hides_unpublished_revoked_and_other_target(self):
+        """未发布、已撤回或仅指定给他人的通知详情统一返回 404。"""
+        for notice in (self.notice_draft, self.notice_revoked, self.notice_other):
+            response = self.client.get(f"/api/v1/system/notices/{notice.id}/detail")
+            self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+            self.assertFalse(
+                NoticeReads.objects.filter(notice=notice, user_id=self.user.id).exists()
+            )
+
+    def test_read_all_marks_only_visible_published_notices(self):
+        """普通登录用户全部已读只标记本人可见的已发布通知。"""
+        response = self.client.put("/api/v1/system/notices/read-all")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        read_ids = set(
+            NoticeReads.objects.filter(user_id=self.user.id).values_list(
+                "notice_id",
+                flat=True,
+            )
+        )
+        self.assertEqual(read_ids, {self.notice_all.id, self.notice_targeted.id})
+
+    def test_admin_endpoints_still_require_notice_permission(self):
+        """无 `system:notices:query` 时后台分页与表单仍返回 403。"""
+        page_response = self.client.get("/api/v1/system/notices/page")
+        form_response = self.client.get(f"/api/v1/system/notices/{self.notice_draft.id}/form")
+
+        self.assertEqual(page_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(form_response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_anonymous_personal_endpoints_return_401(self):
+        """匿名用户访问三个个人通知接口仍返回 401。"""
+        anonymous_client = APIClient()
+
+        self.assertEqual(
+            anonymous_client.get("/api/v1/system/notices/my-page/").status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            anonymous_client.get(
+                f"/api/v1/system/notices/{self.notice_targeted.id}/detail"
+            ).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            anonymous_client.put("/api/v1/system/notices/read-all").status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
+
+
 class NoticesAdminListPagingTestCase(TestCase):
     """通知公告后台列表分页与筛选行为测试。"""
 

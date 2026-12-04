@@ -2,12 +2,12 @@
   <DataPanel :title="title">
     <template #actions>
       <slot name="actions" />
-      <el-tooltip content="行高密度" placement="top">
+      <el-tooltip content="切换界面密度" placement="top">
         <button
           type="button"
           class="ff-table-density-btn"
-          aria-label="行高密度"
-          @click="cycleDensity"
+          aria-label="切换界面密度"
+          @click="toggleDensity"
         >
           <AppIcon :name="densityIcon" :size="15" />
         </button>
@@ -20,7 +20,6 @@
         v-loading="loadingProxy"
         :data="dataProxy"
         :row-key="rowKey"
-        :size="density"
         highlight-current-row
         class="ff-table"
         v-bind="$attrs"
@@ -49,17 +48,21 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 import type { TableInstance } from "element-plus";
-import { useStorage } from "@vueuse/core";
 import AppIcon from "@/components/AppIcon/index.vue";
 import DataPanel from "@/components/DataPanel/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
+import { useAppStoreHook } from "@/store/modules/app-store";
+import { UiDensity } from "@/enums/settings/density-enum";
 import type { ProTableExpose, ProTablePaginationPayload, ProTableRequestResult } from "./types";
 
 defineOptions({
   inheritAttrs: false,
 });
+
+// 快请求不展示 loading 遮罩，超过该阈值才点亮，避免表格闪烁。
+const LOADING_INDICATOR_DELAY = 120;
 
 const props = withDefaults(
   defineProps<{
@@ -95,6 +98,17 @@ const emit = defineEmits<{
   selectionChange: [value: unknown[]];
 }>();
 
+const appStore = useAppStoreHook();
+const densityIcon = computed(() =>
+  appStore.density === UiDensity.COMPACT ? "align-justify" : "align-center"
+);
+
+function toggleDensity() {
+  appStore.changeDensity(
+    appStore.density === UiDensity.COMPACT ? UiDensity.COMFORTABLE : UiDensity.COMPACT
+  );
+}
+
 const innerLoading = ref(false);
 const innerData = ref<unknown[]>([]);
 const innerTotal = ref(0);
@@ -102,14 +116,6 @@ const innerPage = ref(props.page);
 const innerLimit = ref(props.limit);
 
 const elTableRef = ref<TableInstance | null>(null);
-
-// 行高密度切换
-type Density = "default" | "small";
-const density = useStorage<Density>("pro-table:density", "default", sessionStorage);
-const densityIcon = computed(() => (density.value === "small" ? "align-justify" : "align-center"));
-function cycleDensity() {
-  density.value = density.value === "default" ? "small" : "default";
-}
 
 const isRequestMode = computed(() => typeof props.request === "function");
 const loadingProxy = computed(() => (isRequestMode.value ? innerLoading.value : props.loading));
@@ -137,7 +143,12 @@ const limitProxy = computed({
   },
 });
 
-async function reload(resetPage: boolean = false) {
+// 同一事件循环内的多次自动刷新只保留一笔请求；resetPage 一旦为 true 不会被后续调用降级。
+let pendingAutoReload: boolean | undefined;
+let requestSequence = 0;
+let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function runReload(resetPage: boolean) {
   if (!props.request) {
     return;
   }
@@ -146,7 +157,20 @@ async function reload(resetPage: boolean = false) {
     innerPage.value = 1;
   }
 
-  innerLoading.value = true;
+  const sequence = ++requestSequence;
+  if (loadingTimer !== undefined) {
+    clearTimeout(loadingTimer);
+  }
+  // 遮罩已显示时由新请求无缝接管，避免连续慢请求之间闪烁。
+  if (!innerLoading.value) {
+    loadingTimer = setTimeout(() => {
+      loadingTimer = undefined;
+      if (sequence === requestSequence) {
+        innerLoading.value = true;
+      }
+    }, LOADING_INDICATOR_DELAY);
+  }
+
   try {
     const requestParams = {
       ...(props.params ?? {}),
@@ -154,11 +178,40 @@ async function reload(resetPage: boolean = false) {
       pageSize: innerLimit.value,
     };
     const result = await props.request(requestParams);
+    // 过期请求只丢弃自身结果，不能影响更新请求的 loading 与数据。
+    if (sequence !== requestSequence) {
+      return;
+    }
     innerData.value = result?.list ?? [];
     innerTotal.value = Number(result?.total ?? 0);
   } finally {
-    innerLoading.value = false;
+    if (sequence === requestSequence) {
+      if (loadingTimer !== undefined) {
+        clearTimeout(loadingTimer);
+        loadingTimer = undefined;
+      }
+      innerLoading.value = false;
+    }
   }
+}
+
+function queueAutoReload(resetPage: boolean) {
+  pendingAutoReload = pendingAutoReload === true ? true : resetPage;
+  queueMicrotask(() => {
+    if (pendingAutoReload === undefined) {
+      return;
+    }
+    const shouldReset = pendingAutoReload;
+    pendingAutoReload = undefined;
+    // 请求失败由调用方/页面消费，自动刷新只需避免未捕获拒绝。
+    void runReload(shouldReset).catch(() => undefined);
+  });
+}
+
+async function reload(resetPage: boolean = false) {
+  // 显式刷新接管同一事件循环内的自动刷新，保证 resetFields + reload(true) 只发一笔请求。
+  pendingAutoReload = undefined;
+  await runReload(resetPage);
 }
 
 function handleSelectionChange(value: unknown[]) {
@@ -167,7 +220,7 @@ function handleSelectionChange(value: unknown[]) {
 
 function handlePagination(payload: ProTablePaginationPayload) {
   if (isRequestMode.value) {
-    reload();
+    void reload().catch(() => undefined);
   }
   emit("pagination", payload);
 }
@@ -191,15 +244,35 @@ watch(
 );
 
 watch(
-  [isRequestMode, () => props.params, () => props.request],
+  [isRequestMode, () => props.request],
   () => {
     if (!isRequestMode.value || !props.immediate) {
       return;
     }
-    reload();
+    queueAutoReload(false);
   },
-  { immediate: true, deep: true }
+  { immediate: true, flush: "sync" }
 );
+
+watch(
+  () => props.params,
+  () => {
+    if (!isRequestMode.value || !props.immediate) {
+      return;
+    }
+    queueAutoReload(true);
+  },
+  { deep: true, flush: "sync" }
+);
+
+onBeforeUnmount(() => {
+  pendingAutoReload = undefined;
+  requestSequence += 1;
+  if (loadingTimer !== undefined) {
+    clearTimeout(loadingTimer);
+    loadingTimer = undefined;
+  }
+});
 
 defineExpose<ProTableExpose>({
   reload,

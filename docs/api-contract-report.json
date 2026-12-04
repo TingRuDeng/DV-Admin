@@ -1070,7 +1070,7 @@
     {
       "auth_required": true,
       "evidence_files": [
-        "backend/drf_admin/apps/system/urls.py",
+        "backend/drf_admin/apps/system/views/notices.py",
         "fastapi/app/api/v1/system/notices.py",
         "frontend/src/api/system/notice-api.ts"
       ],
@@ -1078,9 +1078,7 @@
       "method": "GET",
       "paginated": false,
       "path": "/api/v1/system/notices/{id}/detail",
-      "permissions": [
-        "system:notices:query"
-      ],
+      "permissions": [],
       "query_params": [],
       "request_fields": [],
       "response_fields": [
@@ -1092,7 +1090,7 @@
     {
       "auth_required": true,
       "evidence_files": [
-        "backend/drf_admin/apps/system/urls.py",
+        "backend/drf_admin/apps/system/views/notices.py",
         "fastapi/app/api/v1/system/notices.py",
         "frontend/src/api/system/notice-api.ts"
       ],
@@ -1100,9 +1098,7 @@
       "method": "PUT",
       "paginated": false,
       "path": "/api/v1/system/notices/read-all",
-      "permissions": [
-        "system:notices:query"
-      ],
+      "permissions": [],
       "query_params": [],
       "request_fields": [],
       "response_fields": []
@@ -1110,7 +1106,7 @@
     {
       "auth_required": true,
       "evidence_files": [
-        "backend/drf_admin/apps/system/urls.py",
+        "backend/drf_admin/apps/system/views/notices.py",
         "fastapi/app/api/v1/system/notices.py",
         "frontend/src/api/system/notice-api.ts"
       ],
@@ -1118,9 +1114,7 @@
       "method": "GET",
       "paginated": true,
       "path": "/api/v1/system/notices/my-page/",
-      "permissions": [
-        "system:notices:query"
-      ],
+      "permissions": [],
       "query_params": [
         "pageNum",
         "pageSize",

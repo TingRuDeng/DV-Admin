@@ -17,7 +17,7 @@ env:
 jobs:
   production-images:
     name: Production Image (${{ matrix.backend }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -38,7 +38,7 @@ jobs:
 
   frontend:
     name: Frontend Quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -96,7 +96,7 @@ jobs:
 
   backend:
     name: Django Backend Quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -143,7 +143,7 @@ jobs:
 
   fastapi:
     name: FastAPI Backend Quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       mysql:
@@ -168,9 +168,9 @@ jobs:
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git fetch --no-tags --depth=1 origin "${{ github.sha }}"
           git checkout --detach FETCH_HEAD
-      - name: Use Python 3.10 from runner toolcache
+      - name: Use Python 3.11 from runner toolcache
         run: |
-          PY_DIR=$(find /opt/hostedtoolcache/Python -maxdepth 1 -type d -name '3.10.*' | sort -V | tail -n 1)
+          PY_DIR=$(find /opt/hostedtoolcache/Python -maxdepth 1 -type d -name '3.11.*' | sort -V | tail -n 1)
           test -n "$PY_DIR"
           echo "$PY_DIR/x64/bin" >> "$GITHUB_PATH"
           "$PY_DIR/x64/bin/python" --version
@@ -224,7 +224,7 @@ jobs:
 
   mysql-grant-concurrency:
     name: MySQL Grant Concurrency (${{ matrix.backend }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -235,7 +235,7 @@ jobs:
             python_pattern: 3.11.*
           - backend: fastapi
             project_dir: fastapi
-            python_pattern: 3.10.*
+            python_pattern: 3.11.*
     services:
       mysql:
         image: mysql:8.0
@@ -282,7 +282,7 @@ jobs:
 
   real-backend-browser:
     name: Real Backend Browser Smoke (${{ matrix.backend }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -294,7 +294,7 @@ jobs:
             test_target: drf_admin/utils/runtime_api_contracts/test_live_http_contract.py::DjangoLiveHttpContractTestCase::test_shared_frontend_flow_over_real_django_http
           - backend: FastAPI
             project_dir: fastapi
-            python_pattern: 3.10.*
+            python_pattern: 3.11.*
             test_target: tests/test_live_http_contract.py::test_shared_frontend_flow_over_real_fastapi_http
     steps:
       - name: Checkout repository

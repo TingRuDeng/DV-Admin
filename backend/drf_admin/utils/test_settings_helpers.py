@@ -1,6 +1,10 @@
 from pathlib import Path
 
+import pytest
+from django.core.exceptions import ImproperlyConfigured
+
 from drf_admin.settings_helpers import (
+    DEFAULT_DB_CONN_MAX_AGE,
     LOG_FILE_BACKUP_COUNT,
     LOG_FILE_MAX_BYTES,
     build_base_api,
@@ -11,6 +15,11 @@ from drf_admin.settings_helpers import (
     build_rest_framework_config,
     build_simple_jwt_config,
     build_white_list,
+    is_production_environment,
+    is_sqlite_database_url,
+    resolve_db_conn_max_age,
+    validate_production_backends,
+    validate_production_configuration,
 )
 
 
@@ -129,3 +138,111 @@ def test_build_logging_config_keeps_rotating_file_handlers(tmp_path: Path):
     assert handlers["default"]["maxBytes"] == LOG_FILE_MAX_BYTES
     assert handlers["default"]["backupCount"] == LOG_FILE_BACKUP_COUNT
     assert handlers["console"]["filters"] == ["require_debug_true"]
+
+
+def test_production_environment_aliases():
+    """生产别名都应触发失败关闭校验。"""
+    assert all(is_production_environment(name) for name in ("pro", "prod", "production"))
+    assert not is_production_environment("dev")
+    assert not is_production_environment("test")
+
+
+def test_sqlite_database_url_detection():
+    """SQLite 前缀识别覆盖 django-environ 的常见写法。"""
+    assert is_sqlite_database_url("sqlite:///tmp/db.sqlite3")
+    assert is_sqlite_database_url("sqlite3:///tmp/db.sqlite3")
+    assert is_sqlite_database_url("sqlite://")
+    assert not is_sqlite_database_url("postgresql://user:pass@db:5432/app")
+    assert not is_sqlite_database_url("mysql://user:pass@db:3306/app")
+
+
+def test_validate_production_configuration_accepts_complete_values():
+    """完整生产配置通过校验。"""
+    validate_production_configuration(
+        secret_key="secret",
+        allowed_hosts=["example.com"],
+        database_url="postgresql://user:pass@db:5432/app",
+        redis_host="redis",
+        redis_port=6379,
+    )
+
+
+@pytest.mark.parametrize(
+    ("overrides", "expected"),
+    [
+        ({"secret_key": " "}, "SECRET_KEY"),
+        ({"allowed_hosts": []}, "ALLOWED_HOSTS"),
+        ({"allowed_hosts": ["  "]}, "ALLOWED_HOSTS"),
+        ({"database_url": ""}, "DATABASE_URL"),
+        ({"database_url": "sqlite:///data/db.sqlite3"}, "SQLite"),
+        ({"redis_host": ""}, "REDIS_HOST"),
+        ({"redis_port": None}, "REDIS_PORT"),
+        ({"redis_port": 0}, "REDIS_PORT"),
+    ],
+)
+def test_validate_production_configuration_rejects_missing_or_local_values(
+    overrides, expected
+):
+    """生产模式缺少关键配置或回落 SQLite 时必须拒绝启动。"""
+    values = {
+        "secret_key": "secret",
+        "allowed_hosts": ["example.com"],
+        "database_url": "postgresql://user:pass@db:5432/app",
+        "redis_host": "redis",
+        "redis_port": 6379,
+    }
+    values.update(overrides)
+
+    with pytest.raises(ImproperlyConfigured, match=expected):
+        validate_production_configuration(**values)
+
+
+def test_resolve_db_conn_max_age_keeps_sqlite_at_zero():
+    """SQLite 不使用连接复用，避免开发库文件锁。"""
+    assert resolve_db_conn_max_age("django.db.backends.sqlite3", None) == 0
+    assert resolve_db_conn_max_age("django.db.backends.sqlite3", 60) == 0
+
+
+def test_resolve_db_conn_max_age_defaults_and_override_for_server_databases():
+    """非 SQLite 默认复用连接并允许环境变量覆写。"""
+    assert (
+        resolve_db_conn_max_age("django.db.backends.postgresql", None)
+        == DEFAULT_DB_CONN_MAX_AGE
+    )
+    assert resolve_db_conn_max_age("django.db.backends.postgresql", 120) == 120
+
+
+def test_resolve_db_conn_max_age_rejects_negative_override():
+    """负数连接复用时间不是合法配置。"""
+    with pytest.raises(ValueError, match="DB_CONN_MAX_AGE"):
+        resolve_db_conn_max_age("django.db.backends.postgresql", -1)
+
+
+def test_validate_production_backends_accepts_redis_backends():
+    """Redis 缓存与 Channel Layer 允许在生产环境生效。"""
+    caches = build_caches("redis", 6379, "")
+    channel_layers = build_channel_layers("redis", 6379, "", "secret")
+
+    validate_production_backends(caches, channel_layers)
+
+
+def test_validate_production_backends_rejects_local_cache():
+    """生产环境不能静默使用 LocMemCache。"""
+    caches = {
+        "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
+    }
+    channel_layers = {
+        "default": {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {}}
+    }
+
+    with pytest.raises(ImproperlyConfigured, match="LocMemCache"):
+        validate_production_backends(caches, channel_layers)
+
+
+def test_validate_production_backends_rejects_in_memory_channel_layer():
+    """生产环境不能静默使用 InMemoryChannelLayer。"""
+    caches = build_caches("redis", 6379, "")
+    channel_layers = build_channel_layers("", None, "", "secret")
+
+    with pytest.raises(ImproperlyConfigured, match="InMemoryChannelLayer"):
+        validate_production_backends(caches, channel_layers)

@@ -25,6 +25,21 @@ const pathSrc = resolve(import.meta.dirname, "src");
 export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
   const env = loadEnv(mode, process.cwd());
   const isProduction = mode === "production";
+  const baseApi = env.VITE_APP_BASE_API ?? "";
+  const server: UserConfig["server"] = {
+    host: "0.0.0.0",
+    port: +env.VITE_APP_PORT,
+    open: true,
+  };
+  if (baseApi) {
+    server.proxy = {
+      [baseApi]: {
+        changeOrigin: true,
+        target: env.VITE_APP_API_URL,
+        rewrite: (path: string) => path.replace(new RegExp("^" + baseApi), ""),
+      },
+    };
+  }
 
   return {
     resolve: {
@@ -40,20 +55,7 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         },
       },
     },
-    server: {
-      host: "0.0.0.0",
-      port: +env.VITE_APP_PORT,
-      open: true,
-      proxy: {
-        // 代理 /dev-api 的请求
-        [env.VITE_APP_BASE_API]: {
-          changeOrigin: true,
-          // 代理目标地址：
-          target: env.VITE_APP_API_URL,
-          rewrite: (path: string) => path.replace(new RegExp("^" + env.VITE_APP_BASE_API), ""),
-        },
-      },
-    },
+    server,
     plugins: [
       vue(),
       ...(env.VITE_MOCK_DEV_SERVER === "true" ? [mockDevServerPlugin()] : []),
@@ -100,7 +102,6 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "pinia",
         "axios",
         "@vueuse/core",
-        "codemirror-editor-vue3",
         "default-passive-events",
         "exceljs",
         "path-to-regexp",
@@ -114,7 +115,6 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "qs",
         "path-browserify",
         "@stomp/stompjs",
-        "@element-plus/icons-vue",
         "element-plus/es",
         "element-plus/es/locale/lang/en",
         "element-plus/es/locale/lang/zh-cn",

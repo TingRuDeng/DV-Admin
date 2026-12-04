@@ -18,14 +18,17 @@
           :preview-src-list="[modelValue]"
           @click.stop="handlePreview"
         />
-        <el-icon class="single-upload__delete-btn" @click.stop="handleDelete">
-          <CircleCloseFilled />
-        </el-icon>
+        <button
+          type="button"
+          class="single-upload__delete-btn"
+          aria-label="删除图片"
+          @click.stop="handleDelete"
+        >
+          <AppIcon name="close" :size="12" />
+        </button>
       </template>
       <template v-else>
-        <el-icon>
-          <Plus />
-        </el-icon>
+        <AppIcon name="plus" :size="22" />
       </template>
     </template>
   </el-upload>
@@ -34,6 +37,7 @@
 <script setup lang="ts">
 import { UploadRawFile, UploadRequestOptions } from "element-plus";
 import FileAPI, { FileInfo } from "@/api/file-api";
+import AppIcon from "@/components/AppIcon/index.vue";
 import { getUploadErrorMessage } from "@/components/Upload/uploadError";
 
 const props = defineProps({
@@ -193,16 +197,23 @@ const onError = (error: unknown) => {
 
   &__delete-btn {
     position: absolute;
-    top: 1px;
-    right: 1px;
-    font-size: 16px;
-    color: #ff7901;
+    top: 6px;
+    right: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    color: #ffffff;
     cursor: pointer;
-    background: #fff;
-    border-radius: 100%;
+    background: rgba(15, 23, 42, 0.65);
+    border: 0;
+    border-radius: 50%;
+    transition: background-color var(--ff-duration-fast) var(--ff-ease-standard);
 
-    :hover {
-      color: #ff4500;
+    &:hover {
+      background: var(--ff-danger);
     }
   }
 }

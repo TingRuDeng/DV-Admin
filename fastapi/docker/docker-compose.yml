@@ -1,3 +1,5 @@
+# 生产 PostgreSQL 16 编排已统一收敛至仓库根 deploy/ 目录；本文件仅保留独立的旧版
+# MySQL 本地模板，不再作为生产部署入口。
 services:
   # 一次性迁移任务；成功后 API 才允许启动
   migrate:
@@ -74,7 +76,6 @@ services:
       - "3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - dv-admin-network
     healthcheck:

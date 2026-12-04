@@ -60,7 +60,7 @@ async def test_production_readiness_returns_http_503(monkeypatch, database, redi
     monkeypatch.setattr(health, "check_redis", AsyncMock(return_value={"status": redis}))
     app = FastAPI()
     app.include_router(health.router)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
         response = await client.get("/health/ready")
         live = await client.get("/health/live")
     assert response.status_code == 503
@@ -96,7 +96,7 @@ async def test_dependency_error_envelope_and_retry_headers(monkeypatch):
 
     with patch.object(TokenBlacklistService, "redis", new_callable=PropertyMock,
                       side_effect=RuntimeError("not initialized")):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
             response = await client.get("/protected")
             limited_response = await client.get("/limited")
     assert response.status_code == response.json()["code"] == 503

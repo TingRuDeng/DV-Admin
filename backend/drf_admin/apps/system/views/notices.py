@@ -5,6 +5,7 @@ from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from drf_admin.apps.system.models import NoticeReads, Notices
@@ -302,6 +303,7 @@ class NoticesAPIView(AutoPermissionAPIView):
     读取状态持久化到 `NoticeReads`，与 FastAPI 的详情和全部已读语义一致。
     """
 
+    permission_classes = [IsAuthenticated]
     model = Notices
 
     def get(self, request):
@@ -366,6 +368,7 @@ class NoticesAPIView(AutoPermissionAPIView):
 class NoticeDetailAPIView(AutoPermissionAPIView):
     """返回当前用户可见的已发布通知，并持久化已读状态。"""
 
+    permission_classes = [IsAuthenticated]
     model = Notices
 
     def get(self, request, pk: int):
@@ -380,6 +383,7 @@ class NoticeDetailAPIView(AutoPermissionAPIView):
 class NoticeReadAllAPIView(AutoPermissionAPIView):
     """把当前用户可见的全部已发布通知标记为已读。"""
 
+    permission_classes = [IsAuthenticated]
     model = Notices
 
     @staticmethod

@@ -12,6 +12,7 @@ class FieldContract:
     django_only: frozenset[str] = frozenset()
     fastapi_only: frozenset[str] = frozenset()
     converge: frozenset[str] = frozenset()
+    string_array_fields: frozenset[str] = frozenset()
     django_source: str = ""
     fastapi_source: str = ""
 
@@ -29,6 +30,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             {"avatar", "deptName", "email", "gender", "id", "mobile", "name", "perms", "roleNames", "roles", "username"}
         ),
         fastapi_only=frozenset({"createdAt", "deptId", "isActive", "updatedAt"}),
+        string_array_fields=frozenset({"roles", "perms"}),
         django_source="drf_admin.apps.system.models.Users.get_user_info",
         fastapi_source="app.schemas.oauth.UserInfo",
     ),
@@ -481,6 +483,7 @@ def _assert_field_contract(contract: FieldContract) -> None:
     assert contract.canonical
     assert contract.django_source
     assert contract.fastapi_source
+    assert contract.string_array_fields <= contract.canonical
     assert contract.canonical.isdisjoint(contract.django_only)
     assert contract.canonical.isdisjoint(contract.fastapi_only)
     assert contract.django_only.isdisjoint(contract.fastapi_only)

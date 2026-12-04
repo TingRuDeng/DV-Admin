@@ -51,8 +51,8 @@
         </template>
 
         <el-form-item :class="{ 'col-[auto/-1] justify-self-end': searchConfig?.grid === 'right' }">
-          <el-button icon="search" type="primary" @click="handleQuery">搜索</el-button>
-          <el-button icon="refresh" @click="handleReset">重置</el-button>
+          <el-button :icon="Search" type="primary" @click="handleQuery">搜索</el-button>
+          <el-button :icon="Refresh" @click="handleReset">重置</el-button>
           <!-- 展开/收起 -->
           <template v-if="isExpandable && formItems.length > showNumber">
             <el-link class="ml-3" type="primary" underline="never" @click="isExpand = !isExpand">
@@ -75,7 +75,7 @@ import type {
   ISearchConfig,
   ISearchComponent,
 } from "./types";
-import { ArrowUp, ArrowDown } from "@element-plus/icons-vue";
+import { ArrowUp, ArrowDown, QuestionFilled, Refresh, Search } from "@element-plus/icons-vue";
 import {
   ElCascader,
   ElDatePicker,

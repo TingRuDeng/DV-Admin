@@ -28,7 +28,7 @@ async def test_five_failures_cool_account_with_retry_after(monkeypatch, path):
         app.add_exception_handler(APIException, api_exception_handler)
         app.include_router(login.router)
         try:
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
                 responses = []
                 for _ in range(6):
                     credentials = {"username": "missing-user", "password": "invalid"}
@@ -52,7 +52,7 @@ async def test_login_store_outage_returns_503(monkeypatch, path):
     app = FastAPI()
     app.include_router(login.router)
     app.add_exception_handler(APIException, api_exception_handler)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
         kwargs = {"json" if path == "/login/" else "data": {"username": "account", "password": "old"}}
         response = await client.post(path, **kwargs)
     assert response.status_code == response.json()["code"] == 503
@@ -64,7 +64,7 @@ async def test_success_clears_only_account_failures(test_user, isolated_login_co
     app = FastAPI()
     app.include_router(login.router)
     app.add_exception_handler(APIException, api_exception_handler)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
         for _ in range(4):
             response = await client.post("/login/", json={"username": test_user["username"], "password": "wrong"})
             assert response.status_code == 401

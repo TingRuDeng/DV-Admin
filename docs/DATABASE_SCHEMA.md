@@ -41,7 +41,8 @@ ai_summary:
 
 ## Key facts
 
-- 开发环境默认可使用 SQLite，生产推荐 MySQL，二者行为不能直接等同。
+- 开发环境默认可使用 SQLite，生产推荐 PostgreSQL 16；MySQL 8 仍作为兼容目标，三者行为不能直接等同。
+- Django 通过 `psycopg`（psycopg 3）连接 PostgreSQL，FastAPI 通过 Tortoise `asyncpg` 连接；SQLite 只作为本地零成本默认。
 - Django 与 FastAPI 模型在历史迁移中可能存在局部命名差异。
 - 模型事实以 ORM 源码和迁移历史为准；FastAPI 使用 Tortoise ORM 1.1.7 内置迁移能力。
 
@@ -62,7 +63,14 @@ ai_summary:
 
 **支持的数据库：**
 - SQLite（开发环境默认）
-- MySQL 8.0+（生产环境推荐）
+- PostgreSQL 16（生产环境推荐，`deploy/` 编排默认）
+- MySQL 8.0+（兼容目标；旧 `fastapi/docker/docker-compose.yml` 仅供本地模板）
+
+**生产配置约束：**
+- Django 生产模式由进程环境变量提供 `DATABASE_URL`、`SECRET_KEY`、`ALLOWED_HOSTS`、`REDIS_HOST`、`REDIS_PORT`；缺项或 `DATABASE_URL` 指向 SQLite 时拒绝启动。
+- Django 非 SQLite 连接默认 `CONN_MAX_AGE=60`，可通过 `DB_CONN_MAX_AGE` 覆写；SQLite 固定为 `0`。
+- FastAPI 接受 `postgres://`、`postgresql://`、`postgresql+asyncpg://`，内部归一为 `postgres://` 后交给 `asyncpg`，连接池键为 `min_size/max_size`；MySQL 使用 `minsize/maxsize`。
+- `init_data.json` 含显式主键，PostgreSQL 导入后必须通过 `bootstrap_seed` 重排序列，避免后续新增记录主键冲突。
 
 **开发环境说明：**
 - 当前仓库本地 Django 开发库默认文件通常为 `backend/drf_admin/db.sqlite3`
@@ -442,6 +450,33 @@ uv run python manage.py showmigrations --env dev
 python3 scripts/validate_django_migrations.py .
 ```
 
+### 种子数据与 PostgreSQL 序列
+
+```bash
+# 空业务库导入；已有用户或权限记录时需显式 --force
+uv run python manage.py bootstrap_seed --env dev
+
+# 生产 Compose 的一次性初始化服务
+docker compose --env-file deploy/.env.example \
+  -f deploy/compose.production.yml -f deploy/compose.django.yml \
+  --profile ops run --rm init-data
+```
+
+`bootstrap_seed` 只在空业务库或显式 `--force` 时导入 `backend/init_data.json`，避免重复覆盖管理员初始化数据。种子使用显式主键；PostgreSQL 分支在导入后调用 `connection.ops.sequence_reset_sql(no_style(), apps.get_models())` 重排序列，使后续新增记录从当前最大主键继续，而不是与既有行冲突。SQLite 分支跳过该步骤。
+
+两端 pytest 默认使用 SQLite；显式设置 `TEST_DATABASE_URL` 后改用同一套测试用例连接真实数据库：
+
+```bash
+# Django（backend/）
+TEST_DATABASE_URL='postgresql://user:password@127.0.0.1:5432/dv_admin' \
+  uv run pytest drf_admin/apps/system drf_admin/apps/oauth
+
+# FastAPI（fastapi/）
+TEST_DATABASE_URL='postgresql://user:password@127.0.0.1:5432/dv_admin' \
+DATABASE_URL='postgresql://user:password@127.0.0.1:5432/dv_admin' \
+  uv run pytest tests/test_users.py tests/test_roles.py
+```
+
 ### FastAPI
 
 ```bash
@@ -466,9 +501,9 @@ make migration-check
 
 `app/db/migrations/0001_initial.py` 是 FastAPI 当前 schema 的版本化基线。全新数据库直接执行 `migrate`；既有 FastAPI 数据库首次接管基线前必须完成备份和 schema 核对，确认与基线一致后仅执行一次 `migrate --fake`。不得在未核对旧表、旧字段或约束差异时伪造迁移历史。
 
-开发启动流程仍可使用 `generate_schemas()` 创建缺失表，但它不会处理列重命名、删除、约束或索引演进，不能作为生产部署迁移方案。CI 同时验证 SQLite 空库、带既有数据的增量升级与基线接管路径，并在隔离的 MySQL 8 数据库验证空库和增量迁移。
+开发启动流程仍可使用 `generate_schemas()` 创建缺失表，但它不会处理列重命名、删除、约束或索引演进，不能作为生产部署迁移方案。CI 同时验证 SQLite 空库、带既有数据的增量升级与基线接管路径，并在隔离的 PostgreSQL 16 与 MySQL 8 数据库验证空库和增量迁移。
 
-Compose 部署通过一次性迁移服务执行 `migrate`，成功后才启动 FastAPI。独立镜像或其他生产编排必须在 API rollout 前运行单例迁移 Job；禁止在多 Worker/多副本应用入口中并发执行迁移。迁移失败时保留旧应用版本，生产 schema 的恢复依赖发布前备份和显式迁移策略。
+Compose 部署通过一次性迁移服务在 PostgreSQL 16 上执行 `migrate`，成功后才启动 FastAPI；迁移服务不依赖 Redis，因此无 Redis 的离线迁移仍然可用。独立镜像或其他生产编排必须在 API rollout 前运行单例迁移 Job；禁止在多 Worker/多副本应用入口中并发执行迁移。迁移失败时保留旧应用版本，生产 schema 的恢复依赖发布前备份和显式迁移策略。
 
 ---
 

@@ -1,6 +1,17 @@
 import { hasPerm } from "@/utils/auth";
 import type { ButtonProps } from "element-plus";
-import { computed, type CSSProperties } from "vue";
+import {
+  Delete,
+  Download,
+  Edit,
+  Operation,
+  Plus,
+  Refresh,
+  Search,
+  Upload,
+  View,
+} from "@element-plus/icons-vue";
+import { computed, markRaw, type CSSProperties } from "vue";
 import type { IContentConfig, IObject, IToolsButton } from "./types";
 
 interface DefaultButtonConfig {
@@ -18,17 +29,17 @@ export interface PageContentToolbarButton {
 }
 
 const DEFAULT_BUTTON_CONFIG: Record<string, DefaultButtonConfig> = {
-  add: { text: "新增", attrs: { icon: "plus", type: "success" }, perm: "add" },
-  delete: { text: "删除", attrs: { icon: "delete", type: "danger" }, perm: "delete" },
-  import: { text: "导入", attrs: { icon: "upload", type: "" }, perm: "import" },
-  export: { text: "导出", attrs: { icon: "download", type: "" }, perm: "export" },
-  refresh: { text: "刷新", attrs: { icon: "refresh", type: "" }, perm: "*:*:*" },
-  filter: { text: "筛选列", attrs: { icon: "operation", type: "" }, perm: "*:*:*" },
-  search: { text: "搜索", attrs: { icon: "search", type: "" }, perm: "search" },
-  imports: { text: "批量导入", attrs: { icon: "upload", type: "" }, perm: "imports" },
-  exports: { text: "批量导出", attrs: { icon: "download", type: "" }, perm: "exports" },
-  view: { text: "查看", attrs: { icon: "view", type: "primary" }, perm: "view" },
-  edit: { text: "编辑", attrs: { icon: "edit", type: "primary" }, perm: "edit" },
+  add: { text: "新增", attrs: { icon: markRaw(Plus), type: "success" }, perm: "add" },
+  delete: { text: "删除", attrs: { icon: markRaw(Delete), type: "danger" }, perm: "delete" },
+  import: { text: "导入", attrs: { icon: markRaw(Upload), type: "" }, perm: "import" },
+  export: { text: "导出", attrs: { icon: markRaw(Download), type: "" }, perm: "export" },
+  refresh: { text: "刷新", attrs: { icon: markRaw(Refresh), type: "" }, perm: "*:*:*" },
+  filter: { text: "筛选列", attrs: { icon: markRaw(Operation), type: "" }, perm: "*:*:*" },
+  search: { text: "搜索", attrs: { icon: markRaw(Search), type: "" }, perm: "search" },
+  imports: { text: "批量导入", attrs: { icon: markRaw(Upload), type: "" }, perm: "imports" },
+  exports: { text: "批量导出", attrs: { icon: markRaw(Download), type: "" }, perm: "exports" },
+  view: { text: "查看", attrs: { icon: markRaw(View), type: "primary" }, perm: "view" },
+  edit: { text: "编辑", attrs: { icon: markRaw(Edit), type: "primary" }, perm: "edit" },
 };
 
 type ToolbarAttrs = Partial<ButtonProps> & { style?: CSSProperties };

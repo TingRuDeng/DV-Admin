@@ -11,28 +11,45 @@
         label="今日操作"
         :value="stats?.todayCount ?? '-'"
         icon="scroll-text"
-        accent="coral"
+        accent="blue"
         :loading="statsLoading"
       />
       <DashboardMetricCard
         label="本周操作"
         :value="stats?.weekCount ?? '-'"
         icon="layout-dashboard"
-        accent="blue"
+        accent="neutral"
+        :loading="statsLoading"
+      />
+      <DashboardMetricCard
+        label="异常请求"
+        :value="stats?.failCount ?? '-'"
+        icon="circle-alert"
+        accent="danger"
         :loading="statsLoading"
       />
       <DashboardMetricCard
         label="未读通知"
         :value="unreadCount"
         icon="notification"
-        accent="neutral"
+        accent="coral"
         :loading="noticeLoading"
       />
     </section>
 
-    <DashboardQuickActions :items="quickActions" @navigate="handleNavigate" />
+    <div class="dashboard-workbench">
+      <div class="dashboard-workbench__main">
+        <DashboardQuickActions :items="quickActions" @navigate="handleNavigate" />
+        <DashboardRecentPages :recent-pages="recentPages" @navigate="handleNavigate" />
+      </div>
 
-    <DashboardRecentPages :recent-pages="recentPages" @navigate="handleNavigate" />
+      <DashboardUnreadNotices
+        :notices="unreadNotices"
+        :loading="noticeLoading"
+        :unread-total="unreadCount"
+        @navigate="handleNavigate"
+      />
+    </div>
   </PageShell>
 </template>
 
@@ -46,13 +63,14 @@ import { useTagsViewStore } from "@/store/modules/tags-view-store";
 import { translateRouteTitle } from "@/utils/i18n";
 import { hasAppIcon, normalizeMenuIconName } from "@/components/AppIcon/icon-map";
 import LogAPI from "@/api/system/log-api";
-import NoticeAPI from "@/api/system/notice-api";
+import NoticeAPI, { type NoticePageVO } from "@/api/system/notice-api";
 import DashboardHero from "./components/DashboardHero.vue";
 import DashboardMetricCard from "./components/DashboardMetricCard.vue";
 import DashboardQuickActions, {
   type DashboardQuickAction,
 } from "./components/DashboardQuickActions.vue";
 import DashboardRecentPages from "./components/DashboardRecentPages.vue";
+import DashboardUnreadNotices from "./components/DashboardUnreadNotices.vue";
 
 defineOptions({
   name: "Dashboard",
@@ -72,18 +90,19 @@ const displayName = computed(
 const stats = ref<import("@/api/system/log-api").LogVisitStats | null>(null);
 const statsLoading = ref(false);
 
-// 未读通知数
+// 未读通知
 const unreadCount = ref<number | string>("-");
+const unreadNotices = ref<NoticePageVO[]>([]);
 const noticeLoading = ref(false);
 
 onMounted(async () => {
-  // 并行加载统计数据和未读通知数
+  // 并行加载统计数据和未读通知
   statsLoading.value = true;
   noticeLoading.value = true;
   const hasLogPerm = userStore.userInfo.perms.includes("system:logs:query");
   const [statsResult, noticeResult] = await Promise.allSettled([
     hasLogPerm ? LogAPI.getVisitStats() : Promise.reject(new Error("no perm")),
-    NoticeAPI.getMyNoticePage({ pageNum: 1, pageSize: 1, isRead: 0 }),
+    NoticeAPI.getMyNoticePage({ pageNum: 1, pageSize: 5, isRead: 0 }),
   ]);
   if (statsResult.status === "fulfilled") {
     stats.value = statsResult.value;
@@ -91,6 +110,7 @@ onMounted(async () => {
   statsLoading.value = false;
   if (noticeResult.status === "fulfilled") {
     unreadCount.value = noticeResult.value.total;
+    unreadNotices.value = noticeResult.value.list ?? [];
   }
   noticeLoading.value = false;
 });

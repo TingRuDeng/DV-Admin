@@ -1,6 +1,6 @@
 <template>
-  <PageShell class="ff-menu-page">
-    <ProSearch
+  <PageShell class="ff-management-page ff-menu-page">
+    <ManagementToolbar
       ref="queryFormRef"
       :model="queryParams"
       @submit="handleQuery"
@@ -9,116 +9,144 @@
       <el-form-item label="关键字" prop="search" class="mb-0">
         <el-input
           v-model="queryParams.search"
+          class="ff-management-toolbar__keyword"
           placeholder="菜单名称"
           clearable
           @keyup.enter="handleQuery"
         />
       </el-form-item>
-    </ProSearch>
 
-    <ProTable
-      ref="tableRef"
-      title="菜单数据"
-      :request="requestTableData"
-      :params="queryParams"
-      :show-pagination="false"
-      default-expand-all
-      :tree-props="{
-        children: 'children',
-        hasChildren: 'hasChildren',
-      }"
-      @row-click="handleRowClick"
-    >
       <template #actions>
-        <div class="ff-button-group">
-          <el-button
-            v-hasPerm="['system:permissions:add']"
-            type="primary"
-            class="ff-button-primary"
-            @click="handleOpenDialog('0')"
-          >
-            <template #icon><AppIcon name="plus" :size="15" /></template>
-            新增菜单
-          </el-button>
-        </div>
+        <el-button
+          v-hasPerm="['system:permissions:add']"
+          type="primary"
+          class="ff-button-primary"
+          @click="handleOpenDialog('0')"
+        >
+          <template #icon><AppIcon name="plus" :size="15" /></template>
+          新增菜单
+        </el-button>
       </template>
+    </ManagementToolbar>
 
-      <template #default>
-        <el-table-column label="菜单名称" min-width="200">
-          <template #default="scope">
-            <AppIcon v-if="scope.row.icon" :name="scope.row.icon" :size="16" />
-            {{ scope.row.name }}
-          </template>
-        </el-table-column>
+    <section class="ff-management-data">
+      <ProTable
+        ref="tableRef"
+        title="菜单数据"
+        :request="requestTableData"
+        :params="queryParams"
+        :show-pagination="false"
+        default-expand-all
+        :tree-props="{
+          children: 'children',
+          hasChildren: 'hasChildren',
+        }"
+        @row-click="handleRowClick"
+      >
+        <template #default>
+          <el-table-column label="菜单名称" min-width="200">
+            <template #default="scope">
+              <span class="inline-flex items-center gap-1.5">
+                <AppIcon v-if="scope.row.icon" :name="scope.row.icon" :size="16" />
+                {{ scope.row.name }}
+              </span>
+            </template>
+          </el-table-column>
 
-        <el-table-column label="类型" align="center" width="100">
-          <template #default="scope">
-            <el-tag v-if="scope.row.type === 'CATALOG'" class="ff-status-tag warning">目录</el-tag>
-            <el-tag v-if="scope.row.type === 'MENU'" class="ff-status-tag success">菜单</el-tag>
-            <el-tag v-if="scope.row.type === 'BUTTON'" class="ff-status-tag danger">按钮</el-tag>
-            <el-tag v-if="scope.row.type === 'EXTLINK'" class="ff-status-tag info">外链</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="路由名称" align="left" width="150" prop="routeName" />
-        <el-table-column label="路由路径" align="left" width="150" prop="routePath" />
-        <el-table-column label="组件路径" align="left" width="250" prop="component" />
-        <el-table-column label="权限标识" align="center" width="200" prop="perm" />
-        <el-table-column label="状态" align="center" width="80">
-          <template #default="scope">
-            <el-tag v-if="scope.row.visible === 1" class="ff-status-tag success">显示</el-tag>
-            <el-tag v-else class="ff-status-tag info">隐藏</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="排序" align="center" width="80" prop="sort">
-          <template #default="{ row }">
-            <span class="text-slate-400 font-mono bg-slate-50 px-2 py-0.5 rounded-md">
-              {{ row.sort }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column fixed="right" label="操作" width="280">
-          <template #default="scope">
-            <el-button
-              v-if="scope.row.type === 'CATALOG' || scope.row.type === 'MENU'"
-              v-hasPerm="['system:permissions:add']"
-              type="primary"
-              link
-              size="small"
-              @click.stop="handleOpenDialog(scope.row.id)"
-            >
-              <template #icon><AppIcon name="plus" :size="14" /></template>
-              新增
-            </el-button>
+          <el-table-column label="类型" align="center" width="100">
+            <template #default="scope">
+              <el-tag v-if="scope.row.type === 'CATALOG'" class="ff-status-tag warning">
+                目录
+              </el-tag>
+              <el-tag v-if="scope.row.type === 'MENU'" class="ff-status-tag success">菜单</el-tag>
+              <el-tag v-if="scope.row.type === 'BUTTON'" class="ff-status-tag danger">按钮</el-tag>
+              <el-tag v-if="scope.row.type === 'EXTLINK'" class="ff-status-tag info">外链</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="路由名称" align="left" width="150" prop="routeName">
+            <template #default="scope">
+              <span class="ff-management-code">{{ scope.row.routeName || "—" }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="路由路径" align="left" width="150" prop="routePath">
+            <template #default="scope">
+              <span class="ff-management-code">{{ scope.row.routePath || "—" }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="组件路径" align="left" width="250" prop="component">
+            <template #default="scope">
+              <span class="ff-management-code">{{ scope.row.component || "—" }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="权限标识" align="center" width="200" prop="perm">
+            <template #default="scope">
+              <span class="ff-management-code">{{ scope.row.perm || "—" }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" align="center" width="80">
+            <template #default="scope">
+              <el-tag
+                v-if="scope.row.visible === 1"
+                class="ff-status-tag ff-management-status success"
+              >
+                显示
+              </el-tag>
+              <el-tag v-else class="ff-status-tag ff-management-status info">隐藏</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="排序" align="center" width="80" prop="sort">
+            <template #default="{ row }">
+              <span class="ff-management-sort">{{ row.sort }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column fixed="right" label="操作" align="right" width="220">
+            <template #default="scope">
+              <div class="ff-management-row-actions">
+                <el-button
+                  v-if="scope.row.type === 'CATALOG' || scope.row.type === 'MENU'"
+                  v-hasPerm="['system:permissions:add']"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="handleOpenDialog(scope.row.id)"
+                >
+                  <template #icon><AppIcon name="plus" :size="14" /></template>
+                  新增
+                </el-button>
 
-            <el-button
-              v-hasPerm="['system:permissions:edit']"
-              type="primary"
-              link
-              @click.stop="handleOpenDialog(undefined, scope.row.id)"
-            >
-              <template #icon><AppIcon name="pencil" :size="14" /></template>
-              编辑
-            </el-button>
-            <el-button
-              v-hasPerm="['system:permissions:delete']"
-              type="danger"
-              link
-              @click.stop="handleDelete(scope.row.id)"
-            >
-              <template #icon><AppIcon name="delete" :size="14" /></template>
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </template>
+                <el-button
+                  v-hasPerm="['system:permissions:edit']"
+                  type="primary"
+                  link
+                  size="small"
+                  @click.stop="handleOpenDialog(undefined, scope.row.id)"
+                >
+                  <template #icon><AppIcon name="pencil" :size="14" /></template>
+                  编辑
+                </el-button>
+                <el-button
+                  v-hasPerm="['system:permissions:delete']"
+                  type="danger"
+                  link
+                  size="small"
+                  @click.stop="handleDelete(scope.row.id)"
+                >
+                  <template #icon><AppIcon name="trash" :size="14" /></template>
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </template>
 
-      <template #empty>
-        <div class="ff-table-empty">
-          <AppIcon name="menu" :size="36" class="ff-table-empty__icon" />
-          <p class="ff-table-empty__text">当前没有菜单记录</p>
-        </div>
-      </template>
-    </ProTable>
+        <template #empty>
+          <div class="ff-table-empty">
+            <AppIcon name="menu" :size="36" class="ff-table-empty__icon" />
+            <p class="ff-table-empty__text">当前没有菜单记录</p>
+          </div>
+        </template>
+      </ProTable>
+    </section>
 
     <MenuFormDrawer ref="menuFormDrawerRef" @success="handleQuery" />
   </PageShell>
@@ -127,7 +155,7 @@
 <script setup lang="ts">
 import AppIcon from "@/components/AppIcon/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
-import ProSearch from "@/components/ProSearch/index.vue";
+import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createListRequest } from "@/utils/pro-table-request";
@@ -140,7 +168,7 @@ defineOptions({
   inheritAttrs: false,
 });
 
-const queryFormRef = ref<InstanceType<typeof ProSearch> | null>(null);
+const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const menuFormDrawerRef = ref<InstanceType<typeof MenuFormDrawer> | null>(null);
 const tableRef = ref<ProTableExpose | null>(null);
 

@@ -179,8 +179,7 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
     const userTable = page.locator(".ff-user-page .ff-table");
     await expect(userTable.getByText(username, { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "新增用户" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "导入用户" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "导出用户" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "更多" })).toBeVisible();
     await page.getByRole("button", { name: "新增用户" }).click();
     const userDrawer = page.locator(".el-drawer", { hasText: "新增用户" });
     await expect(userDrawer).toBeVisible();
@@ -228,7 +227,8 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
     ]);
     importSheet.addRow([importedUsername, "真实导入用户", "", "", "0", "", ""]);
     const importBuffer = Buffer.from(await importWorkbook.xlsx.writeBuffer());
-    await page.getByRole("button", { name: "导入用户" }).click();
+    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "导入用户" }).click();
     const importDrawer = page.locator(".el-drawer", { hasText: "导入数据" });
     await importDrawer.locator('input[type="file"]').setInputFiles({
       name: "users.xlsx",
@@ -239,7 +239,8 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
     await expect(page.locator(".el-message--success")).toContainText("导入成功");
     await expect(userTable.getByText(importedUsername, { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "导入用户" }).click();
+    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "导入用户" }).click();
     const retryImportDrawer = page.locator(".el-drawer", { hasText: "导入数据" });
     await retryImportDrawer.locator('input[type="file"]').setInputFiles({
       name: "users.xlsx",
@@ -432,9 +433,10 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
       page.locator(".layout__sidebar .el-menu-item", { hasText: "用户管理" })
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "新增用户" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "导入用户" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "导出用户" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "批量删除" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "更多" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "导入用户" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "导出用户" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "批量删除" })).toHaveCount(0);
 
     const rbacToken = await readAccessToken(page);
     const allowedUsersResponse = await apiRequest.get(`${apiBasePath}/system/users/`, {

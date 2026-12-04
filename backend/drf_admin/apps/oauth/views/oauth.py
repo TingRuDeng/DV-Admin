@@ -102,12 +102,8 @@ class UserInfoView(APIView):
             .get(id=request.user.id)
         )
         user_info = user.get_user_info()
-        http_host = request.get_host()
-        http_port = request.get_port()
-        if http_port in http_host:
-            host_url = f"{request.scheme}://{http_host}"
-        else:
-            host_url = f"{request.scheme}://{http_host}:{http_port}"
+        # 统一由请求上下文生成绝对 URL，兼容反向代理端口映射、HTTPS 与 IPv6 Host。
+        user_info["avatar"] = request.build_absolute_uri(user_info.get("avatar"))
         if (
             hasattr(settings, "REDIS_HOST")
             and hasattr(settings, "REDIS_PORT")
@@ -116,19 +112,16 @@ class UserInfoView(APIView):
         ):
             try:
                 conn = get_redis_connection("user_info")
-                if request.user.is_superuser and "admin" not in user_info["perms"]:
-                    user_info["perms"].append("admin")
-                user_info["perms"] = json.dumps(user_info["perms"])
-                user_info["avatar"] = f"{host_url}{user_info.get('avatar')}"
-                conn.hmset(f"user_info_{request.user.id}", user_info)
+                redis_user_info = {
+                    **user_info,
+                    "perms": json.dumps(user_info["perms"]),
+                    "roles": json.dumps(user_info["roles"]),
+                }
+                conn.hmset(f"user_info_{request.user.id}", redis_user_info)
                 conn.expire(f"user_info_{request.user.id}", 60 * 60 * 24)
-                user_info["perms"] = json.loads(user_info["perms"])
             except Exception as e:
                 logger.error(f"Redis connection error: {str(e)}")
         else:
-            if request.user.is_superuser and "admin" not in user_info["perms"]:
-                user_info["perms"].append("admin")
-            user_info["avatar"] = f"{host_url}{user_info.get('avatar')}"
             cache_key = f"user_info_{request.user.id}"
             cache.set(cache_key, user_info, 60 * 60 * 24)
         return Response(user_info, status=status.HTTP_200_OK)

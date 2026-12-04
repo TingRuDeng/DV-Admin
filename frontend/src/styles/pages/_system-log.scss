@@ -1,3 +1,11 @@
 .ff-log-page {
-  min-height: 0;
+  min-width: 0;
+}
+
+.ff-log-filter-toggle__icon {
+  transition: transform 0.2s ease;
+}
+
+.ff-log-filter-toggle__icon.is-expanded {
+  transform: rotate(180deg);
 }

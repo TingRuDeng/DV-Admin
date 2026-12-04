@@ -66,7 +66,8 @@ describe("壳层审计回归约束", () => {
     ];
 
     for (const [file, pageClass] of pageFiles) {
-      expect(readProjectFile(file)).toContain(`<PageShell class="${pageClass}">`);
+      // 管理页在共享 PageShell 上追加 ff-management-page，页面类名仍需保留
+      expect(readProjectFile(file)).toMatch(new RegExp(`<PageShell[^>]*class="[^"]*${pageClass}`));
     }
     expect(foundationSource).toMatch(/\.ff-page-shell\s*\{[\s\S]*?min-width:\s*0/);
     expect(tableSkinSource).toContain("@media (max-width: 767px)");

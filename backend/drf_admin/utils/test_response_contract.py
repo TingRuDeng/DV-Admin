@@ -114,8 +114,10 @@ def test_shared_endpoint_contract_catalog_covers_django_system_routes():
     assert contracts["notices_update"].permissions == ("system:notices:edit",)
     assert contracts["notices_publish"].permissions == ("system:notices:publish",)
     assert contracts["notices_revoke"].permissions == ("system:notices:revoke",)
-    assert contracts["notices_detail"].permissions == ("system:notices:query",)
+    assert contracts["notices_detail"].permissions == ()
     assert contracts["notices_read_all"].method == "PUT"
+    assert contracts["notices_read_all"].permissions == ()
+    assert contracts["notices_my_page"].permissions == ()
     assert contracts["notices_my_page"].paginated is True
 
 

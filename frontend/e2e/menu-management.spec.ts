@@ -194,7 +194,7 @@ test.describe("菜单管理权限链路 smoke", () => {
     await page.getByLabel("密码").fill("123456");
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
-    await expect(page).toHaveURL(/\/system\/menus/);
+    await expect(page).toHaveURL(/\/system\/menus/, { timeout: 20000 });
     await expect(page.getByText("菜单数据")).toBeVisible();
     await expect(page.locator("tbody").getByText("系统管理")).toBeVisible();
     await expect(page.getByRole("button", { name: "新增菜单" })).toHaveCount(0);

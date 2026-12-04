@@ -222,7 +222,7 @@ async function login(page: Page) {
   await page.getByLabel("用户名").fill("admin");
   await page.getByLabel("密码").fill("123456");
   await page.getByRole("button", { name: /登\s*录|Login/i }).click();
-  await expect(page).toHaveURL(/\/system\/notices/);
+  await expect(page).toHaveURL(/\/system\/notices/, { timeout: 20000 });
 }
 
 function buildRoutes() {

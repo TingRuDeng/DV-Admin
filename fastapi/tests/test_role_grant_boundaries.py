@@ -34,7 +34,7 @@ async def grants(db):
     await user.roles.add(low)
     app = create_app()
     app.dependency_overrides[get_current_user] = lambda: actor
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as client:
         yield {"actor": actor, "actor_role": actor_role, "user": user, "low": low, "high": high,
                "own": own, "shared": shared, "hidden": hidden, "permissions": permissions,
                "dangerous": dangerous, "client": client}

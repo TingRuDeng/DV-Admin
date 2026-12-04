@@ -6,83 +6,82 @@
           <slot>
             <el-input v-model="selectedIcon" readonly placeholder="点击选择图标" class="reference">
               <template #prepend>
-                <!-- 根据图标类型展示 -->
-                <el-icon v-if="isElementIcon">
-                  <component :is="selectedIcon.replace('el-icon-', '')" />
-                </el-icon>
-                <template v-else>
-                  <div :class="`i-svg:${selectedIcon}`" />
-                </template>
+                <AppIcon
+                  v-if="hasPreviewIcon"
+                  :name="selectedIconName"
+                  :size="16"
+                  class="icon-select__preview"
+                />
+                <AppIcon v-else name="search" :size="15" class="icon-select__placeholder" />
               </template>
               <template #suffix>
-                <!-- 清空按钮 -->
-                <el-icon
+                <AppIcon
                   v-if="selectedIcon"
-                  style="margin-right: 8px"
+                  name="close"
+                  :size="14"
+                  class="icon-select__clear"
                   @click.stop="clearSelectedIcon"
-                >
-                  <CircleClose />
-                </el-icon>
-
-                <el-icon
-                  :style="{
-                    transform: popoverVisible ? 'rotate(180deg)' : 'rotate(0)',
-                    transition: 'transform .5s',
-                  }"
-                >
-                  <ArrowDown @click.stop="togglePopover" />
-                </el-icon>
+                />
+                <AppIcon
+                  name="chevron-down"
+                  :size="15"
+                  class="icon-select__arrow"
+                  :style="{ transform: popoverVisible ? 'rotate(180deg)' : 'rotate(0)' }"
+                />
               </template>
             </el-input>
           </slot>
         </div>
       </template>
 
-      <!-- 图标选择弹窗 -->
-      <div ref="popoverContentRef">
-        <el-input v-model="filterText" placeholder="搜索图标" clearable @input="filterIcons" />
+      <div ref="popoverContentRef" class="icon-select__panel">
+        <el-input
+          v-model="filterText"
+          placeholder="搜索图标"
+          clearable
+          class="icon-select__search"
+        />
+
         <el-tabs v-model="activeTab" @tab-click="handleTabClick">
-          <el-tab-pane label="SVG 图标" name="svg">
-            <el-scrollbar height="300px">
-              <ul class="icon-grid">
-                <li
-                  v-for="icon in filteredSvgIcons"
-                  :key="'svg-' + icon"
-                  class="icon-grid-item"
-                  @click="selectIcon(icon)"
-                >
-                  <el-tooltip :content="icon" placement="bottom" effect="light">
-                    <div :class="`i-svg:${icon}`" />
-                  </el-tooltip>
-                </li>
-              </ul>
-            </el-scrollbar>
-          </el-tab-pane>
-          <el-tab-pane label="Element 图标" name="element">
-            <el-scrollbar height="300px">
-              <ul class="icon-grid">
-                <li
-                  v-for="icon in filteredElementIcons"
-                  :key="icon"
-                  class="icon-grid-item"
-                  @click="selectIcon(icon)"
-                >
-                  <el-icon>
-                    <component :is="icon" />
-                  </el-icon>
-                </li>
-              </ul>
-            </el-scrollbar>
-          </el-tab-pane>
+          <el-tab-pane
+            v-for="category in APP_ICON_CATEGORIES"
+            :key="category.key"
+            :label="category.label"
+            :name="category.key"
+          />
         </el-tabs>
+
+        <el-scrollbar height="300px">
+          <div v-if="filteredIcons.length" class="icon-grid">
+            <button
+              v-for="icon in filteredIcons"
+              :key="icon"
+              type="button"
+              class="icon-grid-item"
+              :class="{ 'is-active': isActiveIcon(icon) }"
+              :title="icon"
+              :aria-label="icon"
+              @click="selectIcon(icon)"
+            >
+              <AppIcon :name="icon" :size="18" />
+            </button>
+          </div>
+          <p v-else class="icon-select__empty">暂无匹配图标</p>
+        </el-scrollbar>
       </div>
     </el-popover>
   </div>
 </template>
 
 <script setup lang="ts">
-import * as ElementPlusIconsVue from "@element-plus/icons-vue";
 import type { TabPaneName, TabsPaneContext } from "element-plus";
+import AppIcon from "@/components/AppIcon/index.vue";
+import {
+  APP_ICON_CATEGORIES,
+  hasAppIcon,
+  normalizeMenuIconName,
+  resolveAppIcon,
+} from "@/components/AppIcon/icon-map";
 
 const props = defineProps({
   modelValue: {
@@ -95,40 +94,33 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(["update:modelValue"]);
-
 const iconSelectRef = ref();
 const popoverContentRef = ref();
 const popoverVisible = ref(false);
-const activeTab = ref<TabPaneName>("svg");
+const activeTab = ref<TabPaneName>("all");
+const filterText = ref("");
 
-const svgIcons = ref<string[]>([]);
-const elementIcons = ref<string[]>(Object.keys(ElementPlusIconsVue));
 const selectedIcon = defineModel("modelValue", {
   type: String,
   required: true,
   default: "",
 });
 
-const filterText = ref("");
-const filteredSvgIcons = ref<string[]>([]);
-const filteredElementIcons = ref<string[]>(elementIcons.value);
-const isElementIcon = computed(() => {
-  return selectedIcon.value && selectedIcon.value.startsWith("el-icon");
-});
+const selectedIconName = computed(() => normalizeMenuIconName(selectedIcon.value));
+const hasPreviewIcon = computed(
+  () => Boolean(selectedIcon.value) && hasAppIcon(selectedIconName.value)
+);
 
-function loadIcons() {
-  const icons = import.meta.glob("../../assets/icons/*.svg");
-  for (const path in icons) {
-    const iconName = path.replace(/.*\/(.*)\.svg$/, "$1");
-    svgIcons.value.push(iconName);
-  }
-  filteredSvgIcons.value = svgIcons.value;
-}
+const filteredIcons = computed(() => {
+  const query = filterText.value.trim().toLowerCase();
+  const category =
+    APP_ICON_CATEGORIES.find((item) => item.key === activeTab.value) ?? APP_ICON_CATEGORIES[0];
+
+  return category.icons.filter((icon) => icon.includes(query));
+});
 
 function handleTabClick(tabPane: TabsPaneContext) {
   activeTab.value = getTabPaneName(tabPane);
-  filterIcons();
 }
 
 function getTabPaneName(tabPane: TabsPaneContext): TabPaneName {
@@ -139,28 +131,13 @@ function getTabPaneName(tabPane: TabsPaneContext): TabPaneName {
   return tabName;
 }
 
-function filterIcons() {
-  if (activeTab.value === "svg") {
-    filteredSvgIcons.value = filterText.value
-      ? svgIcons.value.filter((icon) => icon.toLowerCase().includes(filterText.value.toLowerCase()))
-      : svgIcons.value;
-  } else {
-    filteredElementIcons.value = filterText.value
-      ? elementIcons.value.filter((icon) =>
-          icon.toLowerCase().includes(filterText.value.toLowerCase())
-        )
-      : elementIcons.value;
-  }
+function isActiveIcon(icon: string) {
+  return hasPreviewIcon.value && resolveAppIcon(selectedIconName.value) === resolveAppIcon(icon);
 }
 
 function selectIcon(icon: string) {
-  const iconName = activeTab.value === "element" ? "el-icon-" + icon : icon;
-  emit("update:modelValue", iconName);
+  selectedIcon.value = icon;
   popoverVisible.value = false;
-}
-
-function togglePopover() {
-  popoverVisible.value = !popoverVisible.value;
 }
 
 onClickOutside(iconSelectRef, () => (popoverVisible.value = false), {
@@ -173,17 +150,6 @@ onClickOutside(iconSelectRef, () => (popoverVisible.value = false), {
 function clearSelectedIcon() {
   selectedIcon.value = "";
 }
-
-onMounted(() => {
-  loadIcons();
-  if (selectedIcon.value) {
-    if (elementIcons.value.includes(selectedIcon.value.replace("el-icon-", ""))) {
-      activeTab.value = "element";
-    } else {
-      activeTab.value = "svg";
-    }
-  }
-});
 </script>
 
 <style scoped lang="scss">
@@ -192,25 +158,79 @@ onMounted(() => {
   cursor: pointer;
 }
 
+.icon-select__preview,
+.icon-select__placeholder {
+  color: var(--ff-color-text-secondary);
+}
+
+.icon-select__clear {
+  margin-right: 6px;
+  color: var(--ff-color-text-dim);
+  cursor: pointer;
+  transition: color var(--ff-duration-fast) var(--ff-ease-standard);
+
+  &:hover {
+    color: var(--ff-danger);
+  }
+}
+
+.icon-select__arrow {
+  color: var(--ff-color-text-secondary);
+  transition: transform var(--ff-duration-base) var(--ff-ease-standard);
+}
+
+.icon-select__panel {
+  min-width: 0;
+}
+
+.icon-select__search {
+  margin-bottom: 8px;
+}
+
+.icon-select__empty {
+  padding: 28px 0;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ff-color-text-secondary);
+  text-align: center;
+}
+
 .icon-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 6px;
 }
 
 .icon-grid-item {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
-  margin: 4px;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  color: var(--ff-color-text-regular);
   cursor: pointer;
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
-  transition: all 0.3s;
-}
+  background: transparent;
+  border: 1px solid var(--ff-line);
+  border-radius: var(--ff-radius-control);
+  transition:
+    color var(--ff-duration-fast) var(--ff-ease-standard),
+    background-color var(--ff-duration-fast) var(--ff-ease-standard),
+    border-color var(--ff-duration-fast) var(--ff-ease-standard);
 
-.icon-grid-item:hover {
-  border-color: #4080ff;
-  transform: scale(1.2);
+  &:hover {
+    background: var(--ff-hover);
+  }
+
+  &.is-active {
+    color: var(--ff-accent);
+    background: var(--ff-shell-active);
+    border-color: var(--ff-iri-b);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ff-iri-b);
+    outline-offset: 2px;
+  }
 }
 </style>

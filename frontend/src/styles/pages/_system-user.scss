@@ -1,5 +1,6 @@
 .ff-user-page__grid {
   display: grid;
+  flex: 1;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ff-page-gap);
   min-height: 0;
@@ -16,6 +17,12 @@
   flex-direction: column;
   gap: var(--ff-page-gap);
   min-width: 0;
+  min-height: 0;
+}
+
+// 表格区占满剩余高度，密度切换时行高变化不撑塌外层网格
+.ff-user-page__main > .ff-management-data {
+  flex: 1;
   min-height: 0;
 }
 

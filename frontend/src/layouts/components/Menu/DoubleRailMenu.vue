@@ -62,7 +62,7 @@ function handleSelect(path: string) {
   cursor: pointer;
   background: transparent;
   border: 0;
-  border-radius: 14px;
+  border-radius: 8px;
   transition:
     color var(--ff-duration-fast) ease,
     background-color var(--ff-duration-fast) ease;
@@ -79,13 +79,7 @@ function handleSelect(path: string) {
 
   &.is-active {
     color: var(--ff-accent);
-    background:
-      linear-gradient(
-        100deg,
-        color-mix(in srgb, var(--ff-iri-a) 16%, transparent),
-        color-mix(in srgb, var(--ff-iri-c) 8%, transparent)
-      ),
-      var(--ff-shell-active);
+    background: var(--ff-shell-active);
   }
 }
 

@@ -6,13 +6,32 @@ import en from "element-plus/es/locale/lang/en";
 import { store } from "@/store";
 import { DeviceEnum } from "@/enums/settings/device-enum";
 import { SidebarStatus } from "@/enums/settings/layout-enum";
+import { UiDensity } from "@/enums/settings/density-enum";
+import { applyUiDensity, normalizeUiDensity } from "@/utils/ui-density";
 import { STORAGE_KEYS } from "@/constants";
+
+// 首次读取 density 时兼容旧 size 键，已有 density 值则以它为准。
+function resolveInitialDensity(): UiDensity {
+  if (typeof localStorage === "undefined") {
+    return UiDensity.COMPACT;
+  }
+
+  const storedDensity = localStorage.getItem(STORAGE_KEYS.DENSITY);
+  if (storedDensity) {
+    return normalizeUiDensity(storedDensity);
+  }
+
+  return normalizeUiDensity(localStorage.getItem(STORAGE_KEYS.SIZE));
+}
 
 export const useAppStore = defineStore("app", () => {
   // 设备类型
   const device = useStorage(STORAGE_KEYS.DEVICE, DeviceEnum.DESKTOP);
-  // 布局大小
+  // 布局大小：固定传给 Element Plus，具体尺寸由密度令牌驱动
   const size = useStorage(STORAGE_KEYS.SIZE, defaultSettings.size);
+  // 界面信息密度：历史或非法持久化值在读取时统一归一化为两档
+  const density = useStorage<UiDensity>(STORAGE_KEYS.DENSITY, resolveInitialDensity());
+  density.value = normalizeUiDensity(density.value);
   // 语言
   const language = useStorage(STORAGE_KEYS.LANGUAGE, defaultSettings.language);
   // 侧边栏状态
@@ -67,6 +86,26 @@ export const useAppStore = defineStore("app", () => {
   function changeSize(val: string) {
     size.value = val;
   }
+
+  /**
+   * 切换界面信息密度
+   *
+   * @param val 任意持久化值，归一化为 compact | comfortable
+   */
+  function changeDensity(val: unknown) {
+    density.value = normalizeUiDensity(val);
+  }
+
+  // density 变化立即写到 <html data-density>，CSS 令牌随之切换
+  watch(
+    density,
+    (val) => {
+      if (typeof document !== "undefined") {
+        applyUiDensity(val);
+      }
+    },
+    { immediate: true }
+  );
   /**
    * 切换语言
    *
@@ -94,9 +133,11 @@ export const useAppStore = defineStore("app", () => {
     language,
     locale,
     size,
+    density,
     activeTopMenu,
     toggleDevice,
     changeSize,
+    changeDensity,
     changeLanguage,
     toggleSidebar,
     closeSideBar,

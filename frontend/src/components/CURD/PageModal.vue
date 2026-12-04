@@ -135,6 +135,7 @@
 <script setup lang="ts">
 import { useThrottleFn } from "@vueuse/core";
 import type { FormInstance, FormRules } from "element-plus";
+import { QuestionFilled } from "@element-plus/icons-vue";
 import type { ICurdFormSlots, ICurdFormValue, IModalConfig, IObject } from "./types";
 import { childrenMap, componentMap } from "./pageModalComponentMaps";
 import ProDialog from "@/components/ProDialog/index.vue";

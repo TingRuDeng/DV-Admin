@@ -11,23 +11,9 @@ import {
 } from "unocss";
 
 import { FileSystemIconLoader } from "@iconify/utils/lib/loader/node-loaders";
-import fs from "fs";
 
 // 本地SVG图标目录
 const iconsDir = "./src/assets/icons";
-
-// 读取本地 SVG 目录，自动生成 safelist
-const generateSafeList = () => {
-  try {
-    return fs
-      .readdirSync(iconsDir)
-      .filter((file) => file.endsWith(".svg"))
-      .map((file) => `i-svg:${file.replace(".svg", "")}`);
-  } catch (error) {
-    console.error("无法读取图标目录:", error);
-    return [];
-  }
-};
 
 export default defineConfig({
   // 自定义快捷类
@@ -78,6 +64,5 @@ export default defineConfig({
       },
     }),
   ],
-  safelist: generateSafeList(),
   transformers: [transformerDirectives(), transformerVariantGroup()],
 });

@@ -117,6 +117,8 @@ system/
 
 > 通知的 JSON body 路径是 canonical 入口；`/{ids}` 仅作为旧逗号分隔路径兼容。三类批量删除均返回统一的逐条结果结构。
 
+> 个人通知接口（`/notices/my-page/`、`/notices/{id}/detail`、`/notices/read-all`）仅需登录态，服务端按本人可见的已发布范围过滤；后台管理接口仍要求对应的 `system:notices:*` 权限。
+
 > Django 与 FastAPI 均提供操作日志分页、详情、统计、删除和历史清理路由，并共享权限、字段和数据范围契约。
 
 ---

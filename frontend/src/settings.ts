@@ -1,4 +1,11 @@
-import { LayoutMode, ComponentSize, SidebarColor, ThemeMode, LanguageEnum } from "./enums";
+import {
+  LayoutMode,
+  ComponentSize,
+  SidebarColor,
+  ThemeMode,
+  LanguageEnum,
+  UiDensity,
+} from "./enums";
 
 const { pkg } = __APP_INFO__;
 
@@ -18,17 +25,19 @@ export const defaultSettings: AppSettings = {
   sidebarPeek: true,
   // 是否显示应用Logo
   showAppLogo: true,
-  // 布局方式，默认为左侧布局
+  // 布局方式，默认为双列布局
   layout: LayoutMode.DOUBLE,
   // 主题，根据操作系统的色彩方案自动选择
   theme: mediaQueryList.matches ? ThemeMode.DARK : ThemeMode.LIGHT,
-  // 组件大小 default | medium | small | large
+  // 组件大小 default | medium | small | large，保留以兼容外部类型
   size: ComponentSize.DEFAULT,
+  // 界面信息密度：桌面端默认紧凑档
+  density: UiDensity.COMPACT,
   // 语言
   language: LanguageEnum.ZH_CN,
-  // 主题颜色 - Liquid Chrome 紫，同时驱动虹彩渐变的三个色标
+  // 主题颜色 - 现代办公蓝，同时驱动虹彩渐变的三个色标
   // 修改此值时需同步修改 src/styles/variables.scss
-  themeColor: "#6E36D6",
+  themeColor: "#3370FF",
   // 是否显示水印
   showWatermark: false,
   // 水印内容
@@ -57,14 +66,14 @@ export const authConfig = {
 // 主题色预设 - 经典配色方案
 // 注意：修改默认主题色时，需要同步修改 src/styles/variables.scss 中的 primary.base 值
 export const themeColorPresets = [
-  "#6E36D6", // Liquid Chrome 紫 - 默认
-  "#4080FF", // Arco Design 蓝 - 现代感强
+  "#3370FF", // 飞书办公蓝 - 默认
+  "#5E6AD2", // Linear 灰调冷靛蓝
   "#1890FF", // Ant Design 蓝 - 经典商务
   "#409EFF", // Element Plus 蓝 - 清新自然
-  "#FA8C16", // 活力橙 - 温暖友好
-  "#FF705C", // 荧光珊瑚色 - 旧版默认
+  "#6E36D6", // Liquid Chrome 紫 - 旧版默认
   "#13C2C2", // 青色 - 科技感
   "#52C41A", // 成功绿 - 活力清新
+  "#FA8C16", // 活力橙 - 温暖友好
   "#F5222D", // 警示红 - 醒目强烈
   "#2F54EB", // 深蓝 - 稳重专业
 ];

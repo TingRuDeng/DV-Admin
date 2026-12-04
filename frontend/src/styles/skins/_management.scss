@@ -1,0 +1,204 @@
+/* stylelint-disable no-descending-specificity */
+// 系统管理页统一工具栏与高密度表格语义。
+// 表面沿用现有筛选面板的实心底色与 1px 细描边，不引入深色网格或切角圆角。
+
+.ff-management-page {
+  width: 100%;
+}
+
+.ff-management-toolbar .ff-filter-panel {
+  padding: 12px 16px;
+  border-radius: var(--ff-radius-panel);
+}
+
+.ff-management-toolbar .ff-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: center;
+}
+
+.ff-management-toolbar .ff-toolbar .el-form-item {
+  margin-bottom: 0;
+}
+
+.ff-management-toolbar .ff-toolbar__actions {
+  margin-left: auto;
+}
+
+.ff-management-toolbar .ff-toolbar__actions .el-form-item__content {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+}
+
+// 动作按钮间距统一由 gap 控制，覆盖 Element Plus 的相邻按钮外边距
+.ff-management-toolbar .ff-toolbar__actions .el-form-item__content > .el-button {
+  margin-left: 0 !important;
+}
+
+.ff-management-toolbar__divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--ff-line-strong);
+}
+
+.ff-management-toolbar__keyword {
+  width: min(240px, 26vw);
+}
+
+.ff-management-toolbar__select {
+  width: 124px;
+}
+
+.ff-management-overflow-popper .el-dropdown-menu__item {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--ff-control-height);
+  padding: 0 10px;
+  font-size: var(--ff-font-size-control);
+  border-radius: 6px;
+}
+
+.ff-management-overflow-popper .ff-management-overflow-menu__danger:not(.is-disabled) {
+  color: var(--ff-danger);
+}
+
+.ff-management-overflow-popper .ff-management-overflow-menu__danger:not(.is-disabled):hover {
+  background: color-mix(in srgb, var(--ff-danger) 10%, transparent);
+}
+
+// 页面主体纵向撑满，表格在剩余空间内滚动
+.ff-management-data {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ff-management-data .ff-data-panel__actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ff-management-sort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 22px;
+  padding: 0 7px;
+  font-family: var(--ff-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ff-color-text-secondary);
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--ff-line);
+  border-radius: 6px;
+}
+
+.ff-management-code {
+  font-family: var(--ff-font-mono);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ff-color-text-secondary);
+  letter-spacing: -0.01em;
+}
+
+.ff-management-code-link.el-button.is-link {
+  max-width: 100%;
+  height: auto !important;
+  padding: 0 !important;
+  overflow: hidden;
+  font-family: var(--ff-font-mono);
+  font-weight: 500;
+  color: var(--el-color-primary) !important;
+  text-decoration: none;
+  background: transparent !important;
+  border: 0;
+}
+
+.ff-management-code-link.el-button.is-link > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-management-code-link.el-button.is-link:hover,
+.ff-management-code-link.el-button.is-link:focus-visible {
+  color: var(--el-color-primary) !important;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent !important;
+}
+
+.ff-management-status {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.ff-management-status::before {
+  width: 6px;
+  height: 6px;
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.ff-management-row-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.ff-management-row-actions .el-button {
+  margin-left: 0 !important;
+}
+
+.ff-management-row-actions .el-button.is-link {
+  padding: 4px 6px !important;
+}
+
+@media (max-width: 900px) {
+  .ff-management-toolbar .ff-toolbar__actions {
+    flex: 1 0 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 680px) {
+  .ff-management-toolbar .ff-toolbar {
+    align-items: stretch;
+  }
+
+  .ff-management-toolbar .ff-toolbar .el-form-item,
+  .ff-management-toolbar .ff-toolbar .el-form-item__content,
+  .ff-management-toolbar .ff-toolbar .el-input,
+  .ff-management-toolbar .ff-toolbar .el-select {
+    width: 100%;
+  }
+
+  .ff-management-toolbar .ff-toolbar__actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .ff-management-toolbar__divider {
+    display: none;
+  }
+
+  .ff-management-toolbar .ff-toolbar__actions .el-form-item__content {
+    flex-wrap: wrap;
+  }
+}

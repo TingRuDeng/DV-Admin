@@ -4,7 +4,7 @@
     :type="statusMeta.type"
     effect="light"
     class="ff-status-tag"
-    :class="statusMeta.className"
+    :class="[statusMeta.className, { 'ff-management-status': kind === 'publish' }]"
   >
     {{ statusMeta.label }}
   </el-tag>

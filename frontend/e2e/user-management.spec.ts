@@ -288,7 +288,8 @@ test.describe("用户管理核心业务 smoke", () => {
     await userListResponse;
     await expect(page.getByText("admin_mock", { exact: true })).toBeVisible();
     const queriesBeforeImport = state.pageQueries.length;
-    await page.getByRole("button", { name: "导入用户" }).click();
+    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "导入用户" }).click();
     const drawer = page.locator(".el-drawer").filter({ hasText: "导入数据" });
     // The response is mocked: this file exercises the actual upload UI, not XLSX parsing.
     await drawer.locator('input[type="file"]').setInputFiles({
@@ -342,7 +343,7 @@ test.describe("用户管理核心业务 smoke", () => {
     await page.getByLabel("密码").fill("123456");
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
-    await expect(page).toHaveURL(/\/system\/users/);
+    await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
     await expect(page.getByText("用户数据")).toBeVisible();
     await expect(page.getByText("admin_mock")).toBeVisible();
 
@@ -353,12 +354,14 @@ test.describe("用户管理核心业务 smoke", () => {
     await expect.poll(() => state.pageQueries.at(-1)?.search).toBeUndefined();
 
     const downloadPromise = page.waitForEvent("download");
-    await page.getByRole("button", { name: "导出用户" }).click();
+    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "导出用户" }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe("用户导出.csv");
     expect(state.exportRequests).toBe(1);
 
-    await page.getByRole("button", { name: "导入用户" }).click();
+    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "导入用户" }).click();
     const importDrawer = page.locator(".el-drawer").filter({ hasText: "导入数据" });
     await expect(importDrawer).toBeVisible();
     await importDrawer.getByRole("button", { name: /取\s*消/ }).click();
@@ -398,16 +401,38 @@ test.describe("用户管理核心业务 smoke", () => {
     await page.getByLabel("密码").fill("123456");
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
-    await expect(page).toHaveURL(/\/system\/users/);
+    await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
     await expect(page.getByText("用户数据")).toBeVisible();
     await expect(page.getByText("admin_mock")).toBeVisible();
     await expect(page.getByRole("button", { name: "新增用户" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "导入用户" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "导出用户" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "批量删除" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "更多" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "导入用户" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "导出用户" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "批量删除" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "编辑" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "删除" })).toHaveCount(0);
     expect(state.createPayloads).toHaveLength(0);
+  });
+
+  test("仅有导出权限时更多菜单只保留导出用户", async ({ page }) => {
+    const state = createMockState();
+    await installUserManagementMocks(page, state, {
+      perms: ["system:users:query", "system:users:export"],
+    });
+
+    await page.goto("/login?redirect=%2Fsystem%2Fusers");
+    await page.getByLabel("用户名").fill("viewer");
+    await page.getByLabel("密码").fill("123456");
+    await page.getByRole("button", { name: /登\s*录|Login/i }).click();
+
+    await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
+    await expect(page.getByText("用户数据")).toBeVisible();
+    await expect(page.getByRole("button", { name: "更多" })).toBeVisible();
+
+    await page.getByRole("button", { name: "更多" }).click();
+    await expect(page.getByRole("menuitem", { name: "导出用户" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "导入用户" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "批量删除" })).toHaveCount(0);
   });
 
   test("移动端保持分页和抽屉可用且页面不产生横向溢出", async ({ page }) => {

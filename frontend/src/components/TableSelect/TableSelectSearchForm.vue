@@ -41,8 +41,14 @@
       </el-form-item>
     </template>
     <el-form-item>
-      <el-button type="primary" icon="search" @click="emit('query')">搜索</el-button>
-      <el-button icon="refresh" @click="handleReset">重置</el-button>
+      <el-button type="primary" @click="emit('query')">
+        <template #icon><AppIcon name="search" :size="15" /></template>
+        搜索
+      </el-button>
+      <el-button @click="handleReset">
+        <template #icon><AppIcon name="refresh" :size="15" /></template>
+        重置
+      </el-button>
     </el-form-item>
   </el-form>
 </template>
@@ -50,6 +56,7 @@
 <script lang="ts" setup>
 import { ref } from "vue";
 import type { FormInstance } from "element-plus";
+import AppIcon from "@/components/AppIcon/index.vue";
 import type { TableSelectFieldValue, TableSelectFormItem, TableSelectQueryParams } from "./types";
 
 type SelectValue =

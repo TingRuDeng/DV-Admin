@@ -239,21 +239,17 @@ $ff-tags-view-height: 40px;
   color: var(--ff-shell-text);
 }
 
-// 头像是金属球：图片加载失败或没有头像时也不会露出空白
+// 头像使用中性底色与 1px 细边，不再使用拟物金属球
 .user-profile__avatar {
-  background: var(--ff-orb);
-  border: 1px solid var(--ff-glass-edge) !important;
+  background: var(--el-fill-color);
+  border: 1px solid var(--ff-line) !important;
   border-radius: 50% !important;
-  box-shadow:
-    inset 0 -2px 4px rgba(11, 11, 16, 0.25),
-    0 2px 6px -2px rgba(11, 11, 16, 0.35) !important;
+  box-shadow: none !important;
   transition: box-shadow var(--ff-duration-fast) ease !important;
 }
 
 .user-profile__avatar:hover {
-  box-shadow:
-    inset 0 -2px 4px rgba(11, 11, 16, 0.25),
-    0 0 0 2px color-mix(in srgb, var(--ff-iri-b) 55%, transparent) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ff-iri-b) 35%, transparent) !important;
 }
 
 // 菜单搜索：外层在文档流里固定占 168px，胶囊绝对定位靠右，聚焦时向左展开到 260px 盖住左侧内容，布局不重排
@@ -461,8 +457,8 @@ $ff-menu-search-width-focus: 260px;
 }
 
 .tags-container {
-  background: var(--ff-shell-surface-muted) !important;
-  border-bottom-color: var(--ff-shell-border) !important;
+  background: transparent !important;
+  border-bottom: 0 !important;
   box-shadow: none !important;
 }
 
@@ -569,11 +565,10 @@ html.sidebar-color-blue {
   width: 40px;
   height: 40px;
   object-fit: cover;
-  background: var(--ff-orb);
+  background: var(--el-fill-color);
+  border: 1px solid var(--ff-line);
   border-radius: 50%;
-  box-shadow:
-    inset 0 0 0 1px var(--ff-glass-edge),
-    0 4px 12px -6px rgba(11, 11, 16, 0.4);
+  box-shadow: none;
 }
 
 .user-menu__identity {

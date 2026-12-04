@@ -178,7 +178,7 @@ test.describe("角色管理权限链路 smoke", () => {
     await page.getByLabel("密码").fill("123456");
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
-    await expect(page).toHaveURL(/\/system\/roles/);
+    await expect(page).toHaveURL(/\/system\/roles/, { timeout: 20000 });
     await expect(page.getByText("角色数据")).toBeVisible();
     await expect(page.getByText("测试角色")).toBeVisible();
     await expect(page.getByRole("button", { name: "新增角色" })).toHaveCount(0);

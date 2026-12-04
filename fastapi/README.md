@@ -7,7 +7,7 @@
 - **框架**: FastAPI (异步)
 - **ORM**: Tortoise ORM (异步友好)
 - **认证**: JWT (python-jose + passlib)
-- **数据库**: SQLite (默认) / MySQL (可选)
+- **数据库**: SQLite (默认) / PostgreSQL 16 (生产推荐) / MySQL 8 (兼容)
 - **缓存**: Redis (可选，支持内存缓存降级)
 - **部署**: Docker
 - **依赖管理**: uv
@@ -103,14 +103,15 @@ uv run python app/main.py
 
 ### 5. 使用 Docker 运行
 
+生产 PostgreSQL 16 编排统一使用仓库根 `deploy/`：
+
 ```bash
-cd docker
-export DATABASE_URL='mysql://root:<strong-password>@db:3306/dv_admin'
-export MYSQL_ROOT_PASSWORD='<strong-password>'
-export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
-export DEFAULT_PASSWORD='<strong-initial-password>'
-docker compose up -d
+# 仓库根执行；FastAPI 为备用覆盖文件
+docker compose --env-file deploy/.env.example \
+  -f deploy/compose.production.yml -f deploy/compose.fastapi.yml up -d --build
 ```
+
+`fastapi/docker/docker-compose.yml` 仅保留为本地 MySQL 模板，不再作为生产入口：
 
 ## API 文档
 
@@ -173,12 +174,14 @@ FastAPI 后端保持与原有 Django 前端 API 接口完全兼容：
 | 变量名 | 说明 | 默认值 |
 |--------|------|--------|
 | `APP_ENV` | 应用环境 | `development` |
-| `DATABASE_URL` | 数据库连接 URL | `sqlite://./dv_admin.db` |
+| `DATABASE_URL` | 数据库连接 URL；支持 `postgres://`、`postgresql://`、`postgresql+asyncpg://` | `sqlite://./dv_admin.db` |
+| `DATABASE_MIN_CONNECTIONS` | 连接池下限；PostgreSQL 使用 `min_size`，MySQL 使用 `minsize` | `1` |
+| `DATABASE_MAX_CONNECTIONS` | 连接池上限；PostgreSQL 使用 `max_size`，MySQL 使用 `maxsize` | `10` |
 | `REDIS_URL` | Redis 连接 URL | `redis://localhost:6379/0` |
 | `SECRET_KEY` | JWT 密钥（生产环境必填） | 开发环境自动生成 |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | 访问令牌过期时间（分钟） | `30` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | 刷新令牌过期时间（天） | `7` |
-| `DEFAULT_PASSWORD` | 新增、导入用户及旧 POST 重置兼容入口使用的默认密码 | `Admin@123456` |
+| `DEFAULT_PASSWORD` | 新增、导入用户及旧 POST 重置兼容入口使用的默认密码 | 必填 |
 | `LOG_LEVEL` | 日志级别 | `INFO` |
 | `LOG_FORMAT` | 日志格式（json/text） | `json` |
 | `SLOW_QUERY_THRESHOLD_MS` | 慢查询阈值（毫秒） | `1000` |
@@ -267,26 +270,34 @@ uv run python -m tortoise \
 全新数据库直接执行 `migrate`。既有 FastAPI 数据库首次接管 `0001_initial` 基线前，必须先备份并核对 schema；确认一致后仅执行一次 `migrate --fake`。开发启动中的自动建表只用于本地开发，不能替代生产迁移。
 
 合并前的迁移门禁会在 SQLite 上验证空库安装和带既有操作日志数据的
-`0001_initial → 0002_auto_20260725_2230` 增量升级；CI 还会在两个隔离的
-MySQL 8 数据库上分别执行空库与增量升级验证。
+`0001_initial → 0002_auto_20260725_2230` 增量升级；CI 还会在隔离的
+PostgreSQL 16 与 MySQL 8 数据库上分别执行空库与增量升级验证。
 
 ## 部署
 
 ### Docker 部署
 
+生产推荐在仓库根使用统一的 PostgreSQL 16 编排：
+
 ```bash
-cd docker
-export DATABASE_URL='mysql://root:<strong-password>@db:3306/dv_admin'
-export MYSQL_ROOT_PASSWORD='<strong-password>'
-export SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
-export DEFAULT_PASSWORD='<strong-initial-password>'
-docker compose up -d
+docker compose --env-file deploy/.env.example \
+  -f deploy/compose.production.yml -f deploy/compose.fastapi.yml config --quiet
+docker compose --env-file deploy/.env.example \
+  -f deploy/compose.production.yml -f deploy/compose.fastapi.yml up -d --build
 ```
 
-Compose 会先运行一次性 `migrate` 服务；只有迁移成功后 API 才启动。不要把
-迁移命令放进 Uvicorn Worker 的启动入口，否则多副本会并发修改 schema。生产
-Compose 不提供弱凭据默认值，也不挂载宿主源码或启用 `--reload`；缺少上述必填
-环境变量时会在解析 Compose 阶段失败。
+`deploy/compose.fastapi.yml` 默认按 `POSTGRES_*` 拼装
+`postgresql://...@postgres:5432/...`；`postgres` 与 `redis` 不发布宿主机端口。
+前端由 `deploy/frontend/Dockerfile` 构建并同源反代，API 不直接暴露。
+镜像入口只在 `${UPLOAD_DIR}/avatar/default.png` 缺失时写入默认头像，随后启动 Uvicorn；
+`uvicorn --no-proxy-headers` 保持现状，协议头由前端 Nginx 的受信网段规则控制。
+
+旧的 `fastapi/docker/docker-compose.yml` 仅保留 MySQL 本地模板，不再作为生产部署入口。
+
+Compose 会先运行一次性 `migrate` 服务；只有迁移成功后 API 才启动。迁移服务不依赖 Redis，
+无 Redis 的离线 PostgreSQL 迁移仍然可用。不要把迁移命令放进 Uvicorn Worker 的启动入口，
+否则多副本会并发修改 schema。生产 Compose 不提供弱凭据默认值，也不挂载宿主源码或启用
+`--reload`；缺少必填环境变量时会在解析 Compose 阶段失败。
 
 独立镜像或其他编排平台必须在发布 API 前运行单例迁移 Job，例如：
 

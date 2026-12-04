@@ -94,18 +94,18 @@ export interface IridescentStops {
 
 type Rgb = [number, number, number];
 
-// 两种模式下三段色标的 OKLCH 目标：h 为相对预设色色相的偏移，数值按 Liquid Chrome 原型标定
+// 两种模式下三段色标的 OKLCH 目标：h 为相对预设色色相的偏移，只做同色系微过渡，避免跨色相彩虹
 const IRI_TARGETS = {
   [ThemeMode.DARK]: {
-    h: [-32, 10, 115],
-    l: [0.875, 0.855, 0.905],
-    c: [0.061, 0.087, 0.053],
+    h: [-6, 0, 6],
+    l: [0.78, 0.75, 0.72],
+    c: [0.11, 0.13, 0.12],
     onIri: "#0b0b10",
   },
   [ThemeMode.LIGHT]: {
-    h: [-25, 0, 105],
-    l: [0.49, 0.5, 0.53],
-    c: [0.2, 0.225, 0.16],
+    h: [-6, 0, 6],
+    l: [0.54, 0.5, 0.46],
+    c: [0.19, 0.21, 0.2],
     onIri: "#ffffff",
   },
 } as const;

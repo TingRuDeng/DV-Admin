@@ -10,23 +10,30 @@ os.environ.setdefault('ENVIRONMENT', 'test')
 # 现在导入 settings
 from drf_admin.settings import *
 
-# 覆盖数据库配置使用 SQLite 内存数据库
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": ":memory:",
-        "TEST": {
-            "NAME": (
-                str(
-                    Path(tempfile.gettempdir())
-                    / f"dv_admin_django_live_smoke_{os.getpid()}.sqlite3"
-                )
-                if os.environ.get("RUN_REAL_BACKEND_PLAYWRIGHT") == "1"
-                else ":memory:"
-            ),
-        },
+# 覆盖数据库配置：默认使用 SQLite 内存数据库；设置 TEST_DATABASE_URL 时
+# 改用显式提供的 PostgreSQL/MySQL 数据库，复用同一套迁移与测试用例。
+test_database_url = os.environ.get("TEST_DATABASE_URL")
+if test_database_url:
+    import environ
+
+    DATABASES = {"default": environ.Env().db_url_config(test_database_url)}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": ":memory:",
+            "TEST": {
+                "NAME": (
+                    str(
+                        Path(tempfile.gettempdir())
+                        / f"dv_admin_django_live_smoke_{os.getpid()}.sqlite3"
+                    )
+                    if os.environ.get("RUN_REAL_BACKEND_PLAYWRIGHT") == "1"
+                    else ":memory:"
+                ),
+            },
+        }
     }
-}
 
 # 关闭调试模式
 DEBUG = False

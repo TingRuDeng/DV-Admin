@@ -1,7 +1,7 @@
 /* stylelint-disable no-descending-specificity */
 @use "../foundation/glass" as *;
 
-// 登录页：透明底透出 body 的静态光池，超大极细字标铺满视口宽度，表单放在厚玻璃板上。
+// 登录页：透明画布透出静态光池，居中一张精密品牌卡片。
 // 这是全局样式（在 pages/index.scss 引入），以 .ff-login-page 为根，才能改到 Element Plus 子元素。
 // 输入框只改 --el-input-* 变量和聚焦态，EP 的 is-error 选择器优先级更高，校验态照常显示。
 .ff-login-page {
@@ -10,7 +10,7 @@
   flex-direction: column;
   min-height: 100vh;
   min-height: 100svh;
-  overflow: hidden;
+  overflow-x: hidden;
   color: var(--ff-color-text-primary);
 }
 
@@ -19,20 +19,8 @@
   z-index: 3;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 24px 28px;
-}
-
-.ff-login-page__orb {
-  display: block;
-  flex: none;
-  width: 30px;
-  height: 30px;
-  background: var(--ff-orb);
-  border-radius: 50%;
-  box-shadow:
-    inset 0 -3px 6px rgba(11, 11, 16, 0.22),
-    0 4px 12px -4px rgba(11, 11, 16, 0.45);
+  justify-content: flex-end;
+  padding: 20px 24px;
 }
 
 .ff-login-page__actions {
@@ -42,11 +30,11 @@
 }
 
 .ff-login-page__actions .el {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   color: inherit;
-  border-radius: 50%;
+  border-radius: var(--ff-radius-control);
   transition:
     color var(--ff-duration-fast) var(--ff-ease-standard),
     background-color var(--ff-duration-fast) var(--ff-ease-standard);
@@ -60,72 +48,60 @@
 .ff-login-page__main {
   display: grid;
   flex: 1;
-  grid-template-rows: auto 1fr;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 392px) 7vw;
-}
-
-// 字号由 index.vue 按真实字宽算出 --word-fit，高度再按视口封顶，避免压到玻璃板
-.ff-login-page__word {
-  grid-row: 1;
-  grid-column: 1 / -1;
-  min-width: 0;
-  padding-left: 4.6vw;
-  margin: 2vh 0 0;
-  font-family: var(--ff-font-sans);
-  font-size: min(var(--word-fit, 15.2vw), 36vh);
-  font-weight: 100;
-  line-height: 0.86;
-  letter-spacing: -0.05em;
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-}
-
-.ff-login-page__glyph {
-  display: inline-block;
-  white-space: pre;
-  transform-origin: 50% 100%;
-  animation: ff-login-glyph-in 1.1s var(--ff-ease-out) backwards;
-  animation-delay: calc(var(--i) * 60ms + 100ms);
+  place-items: center;
+  padding: 24px 16px 40px;
 }
 
 .ff-login-page__slab {
   @include ff-glass("thick");
 
-  grid-row: 2;
-  grid-column: 2;
-  align-self: start;
+  box-sizing: border-box;
+  width: min(400px, calc(100vw - 32px));
   min-width: 0;
-  padding: 34px 30px 28px;
-  margin-top: clamp(16px, 6vh, 56px);
-  border-radius: 30px;
-  box-shadow: var(--ff-shadow-overlay);
-  animation: ff-login-slab-in 0.9s var(--ff-ease-out) 0.35s backwards;
+  padding: 32px;
+  border: 1px solid var(--ff-line);
+  border-radius: 16px;
+  box-shadow: var(--ff-shadow-panel);
+  animation: ff-login-slab-in 180ms var(--ff-ease-out) backwards;
 }
 
-// 静态虹彩描边：1px 的环用 mask 从整块渐变里挖出来，叠在玻璃层之上
-.ff-login-page__slab::after {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  padding: 1px;
-  pointer-events: none;
-  content: "";
-  background: var(--ff-iri);
-  border-radius: inherit;
-  opacity: 0.55;
-  -webkit-mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  mask:
-    linear-gradient(#000 0 0) content-box,
-    linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
+.ff-login-page__brand {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 26px;
+  text-align: center;
+}
+
+.ff-login-page__logo {
+  display: block;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 2px;
+  object-fit: contain;
+  border-radius: var(--ff-radius-control);
+}
+
+.ff-login-page__title {
+  margin: 0;
+  font-family: var(--ff-font-sans);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ff-color-text-primary);
+  letter-spacing: -0.01em;
+}
+
+.ff-login-page__subtitle {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ff-color-text-secondary);
 }
 
 .ff-login-page .el-form-item {
-  margin-bottom: 24px;
+  margin-bottom: 18px;
 }
 
 .ff-login-page .el-form-item:last-child {
@@ -135,12 +111,12 @@
 .ff-login-page .login-field__label {
   display: block;
   width: 100%;
-  margin-bottom: 8px;
+  margin-bottom: 7px;
   font-size: 12px;
   font-weight: 500;
   line-height: 1.4;
   color: var(--ff-color-text-secondary);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
 }
 
 .ff-login-page .el-form-item.is-error .login-field__label {
@@ -148,26 +124,26 @@
 }
 
 html .ff-login-page .el-input {
-  --el-input-height: 52px;
+  --el-input-height: 42px;
   --el-input-bg-color: var(--ff-field-bg);
   --el-input-border-color: var(--ff-line-strong);
   --el-input-hover-border-color: var(--ff-color-text-dim);
   --el-input-focus-border-color: var(--ff-iri-b);
-  --el-input-border-radius: 16px;
+  --el-input-border-radius: 8px;
   --el-input-text-color: var(--ff-color-text-primary);
   --el-input-icon-color: var(--ff-color-text-secondary);
 
-  font-size: 16px;
+  font-size: 14px;
 }
 
 html .ff-login-page .el-input__wrapper {
-  padding: 0 12px 0 16px;
+  padding: 0 12px 0 14px;
 }
 
 html .ff-login-page .el-input__wrapper.is-focus {
   box-shadow:
     inset 0 0 0 1px var(--ff-iri-b),
-    0 0 0 4px color-mix(in srgb, var(--ff-iri-b) 20%, transparent);
+    0 0 0 3px color-mix(in srgb, var(--ff-iri-b) 16%, transparent);
 }
 
 .ff-login-page .el-input__inner {
@@ -182,33 +158,24 @@ html .ff-login-page .el-input__wrapper.is-focus {
   transition: background-color 9999s ease-out 0s;
 }
 
-html .ff-login-page .login-form__submit {
-  position: relative;
-  width: 100%;
-  height: 56px;
-  margin-top: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  text-indent: 0.5em;
-  letter-spacing: 0.5em;
-  border-radius: var(--ff-radius-control);
+.ff-login-page .login-form__options {
+  display: flex;
+  align-items: center;
+  margin: -2px 0 16px;
 }
 
-// 加载中：虹彩按钮上扫过一道高光。EP 的加载遮罩占用 ::before，这里用 ::after
-html .ff-login-page .login-form__submit.is-loading::after {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  content: "";
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    rgba(255, 255, 255, 0.6) 50%,
-    transparent 70%
-  );
-  background-size: 250% 100%;
-  border-radius: inherit;
-  animation: ff-login-sheen 0.9s linear infinite;
+.ff-login-page .login-form__options .el-checkbox {
+  height: 24px;
+}
+
+html .ff-login-page .login-form__submit {
+  width: 100%;
+  height: 42px;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  border-radius: 8px;
 }
 
 .ff-login-page .el-link,
@@ -222,72 +189,46 @@ html .ff-login-page .login-form__submit.is-loading::after {
 }
 
 .ff-login-page__version {
-  padding: 0 28px 22px;
+  padding: 0 16px 20px;
   font-family: var(--ff-font-mono);
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
   color: var(--ff-color-text-dim);
-  letter-spacing: 0.18em;
-}
-
-@keyframes ff-login-glyph-in {
-  from {
-    opacity: 0;
-    filter: blur(14px);
-    transform: translateY(0.18em) scaleY(1.2);
-  }
+  text-align: center;
+  letter-spacing: 0.16em;
 }
 
 @keyframes ff-login-slab-in {
   from {
     opacity: 0;
-    transform: translateY(32px);
-  }
-}
-
-@keyframes ff-login-sheen {
-  from {
-    background-position: 120% 0;
-  }
-
-  to {
-    background-position: -120% 0;
   }
 }
 
 @media (max-width: 767px) {
   .ff-login-page__top {
-    padding: 16px;
+    padding: 14px 16px;
   }
 
   .ff-login-page__main {
-    grid-template-columns: 14px minmax(0, 1fr) 14px;
-  }
-
-  .ff-login-page__word {
-    padding-left: 14px;
-    margin-top: 3vh;
-    font-size: min(var(--word-fit, 21vw), 20vh);
+    padding: 12px 16px 28px;
   }
 
   .ff-login-page__slab {
-    align-self: end;
-    padding: 26px 20px 20px;
-    margin: 0 0 28px;
-    border-radius: 26px;
+    width: 100%;
+    padding: 24px 20px;
   }
 
-  .ff-login-page__version {
-    padding: 0 16px 18px;
+  .ff-login-page__brand {
+    margin-bottom: 22px;
   }
 }
 
-// 单点登录入口：一条细分隔线加半透明次级按钮，和虹彩主按钮区分主次
+// 单点登录入口：一条细分隔线加半透明次级按钮，和主按钮区分主次
 .ff-login-page .login-form__sso {
   display: grid;
-  gap: 18px;
-  margin-top: 22px;
+  gap: 16px;
+  margin-top: 20px;
 }
 
 .ff-login-page .login-form__divider {
@@ -297,14 +238,14 @@ html .ff-login-page .login-form__submit.is-loading::after {
 
 html .ff-login-page .login-form__sso-button {
   width: 100%;
-  height: 52px;
+  height: 42px;
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--ff-color-text-primary);
   background: var(--ff-field-bg);
   border: 0;
-  border-radius: var(--ff-radius-control);
+  border-radius: 8px;
   box-shadow: inset 0 0 0 1px var(--ff-line-strong);
   transition:
     background-color var(--ff-duration-fast) ease,
@@ -320,31 +261,24 @@ html .ff-login-page .login-form__sso-button:focus-visible {
 
 // 单点登录回调页：复用登录页画布和玻璃板，只放状态与返回按钮
 .ff-login-page .ff-oidc-callback__main {
+  display: grid;
   grid-template-rows: 1fr;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  padding: 24px 20px;
-}
-
-.ff-login-page .ff-oidc-callback__main .ff-login-page__slab {
-  grid-row: 1;
-  grid-column: 1;
-  align-self: center;
-  margin: 0;
+  padding: 24px 16px;
 }
 
 .ff-login-page .ff-oidc-callback {
   display: grid;
-  gap: 22px;
+  gap: 20px;
   justify-items: center;
-  width: min(420px, 100%);
   text-align: center;
 }
 
 .ff-oidc-callback__title {
   margin: 0;
-  font-size: 22px;
-  font-weight: 300;
+  font-size: 20px;
+  font-weight: 600;
   color: var(--ff-color-text-primary);
   letter-spacing: -0.01em;
 }
@@ -374,10 +308,8 @@ html .ff-login-page .login-form__sso-button:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ff-login-page__glyph,
   .ff-login-page__slab,
-  .ff-oidc-callback__status .is-loading,
-  html .ff-login-page .login-form__submit.is-loading::after {
+  .ff-oidc-callback__status .is-loading {
     animation: none;
   }
 }

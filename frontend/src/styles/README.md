@@ -12,16 +12,16 @@ The frontend style system is organized in this order:
 - `skins`: reusable panel, form, table, dialog, drawer, tag, button, toolbar, menu, tree, and chrome appearances
 - `pages`: page-only exceptions for route views that have already been migrated
 
-## Liquid Chrome visual system
+## Modern precision tool visual system
 
-The visual decision record is [ADR-0002](../../../docs/ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md).
+The visual decision record is [ADR-0002](../../../docs/ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md). The system keeps the Liquid Chrome glass material but converges it into a quieter internal-tool look: `#F4F5F8` light canvas, `#0B0D12` dark canvas, `#3370FF` default preset, solid-color micro controls, and no metal-ball avatars or oversized display clock.
 
-- Iridescent stops `--ff-iri-a/b/c` and `--ff-on-iri` are written at runtime by `generateIridescentStops` / `applyIridescence` in `src/utils/theme.ts`, derived from the current preset color. The values in `tokens/_color.scss` are only the default-preset fallback.
+- Iridescent stops `--ff-iri-a/b/c` and `--ff-on-iri` are written at runtime by `generateIridescentStops` / `applyIridescence` in `src/utils/theme.ts`, derived from the current preset color with a same-hue `[-6°, 0°, +6°]` transition. The values in `tokens/_color.scss` are only the default-preset fallback (`#3370FF`).
+- Radii are centralized in `tokens/_radius.scss`: panel `12px`, overlay/dialog/sheet `16px`, control/input/button/menu `8px`, chip `999px`, shell `10px`. Do not introduce one-off button or card radii.
 - Glass surfaces use the `ff-glass` mixin from `foundation/_glass.scss`. The blur lives on `::before` and the host gets `isolation: isolate`, so the host never becomes the containing block of `position: fixed` descendants.
 - `backdrop-filter` may appear only in `foundation/_glass.scss` and `skins/_popper.scss`. Custom cursors (`cursor: url(`) and WebGL canvases are not allowed.
 - Files that call the mixin must `@use "../foundation/glass" as *;` explicitly; style tests compile without the Vite `additionalData` injection.
-- Gradient text uses `color: transparent` with `background-clip: text`. Do not rely on `-webkit-text-fill-color`, because the dark shim resets it to `currentColor`.
-- Page styles that must reach Element Plus internals are global files under `pages/`, rooted at the page class (for example `.ff-login-page`), and must not use `:deep(`.
+- Page styles that must reach Element Plus internals are global files under `pages/`, rooted at the page class (for example `.ff-login-page`), and must not use `:deep(`. The login page is a centered `400px` brand card; the dashboard is a compact identity bar, four metric cards, and a `7fr / 5fr` workbench.
 - The navbar menu search pill lives in `skins/_chrome.scss`. `.menu-search` keeps a fixed 168px slot in the flow and `.menu-search__field` is absolutely positioned, so it grows leftward to 260px on focus without reflowing the header. Its teleported `.menu-search__panel` joins the popper glass list in `skins/_popper.scss` and the dark popper fallback in `theme/_dark.scss`; other custom teleported popups should do the same instead of writing their own `backdrop-filter`.
 
 ## Page composition rule
@@ -33,6 +33,26 @@ New admin pages should compose:
 - `DataPanel`
 
 Use UnoCSS mainly for layout and small local utilities. Keep shared visual styling inside `skins/*`.
+
+## Management page composition
+
+System management pages use one standard composition:
+
+`PageShell.ff-management-page` + `ManagementToolbar` + `.ff-management-data > ProTable`
+
+- `ManagementToolbar` wraps `ProSearch` and owns the shared action row: search, reset, a divider, page-level `#actions`, and an overflow `#overflow-actions` dropdown gated by `overflowPerms`.
+- The page wraps `ProTable` in `.ff-management-data` so the table panel fills the remaining vertical space; page-level `#actions` inside `ProTable` only keeps column or density tools.
+- `skins/_management.scss` carries the toolbar, `.ff-management-sort`, `.ff-management-code`, `.ff-management-code-link`, `.ff-management-status`, and `.ff-management-row-actions` semantics. These classes follow the light/dark solid panel material and symmetric radii; they do not introduce grid backgrounds, pointer tracking, or asymmetric cut corners.
+
+## Information density
+
+`UiDensity` has two semantic levels: `compact` (desktop default) and `comfortable`.
+
+- `enums/settings/density-enum.ts` defines the enum, and `utils/ui-density.ts` normalizes values and writes `document.documentElement.dataset.density`.
+- The first-paint inline script in `index.html` reads `vea:ui:density` and falls back to the legacy `vea:app:size="large"` mapping, so the shell never flashes a different density before the app mounts.
+- `app-store` persists the value, and the navbar `SizeSelect` switches between the two levels.
+- `tokens/_typography.scss` maps both levels to `--ff-font-size-*`, `--ff-control-height`, `--ff-menu-*`, `--ff-table-row-height`, and Element Plus `--el-component-size` / `--el-font-size-base`. The `max-width: 767px` fallback keeps touch targets at 38px.
+- `ProTable` calls `appStore.changeDensity(...)`; its density button only flips the global level and no longer sets an Element Plus table `size`.
 
 ## Compatibility rule
 

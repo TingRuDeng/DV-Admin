@@ -5,7 +5,7 @@ import { STORAGE_KEYS } from "@/constants";
 import { defaultSettings } from "@/settings";
 import { useSettingsStore } from "@/store/modules/settings-store";
 
-const LEGACY_DEFAULT_THEME_COLOR = "#FF705C";
+const LEGACY_DEFAULT_THEME_COLORS = ["#FF705C", "#6E36D6"] as const;
 
 describe("useSettingsStore 主题色迁移", () => {
   beforeEach(() => {
@@ -14,24 +14,27 @@ describe("useSettingsStore 主题色迁移", () => {
     document.documentElement.removeAttribute("style");
   });
 
-  it("新用户直接使用 Liquid Chrome 默认色", () => {
+  it("新用户直接使用现代办公蓝默认色", () => {
     const store = useSettingsStore();
 
     expect(store.themeColor).toBe(defaultSettings.themeColor);
-    expect(defaultSettings.themeColor).toBe("#6E36D6");
+    expect(defaultSettings.themeColor).toBe("#3370FF");
   });
 
-  it("本地存储里的旧默认珊瑚色迁移为新默认色，不区分大小写", async () => {
-    localStorage.setItem(STORAGE_KEYS.THEME_COLOR, LEGACY_DEFAULT_THEME_COLOR.toLowerCase());
+  it.each(LEGACY_DEFAULT_THEME_COLORS)(
+    "本地存储里的历史默认色 %s 一次性迁移为新默认色，不区分大小写",
+    async (legacyColor) => {
+      localStorage.setItem(STORAGE_KEYS.THEME_COLOR, legacyColor.toLowerCase());
 
-    const store = useSettingsStore();
-    // useStorage 在下一个 tick 才把新值写回本地存储
-    await nextTick();
+      const store = useSettingsStore();
+      // useStorage 在下一个 tick 才把新值写回本地存储
+      await nextTick();
 
-    expect(store.themeColor).toBe(defaultSettings.themeColor);
-    expect(localStorage.getItem(STORAGE_KEYS.THEME_COLOR)).toBe(defaultSettings.themeColor);
-    expect(localStorage.getItem(STORAGE_KEYS.THEME_COLOR_MIGRATION)).toBe("liquid-chrome");
-  });
+      expect(store.themeColor).toBe(defaultSettings.themeColor);
+      expect(localStorage.getItem(STORAGE_KEYS.THEME_COLOR)).toBe(defaultSettings.themeColor);
+      expect(localStorage.getItem(STORAGE_KEYS.THEME_COLOR_MIGRATION)).toBe("precision-tool");
+    }
+  );
 
   it("用户自选的其他颜色保持不动", () => {
     localStorage.setItem(STORAGE_KEYS.THEME_COLOR, "#13C2C2");
@@ -41,15 +44,18 @@ describe("useSettingsStore 主题色迁移", () => {
     expect(store.themeColor).toBe("#13C2C2");
   });
 
-  it("迁移只做一次，之后主动选回珊瑚色会被保留", async () => {
-    localStorage.setItem(STORAGE_KEYS.THEME_COLOR, LEGACY_DEFAULT_THEME_COLOR);
-    useSettingsStore().updateThemeColor(LEGACY_DEFAULT_THEME_COLOR);
+  it("迁移只做一次，之后主动选回历史默认色会被保留", async () => {
+    localStorage.setItem(STORAGE_KEYS.THEME_COLOR, "#FF705C");
+    const store = useSettingsStore();
+    expect(store.themeColor).toBe(defaultSettings.themeColor);
+
+    store.updateThemeColor("#FF705C");
     await nextTick();
 
     setActivePinia(createPinia());
     const reloaded = useSettingsStore();
 
-    expect(reloaded.themeColor).toBe(LEGACY_DEFAULT_THEME_COLOR);
+    expect(reloaded.themeColor).toBe("#FF705C");
   });
 
   it("主题色变化时同步写入虹彩色标", async () => {
