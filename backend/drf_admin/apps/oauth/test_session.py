@@ -5,7 +5,9 @@ OAuth 会话接口测试
 
 import json
 from unittest.mock import MagicMock, patch
+from urllib.parse import urlparse
 
+from django.core.cache import cache
 from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
@@ -47,6 +49,65 @@ class OAuthInfoTestCase(TestCase):
             5,
             f"UserInfoView should use <=5 queries with prefetch, got {query_count}",
         )
+
+
+@override_settings(ALLOWED_HOSTS=["*"])
+class OAuthInfoAvatarURLTestCase(TestCase):
+    """用户信息头像 URL 在端口映射、HTTPS、IPv6 和 Redis 异常下的契约。"""
+
+    def setUp(self):
+        cache.clear()
+        self.user = create_oauth_user(username="avatar_url_user")
+        self.client = authenticated_client(self.user)
+
+    def _get_avatar(self, **extra):
+        response = self.client.get("/api/v1/oauth/info/", **extra)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data["data"]["avatar"]
+
+    def test_container_port_mapping_returns_single_port_absolute_url(self):
+        """反向代理映射端口时不能重复拼接容器端口。"""
+        avatar = self._get_avatar(HTTP_HOST="qa.example.com:8088", SERVER_PORT="8000")
+
+        self.assertEqual(avatar, "http://qa.example.com:8088/media/avatar/default.png")
+        self.assertNotIn(":8088:8000", avatar)
+        self.assertEqual(urlparse(avatar).port, 8088)
+
+    def test_https_scheme_returns_https_absolute_url(self):
+        """HTTPS 请求生成 https 绝对 URL。"""
+        avatar = self._get_avatar(secure=True)
+
+        self.assertEqual(avatar, "https://testserver/media/avatar/default.png")
+        self.assertEqual(urlparse(avatar).scheme, "https")
+
+    def test_ipv6_host_returns_single_port_absolute_url(self):
+        """IPv6 Host 保留方括号且只出现一个端口。"""
+        avatar = self._get_avatar(HTTP_HOST="[::1]:8088", SERVER_PORT="8000")
+
+        self.assertEqual(avatar, "http://[::1]:8088/media/avatar/default.png")
+        self.assertNotIn(":8088:8000", avatar)
+        self.assertEqual(urlparse(avatar).port, 8088)
+
+    @override_settings(REDIS_HOST="redis.invalid", REDIS_PORT=6379)
+    def test_redis_connection_error_still_returns_absolute_avatar_url(self):
+        """Redis 连接异常时响应仍返回单端口绝对头像 URL。"""
+        middleware_conn = MagicMock()
+        middleware_conn.sismember.return_value = False
+        with (
+            patch(
+                "drf_admin.utils.middleware.get_redis_connection",
+                return_value=middleware_conn,
+            ),
+            patch(
+                "drf_admin.apps.oauth.views.oauth.get_redis_connection",
+                side_effect=Exception("redis unavailable"),
+            ),
+        ):
+            avatar = self._get_avatar(HTTP_HOST="qa.example.com:8088", SERVER_PORT="8000")
+
+        self.assertEqual(avatar, "http://qa.example.com:8088/media/avatar/default.png")
+        self.assertNotIn(":8088:8000", avatar)
 
 
 class OAuthInfoRoleContractTestCase(TestCase):

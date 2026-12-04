@@ -5,7 +5,7 @@
 
 from fastapi import APIRouter, Query, Request
 
-from app.api.deps import require_permissions
+from app.api.deps import CurrentUser, require_permissions
 from app.db.models.oauth import Users
 from app.schemas.base import ResponseModel
 from app.schemas.system import (
@@ -85,7 +85,7 @@ async def create_notice(
 @router.put("/read-all", response_model=ResponseModel[None])
 async def read_all_notices(
     request: Request,
-    current_user: Users = require_permissions("system:notices:query"),
+    current_user: Users = CurrentUser,
 ):
     set_audit_object(request, "system.notices", "", changed_fields=["readAll"])
     await notice_service.read_all(user_id=current_user.id)
@@ -209,7 +209,7 @@ async def revoke_notice(
 async def get_notice_detail(
     request: Request,
     notice_id: int,
-    current_user: Users = require_permissions("system:notices:query"),
+    current_user: Users = CurrentUser,
 ):
     data = await notice_service.get_detail(notice_id, user_id=current_user.id)
     return ResponseModel.success(data=data)
@@ -228,7 +228,7 @@ async def get_my_notice_page(
         le=1,
         description="是否已读(1:是;0:否)",
     ),
-    current_user: Users = require_permissions("system:notices:query"),
+    current_user: Users = CurrentUser,
 ):
     data = await notice_service.get_my_page(
         user_id=current_user.id,

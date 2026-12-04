@@ -105,7 +105,9 @@ def test_fastapi_critical_endpoint_contract_catalog_matches_route_contracts():
     assert contracts["notices_revoke"].permissions == ("system:notices:revoke",)
     assert contracts["notices_form"].permissions == ("system:notices:query",)
     assert contracts["notices_detail"].path == "/api/v1/system/notices/{id}/detail"
-    assert contracts["notices_read_all"].permissions == ("system:notices:query",)
+    assert contracts["notices_detail"].permissions == ()
+    assert contracts["notices_read_all"].permissions == ()
+    assert contracts["notices_my_page"].permissions == ()
     assert contracts["notices_my_page"].paginated is True
     assert contracts["logs_page"].path == "/api/v1/system/logs/page"
     assert contracts["logs_page"].permissions == ("system:logs:query",)

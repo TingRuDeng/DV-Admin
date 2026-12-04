@@ -594,6 +594,7 @@ GET    /api/v1/system/notices/my-page/       # 我的通知，支持 pageNum/pag
 ```
 
 > 两套后端都只返回当前用户可见的已发布通知（全体通知 + 指定到该用户的通知），分页结构统一为 `list/total`。查看详情会写入 `NoticeReads`，`read-all` 只标记当前用户可见的已发布通知；`isRead` 返回和过滤真实持久化状态。
+> `my-page`、`{id}/detail`、`read-all` 三个个人通知接口仅需登录态，不要求 `system:notices:query`；服务端按本人可见的已发布范围过滤。后台管理接口（`/page`、`/{id}/form` 及创建/编辑/删除/发布/撤回）仍要求对应的 `system:notices:*` 权限。
 
 ---
 

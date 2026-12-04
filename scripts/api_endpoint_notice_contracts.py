@@ -153,15 +153,14 @@ NOTICE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         path="/api/v1/system/notices/{id}/detail",
         auth_required=True,
         response_fields=("id", "title", "content"),
-        permissions=("system:notices:query",),
         evidence=(
             ContractEvidence(
-                "backend/drf_admin/apps/system/urls.py",
-                ("notices/<int:pk>/detail", "NoticeDetailAPIView"),
+                "backend/drf_admin/apps/system/views/notices.py",
+                ("class NoticeDetailAPIView", "permission_classes = [IsAuthenticated]"),
             ),
             ContractEvidence(
                 "fastapi/app/api/v1/system/notices.py",
-                ("/{notice_id}/detail", "system:notices:query"),
+                ('@router.get("/{notice_id}/detail"', "current_user: Users = CurrentUser"),
             ),
             ContractEvidence(
                 "frontend/src/api/system/notice-api.ts",
@@ -174,15 +173,14 @@ NOTICE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         method="PUT",
         path="/api/v1/system/notices/read-all",
         auth_required=True,
-        permissions=("system:notices:query",),
         evidence=(
             ContractEvidence(
-                "backend/drf_admin/apps/system/urls.py",
-                ("notices/read-all", "NoticeReadAllAPIView"),
+                "backend/drf_admin/apps/system/views/notices.py",
+                ("class NoticeReadAllAPIView", "permission_classes = [IsAuthenticated]"),
             ),
             ContractEvidence(
                 "fastapi/app/api/v1/system/notices.py",
-                ('@router.put("/read-all"', "system:notices:query"),
+                ('@router.put("/read-all"', "current_user: Users = CurrentUser"),
             ),
             ContractEvidence(
                 "frontend/src/api/system/notice-api.ts",
@@ -197,16 +195,15 @@ NOTICE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         query_params=("pageNum", "pageSize", "title", "isRead"),
         response_fields=("list", "total"),
-        permissions=("system:notices:query",),
         paginated=True,
         evidence=(
             ContractEvidence(
-                "backend/drf_admin/apps/system/urls.py",
-                ("notices/my-page/", "NoticesAPIView"),
+                "backend/drf_admin/apps/system/views/notices.py",
+                ("class NoticesAPIView", "permission_classes = [IsAuthenticated]"),
             ),
             ContractEvidence(
                 "fastapi/app/api/v1/system/notices.py",
-                ('@router.get("/my-page/"', "system:notices:query"),
+                ('@router.get("/my-page/"', "current_user: Users = CurrentUser"),
             ),
             ContractEvidence(
                 "frontend/src/api/system/notice-api.ts",
