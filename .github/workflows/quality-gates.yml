@@ -17,7 +17,7 @@ env:
 jobs:
   production-images:
     name: Production Image (${{ matrix.backend }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
@@ -38,7 +38,7 @@ jobs:
 
   frontend:
     name: Frontend Quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -96,7 +96,7 @@ jobs:
 
   backend:
     name: Django Backend Quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout repository
@@ -143,7 +143,7 @@ jobs:
 
   fastapi:
     name: FastAPI Backend Quality
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       mysql:
@@ -224,7 +224,7 @@ jobs:
 
   mysql-grant-concurrency:
     name: MySQL Grant Concurrency (${{ matrix.backend }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -282,7 +282,7 @@ jobs:
 
   real-backend-browser:
     name: Real Backend Browser Smoke (${{ matrix.backend }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     strategy:
       fail-fast: false
