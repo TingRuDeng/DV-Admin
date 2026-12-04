@@ -347,6 +347,27 @@ FastAPI 生产环境无法读取或写入令牌撤销状态时返回 HTTP 503（
 GET /api/v1/oauth/info/
 ```
 
+**响应 data 示例：**
+```json
+{
+  "code": 20000,
+  "data": {
+    "id": 1,
+    "username": "admin",
+    "name": "管理员",
+    "roleNames": "超级管理员",
+    "roles": ["SUPER_ADMIN", "ROOT"],
+    "perms": []
+  }
+}
+```
+
+**字段说明：**
+- `roles: string[]`：当前用户启用状态（`status == 1`）角色的稳定编码数组，取 `role.code`，为空时回退 `role.name`，保序去重。`ROOT` 是超级管理员保留编码，仅 `is_superuser` 为真时下发；普通用户即使误绑编码或名称为 `ROOT` 的角色也不会收到 `ROOT`。
+- `perms: string[]`：显式权限码数组（如 `system:users:query`）。超级管理员的模型层权限沿用空数组语义，前端通过 `roles.includes("ROOT")` 放行全部按钮权限；接口不再注入伪权限码 `admin`。
+- `roleNames: string`：用于界面展示的角色名称拼接字符串，保持原有展示逻辑。
+- 两套后端返回的 `roles`、`perms` 均为字符串数组，不会返回 JSON 字符串；Django 写入 Redis Hash 时单独序列化，不影响 HTTP 响应结构。
+
 ---
 
 ### 获取用户路由

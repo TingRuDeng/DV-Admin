@@ -4,6 +4,7 @@ from fastapi import APIRouter, Request
 
 from app.api.deps import CurrentUser
 from app.db.models.oauth import Users
+from app.db.models.oauth_user_access import collect_user_role_codes
 from app.schemas.base import ResponseModel
 from app.schemas.oauth import UserInfo
 
@@ -32,8 +33,8 @@ router = APIRouter()
 - `isActive`: 是否激活（1: 是, 0: 否）
 - `deptId`: 部门ID
 - `deptName`: 部门名称
-- `roleNames`: 角色名称列表（逗号分隔）
-- `roles`: 角色列表（JSON字符串）
+- `roleNames`: 角色名称拼接字符串
+- `roles`: 启用角色的编码列表（超管固定包含 `ROOT`）
 - `perms`: 权限标识列表
 - `createdAt`: 创建时间
 - `updatedAt`: 更新时间
@@ -66,7 +67,7 @@ router = APIRouter()
                             "deptId": 1,
                             "deptName": "技术部",
                             "roleNames": "管理员、超级管理员",
-                            "roles": "[\"管理员\", \"超级管理员\"]",
+                            "roles": ["admin", "ROOT"],
                             "perms": ["system:users:query", "system:users:add", "system:users:edit"],
                             "createdAt": "2024-01-01T00:00:00Z",
                             "updatedAt": "2024-01-01T00:00:00Z"
@@ -104,11 +105,9 @@ async def get_current_user_info(
 
     # 获取角色名称
     await current_user.fetch_related("roles")
-    role_names = "、".join([role.name for role in current_user.roles])
-
-    # 构造 roles (JSON字符串)
-    import json
-    roles_json = json.dumps([role.name for role in current_user.roles])
+    active_roles = [role for role in current_user.roles if role.status == 1]
+    role_names = "、".join(role.name for role in active_roles)
+    roles = collect_user_role_codes(current_user, current_user.roles)
 
     # 获取权限
     permissions = await current_user.get_permissions()
@@ -130,7 +129,7 @@ async def get_current_user_info(
         dept_id=current_user.dept_id,
         dept_name=dept_name if dept_name else "",
         role_names=role_names,
-        roles=roles_json,
+        roles=roles,
         perms=permissions,
         created_at=current_user.created_at,
         updated_at=current_user.updated_at,

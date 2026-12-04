@@ -1,4 +1,3 @@
-import json
 import os
 import uuid
 
@@ -242,7 +241,17 @@ class Users(AbstractUser):
         return menu_list
 
     def get_user_info(self):
-        role_names = [role.name for role in self.roles.all()]
+        roles = list(self.roles.all())
+        active_roles = [role for role in roles if role.status == 1]
+        role_names = [role.name for role in active_roles]
+        role_codes = []
+        for role in active_roles:
+            code = (role.code or role.name or "").strip()
+            if not code or code.casefold() == "root" or code in role_codes:
+                continue
+            role_codes.append(code)
+        if self.is_superuser and "ROOT" not in role_codes:
+            role_codes.append("ROOT")
         user_info = {
             "id": self.pk,
             "name": self.name,
@@ -250,7 +259,7 @@ class Users(AbstractUser):
             "avatar": "/media/" + str(self.image),
             "email": self.email,
             "perms": self._get_user_permissions(),
-            "roles": json.dumps(role_names),
+            "roles": role_codes,
             "deptName": self.dept.name if self.dept else "",
             "roleNames": "、".join(role_names),
             "mobile": "" if self.mobile is None else self.mobile,

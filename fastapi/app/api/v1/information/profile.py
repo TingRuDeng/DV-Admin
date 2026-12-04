@@ -4,7 +4,6 @@
 提供个人信息、修改密码、修改头像等接口。
 """
 
-import json
 from io import BytesIO
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from app.core.config import settings
 from app.core.exceptions import BusinessError, ValidationError
 from app.core.security import hash_new_password, verify_password_async
 from app.db.models.oauth import Users
+from app.db.models.oauth_user_access import collect_user_role_codes
 from app.schemas.base import ResponseModel
 from app.schemas.oauth import (
     AvatarInfo,
@@ -52,8 +52,9 @@ async def get_user_info_response(current_user: Users) -> UserInfo:
             dept_name = dept.name
 
     await current_user.fetch_related("roles")
-    role_names = "、".join([role.name for role in current_user.roles])
-    roles_json = json.dumps([role.name for role in current_user.roles])
+    active_roles = [role for role in current_user.roles if role.status == 1]
+    role_names = "、".join(role.name for role in active_roles)
+    roles = collect_user_role_codes(current_user, current_user.roles)
 
     permissions = await current_user.get_permissions()
 
@@ -73,7 +74,7 @@ async def get_user_info_response(current_user: Users) -> UserInfo:
         dept_id=current_user.dept_id,
         dept_name=dept_name if dept_name else "",
         role_names=role_names,
-        roles=roles_json,
+        roles=roles,
         perms=permissions,
         created_at=current_user.created_at,
         updated_at=current_user.updated_at,

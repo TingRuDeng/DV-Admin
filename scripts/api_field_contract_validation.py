@@ -44,9 +44,17 @@ def validate_backend_sources(root: Path, contract) -> list[str]:
         if not source_path.exists():
             issues.append(f"{contract.key}: {backend} 字段来源文件不存在 {source_path.relative_to(root)}")
             continue
-        if not source_has_symbol(read_text(source_path), symbol_chain):
+        source_text = read_text(source_path)
+        if not source_has_symbol(source_text, symbol_chain):
             symbol_name = ".".join(symbol_chain)
             issues.append(f"{contract.key}: {source_path.relative_to(root)} 缺少字段来源符号 {symbol_name}")
+        if backend == "FastAPI":
+            for field in contract.string_array_fields:
+                pattern = rf"(?m)^\s*{re.escape(field)}:\s*list\[str\]\s*="
+                if not re.search(pattern, source_text):
+                    issues.append(
+                        f"{contract.key}: {source_path.relative_to(root)} 字段 {field} 必须声明为 list[str]"
+                    )
     return issues
 
 
@@ -67,6 +75,12 @@ def validate_frontend_field_contracts(root: Path) -> list[str]:
         for field in contract.required_fields:
             if not has_typescript_field_declaration(source_text, field):
                 issues.append(f"{contract.key}: {contract.frontend_source} 缺少字段声明 {field}")
+        for field in contract.string_array_fields:
+            pattern = rf"(^|\n)\s*{re.escape(field)}\??\s*:\s*string\[\]"
+            if not re.search(pattern, source_text):
+                issues.append(
+                    f"{contract.key}: {contract.frontend_source} 字段 {field} 必须声明为 string[]"
+                )
 
     endpoint_contracts = load_critical_endpoint_contracts(root)
     endpoint_field_contracts = dict(load_endpoint_field_contracts(root))

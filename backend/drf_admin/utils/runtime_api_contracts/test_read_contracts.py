@@ -35,6 +35,17 @@ class DjangoRuntimeReadApiContractTestCase(TestCase):
             data = assert_success_payload(response, contract)
             assert_response_fields(data, contract.response_fields)
 
+        auth_info = assert_success_payload(
+            self.client.get(contracts["auth_info"].path),
+            contracts["auth_info"],
+        )
+        assert auth_info["roles"] == ["runtime-contract"]
+        assert all(isinstance(code, str) for code in auth_info["roles"])
+        assert isinstance(auth_info["perms"], list)
+        assert "system:users:query" in auth_info["perms"]
+        assert all(isinstance(perm, str) for perm in auth_info["perms"])
+        assert "ROOT" not in auth_info["roles"]
+
         users_data = assert_success_payload(
             self.client.get(contracts["users_page"].path, {"pageNum": 1, "pageSize": PAGE_SIZE_SAMPLE}),
             contracts["users_page"],

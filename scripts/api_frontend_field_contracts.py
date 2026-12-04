@@ -11,6 +11,7 @@ class FrontendFieldContract:
     frontend_source: str
     required_fields: frozenset[str]
     tracked_backend_contract: str
+    string_array_fields: frozenset[str] = frozenset()
 
 
 API_FRONTEND_FIELD_CONTRACTS: tuple[FrontendFieldContract, ...] = (
@@ -39,6 +40,7 @@ API_FRONTEND_FIELD_CONTRACTS: tuple[FrontendFieldContract, ...] = (
             }
         ),
         tracked_backend_contract="auth_info",
+        string_array_fields=frozenset({"roles", "perms"}),
     ),
     FrontendFieldContract(
         key="auth_routes_type",
@@ -332,6 +334,7 @@ def assert_api_frontend_field_contract_catalog() -> None:
         assert contract.frontend_source.startswith("frontend/src/api/")
         assert contract.frontend_source.endswith(".ts")
         assert contract.required_fields
+        assert contract.string_array_fields <= contract.required_fields
         assert contract.tracked_backend_contract in backend_keys
     assert FRONTEND_FIELD_CONTRACT_EXEMPT_ENDPOINTS <= endpoint_keys
     assert FRONTEND_FIELD_CONTRACT_EXEMPT_ENDPOINTS.isdisjoint(keys)

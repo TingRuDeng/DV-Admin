@@ -28,6 +28,19 @@ def test_user_options_paths_do_not_redirect(auth_client):
         assert isinstance(response.json()["data"], list)
 
 
+def test_auth_info_roles_and_perms_are_string_arrays(auth_client):
+    """/oauth/info/ 的 roles 与 perms 必须是字符串数组。"""
+    response = auth_client.get("/api/v1/oauth/info/")
+    assert response.status_code == 200
+    data = response.json()["data"]
+
+    assert data["roles"] == ["admin"]
+    assert all(isinstance(code, str) for code in data["roles"])
+    assert isinstance(data["perms"], list)
+    assert "system:users:query" in data["perms"]
+    assert all(isinstance(perm, str) for perm in data["perms"])
+
+
 @pytest_asyncio.fixture
 async def runtime_contract_logs(db):
     """创建运行时日志样本，用于证明日志分页参数真实生效。"""

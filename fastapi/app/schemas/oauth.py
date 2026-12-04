@@ -87,8 +87,8 @@ class UserInfo(TimestampSchema):
     dept_id: int | None = Field(default=None, description="部门ID")
     dept_name: str | None = Field(default="", description="部门名称")
     role_names: str | None = Field(default=None, description="角色名称")
-    roles: str | list[dict[str, Any]] = Field(default="[]", description="角色列表")
-    perms: list[str] = Field(default=[], description="权限列表")
+    roles: list[str] = Field(default_factory=list, description="角色编码列表")
+    perms: list[str] = Field(default_factory=list, description="权限列表")
 
     @field_validator("role_names", mode="before")
     @classmethod
@@ -106,6 +106,9 @@ class UserProfile(UserInfo):
     包含更详细的用户信息。
     """
 
+    roles: list[dict[str, Any]] = Field(  # type: ignore[assignment]
+        default_factory=list, description="角色详情列表"
+    )
     permissions: list[str] = Field(default=[], description="权限列表")
 
 

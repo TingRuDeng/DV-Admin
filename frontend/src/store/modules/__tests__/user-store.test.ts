@@ -71,6 +71,39 @@ describe("useUserStore", () => {
     });
   });
 
+  it("normalizes role and permission payloads into arrays", async () => {
+    vi.mocked(AuthAPI.getInfo).mockResolvedValue({
+      id: "2",
+      username: "editor",
+      name: "编辑",
+      roles: ["EDITOR"],
+      perms: ["system:users:query"],
+    });
+    const userStore = useUserStore();
+
+    await userStore.getUserInfo();
+
+    expect(userStore.userInfo.roles).toEqual(["EDITOR"]);
+    expect(userStore.userInfo.perms).toEqual(["system:users:query"]);
+    expect(userStore.userInfo.roles).not.toContain("ROOT");
+  });
+
+  it("defaults missing role and permission payloads to empty arrays", async () => {
+    vi.mocked(AuthAPI.getInfo).mockResolvedValue({
+      id: "3",
+      username: "visitor",
+      name: "访客",
+      roles: undefined as unknown as string[],
+      perms: undefined as unknown as string[],
+    });
+    const userStore = useUserStore();
+
+    await userStore.getUserInfo();
+
+    expect(userStore.userInfo.roles).toEqual([]);
+    expect(userStore.userInfo.perms).toEqual([]);
+  });
+
   it("clears credentials and websocket state when resetting all state", async () => {
     const clearAuthSpy = vi.spyOn(AuthStorage, "clearAuth");
     const userStore = useUserStore();
