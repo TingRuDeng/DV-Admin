@@ -6,26 +6,27 @@
       :form-attrs="formAttrs"
       :submit-text="submitText"
       :reset-text="resetText"
+      :show-actions="hasTrailingActions"
       @submit="emit('submit')"
       @reset="emit('reset')"
     >
       <slot />
 
-      <template #actions="{ submit, reset }">
-        <el-button type="primary" class="ff-button-primary" @click="submit">
+      <!-- 搜索/重置紧跟最后一个筛选项，不再和右侧页面动作挤在同一组 -->
+      <el-form-item class="ff-management-toolbar__query-actions">
+        <el-button type="primary" class="ff-button-primary" @click="submitSearch">
           <template #icon><AppIcon name="search" :size="15" /></template>
           {{ submitText }}
         </el-button>
-        <el-button class="ff-button-secondary" @click="reset">
+        <el-button class="ff-management-toolbar__reset" @click="resetSearch">
           <template #icon><AppIcon name="refresh" :size="15" /></template>
           {{ resetText }}
         </el-button>
+      </el-form-item>
 
-        <span
-          v-if="$slots.actions || ($slots['overflow-actions'] && canShowOverflow)"
-          class="ff-management-toolbar__divider"
-          aria-hidden="true"
-        />
+      <!-- 页面级动作与更多下拉作为右对齐组贴在工具栏最右侧 -->
+      <template #actions>
+        <span class="ff-management-toolbar__divider" aria-hidden="true" />
 
         <slot name="actions" />
 
@@ -55,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useSlots } from "vue";
 import type { FormInstance, FormProps } from "element-plus";
 import ProSearch from "@/components/ProSearch/index.vue";
 import AppIcon from "@/components/AppIcon/index.vue";
@@ -84,6 +85,8 @@ const emit = defineEmits<{
   reset: [];
 }>();
 
+const slots = useSlots();
+
 const searchRef = ref<InstanceType<typeof ProSearch> | null>(null);
 
 // 溢出菜单的可见性以当前账号权限实时判断，避免仅在挂载时裁剪触发器。
@@ -94,6 +97,21 @@ const canShowOverflow = computed(() => {
   }
   return hasPerm(props.overflowPerms);
 });
+
+// 只有存在页面动作或可见的溢出菜单时才渲染右对齐组和分隔线；
+// 无动作页面（如“我的通知”）让搜索/重置直接收在筛选项右侧。
+const hasTrailingActions = computed(
+  () => Boolean(slots.actions) || (Boolean(slots["overflow-actions"]) && canShowOverflow.value)
+);
+
+function submitSearch() {
+  emit("submit");
+}
+
+function resetSearch() {
+  searchRef.value?.resetFields();
+  emit("reset");
+}
 
 defineExpose({
   formRef: () => searchRef.value?.formRef,

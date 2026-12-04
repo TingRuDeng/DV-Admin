@@ -210,10 +210,11 @@ useRouteTagSync();
   align-items: center;
   width: 100%;
   height: $tags-view-height;
-  // 左右与顶栏面板、页面内容对齐
+  // 贴边页签条：与顶栏、页面内容共用同一条 gutter
   padding: 0 var(--ff-shell-gutter);
-  background: transparent !important;
-  border-bottom: 0;
+  background: var(--ff-color-bg-sheet) !important;
+  border-bottom: 1px solid var(--ff-line) !important;
+  box-shadow: none !important;
 
   .scroll-container {
     width: 100%;

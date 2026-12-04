@@ -1,46 +1,29 @@
 /* stylelint-disable no-descending-specificity */
 // Shared application shell skin. Layout components keep structure; this layer owns chrome.
-// 壳层外框尺寸不变（侧栏 216 / 64px、顶栏 56px），玻璃面板画在 ::before 上并向内收一圈，形成悬浮效果。
+// 壳层贴边：顶栏 48px、页签 34px，侧栏不再留悬浮间隙或外圆角，内容区直接实底衔接。
 @use "../foundation/glass" as *;
 
-// 顶栏面板高 44px：上留 --ff-shell-gap，下留 4px；宿主加 4px 上内边距，让内容与面板垂直居中
-$ff-navbar-panel-bottom: 4px;
 // 与 variables.scss 的 $tags-view-height 保持一致；这里不引入 variables.scss，它依赖 Element Plus 的样式路径
-$ff-tags-view-height: 40px;
+$ff-tags-view-height: 34px;
 
 .navbar,
 .layout__header {
+  height: var(--ff-shell-navbar-height) !important;
+  padding-top: 0 !important;
   color: var(--ff-shell-text);
-  background: transparent !important;
-  border-bottom: 0 !important;
+  background: var(--ff-color-bg-sheet) !important;
+  border-bottom: 1px solid var(--ff-line) !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
 }
 
 .navbar {
-  @include ff-glass(
-    "panel",
-    relative,
-    var(--ff-shell-gap) var(--ff-shell-gutter) $ff-navbar-panel-bottom
-  );
-
-  height: var(--ff-shell-navbar-height) !important;
-  padding-top: calc(var(--ff-shell-gap) - #{$ff-navbar-panel-bottom}) !important;
   margin: 0 !important;
-  border-radius: 0 !important;
-
-  &::before {
-    border-radius: var(--ff-radius-panel);
-  }
 }
 
 .layout__header {
-  @include ff-glass("panel", null, var(--ff-shell-gap) var(--ff-shell-gap) $ff-navbar-panel-bottom);
-
-  padding: calc(var(--ff-shell-gap) - #{$ff-navbar-panel-bottom}) 16px 0 !important;
-
-  &::before {
-    border-radius: var(--ff-radius-panel);
-  }
+  padding-right: var(--ff-shell-gutter) !important;
+  padding-left: var(--ff-shell-gutter) !important;
 }
 
 .el-breadcrumb__inner {
@@ -88,13 +71,33 @@ $ff-tags-view-height: 40px;
   text-overflow: ellipsis;
 }
 
-.layout__sidebar,
-.layout__sidebar--left,
-.layout__mobile-menu {
+// 外层 fixed 容器只负责尺寸和定位，实底表面画在内层
+.layout__sidebar {
   color: var(--ff-shell-text);
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
+}
+
+// 侧栏与双列两栏统一贴边实底：不要外圆角、不要四周间隙
+.layout__sidebar .layout-sidebar,
+.layout__sidebar--left,
+.layout-double__rail-inner,
+.layout-double__panel-inner {
+  color: var(--ff-shell-text);
+  background: var(--ff-color-bg-sheet) !important;
+  border-right: 1px solid var(--ff-line) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+// 移动端抽屉与 left 布局悬停预览仍保留浮层玻璃层次，避免盖住内容时层级不清
+.layout__mobile-menu {
+  color: var(--ff-shell-text);
+  border-color: transparent !important;
+  @include ff-glass("panel", null);
+
+  border-radius: 0 !important;
 }
 
 .layout__sidebar,
@@ -105,33 +108,8 @@ $ff-tags-view-height: 40px;
   border-radius: 0 !important;
 }
 
-// left 布局：玻璃画在内层 .layout-sidebar 上（尺寸由 left 布局组件给出），外层 fixed 容器保持 216 / 64px
 .layout__sidebar .layout-sidebar {
-  @include ff-glass("panel", null);
-
   overflow: hidden;
-  border-radius: var(--ff-radius-panel);
-}
-
-// mix 左栏和 top 移动端菜单本身就是定位元素，面板用 $inset 收进去，内容用同样的内边距留在面板里
-.layout__sidebar--left,
-.layout__mobile-menu {
-  @include ff-glass("panel", null, var(--ff-shell-gap) 0 var(--ff-shell-gap) var(--ff-shell-gap));
-
-  padding: var(--ff-shell-gap) 0 var(--ff-shell-gap) var(--ff-shell-gap);
-
-  &::before {
-    border-radius: var(--ff-radius-panel);
-  }
-}
-
-// 双列布局：图标栏和第二列都是内层玻璃面板，外层 fixed 容器只管尺寸
-.layout-double__rail-inner,
-.layout-double__panel-inner {
-  @include ff-glass("panel", null);
-
-  overflow: hidden;
-  border-radius: var(--ff-radius-panel);
 }
 
 .layout-double__panel .el-menu,
@@ -457,25 +435,34 @@ $ff-menu-search-width-focus: 260px;
 }
 
 .tags-container {
-  background: transparent !important;
-  border-bottom: 0 !important;
+  background: var(--ff-color-bg-sheet) !important;
+  border-bottom: 1px solid var(--ff-line) !important;
   box-shadow: none !important;
 }
 
-// 内容区透明，透出 html 画布与背景光池
+// 内容区透明，透出干净的纯色画布
 .app-main,
 .layout__main {
   background: transparent !important;
 }
 
-// 经典蓝：侧栏（top / mix 布局连同顶栏）换成蓝调玻璃，文字用白色
+// 经典蓝：侧栏与顶栏换成不透明深蓝实底，浅色边线负责分隔与可读性
 html.sidebar-color-blue {
-  .layout__sidebar,
+  .layout__sidebar .layout-sidebar,
   .layout__sidebar--left,
+  .layout-double__rail-inner,
+  .layout-double__panel-inner,
+  .layout__header,
+  .navbar {
+    color: var(--menu-text);
+    background: var(--menu-background) !important;
+    border-right-color: rgba(255, 255, 255, 0.12) !important;
+    border-bottom-color: rgba(255, 255, 255, 0.12) !important;
+  }
+
+  // 移动端抽屉与 left 悬停预览仍使用玻璃叠层，只把玻璃色调成蓝
   .layout__mobile-menu,
-  .layout-double__rail,
-  .layout-double__panel,
-  .layout__header {
+  .layout__sidebar--peeking .layout-sidebar {
     --ff-glass: rgba(255, 255, 255, 0.04);
     --ff-glass-strong: rgba(255, 255, 255, 0.12);
     --ff-glass-tint: var(--ff-sidebar-glass-tint);
@@ -492,43 +479,61 @@ html.sidebar-color-blue {
     color: var(--menu-text) !important;
   }
 
+  // 折叠按钮默认用 muted 文本色，深蓝实底上需要显式提亮
+  .navbar .hamburger-wrapper,
+  .layout__header .hamburger-wrapper {
+    color: var(--menu-text) !important;
+
+    &:hover,
+    &:focus-visible {
+      color: #ffffff !important;
+      background: var(--menu-hover) !important;
+    }
+  }
+
+  .navbar .el-breadcrumb__inner,
   .layout__header .el-breadcrumb__inner {
     color: var(--menu-text) !important;
   }
 
-  // 蓝调顶栏上的搜索胶囊：蓝调不透明底上叠一层白，描边和聚焦环也换成白色，虹彩色在蓝底上对比不够
+  // 蓝调顶栏上的搜索胶囊：蓝底上叠一层白，描边和聚焦环也换成白色，虹彩色在蓝底上对比不够
+  .navbar .menu-search__field,
   .layout__header .menu-search__field {
     color: var(--menu-text);
     background:
       linear-gradient(rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.12)),
-      linear-gradient(var(--ff-sidebar-glass-tint), var(--ff-sidebar-glass-tint)), var(--ff-canvas);
+      linear-gradient(var(--ff-sidebar-glass-tint), var(--ff-sidebar-glass-tint)),
+      var(--menu-background);
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24);
   }
 
+  .navbar .menu-search__field:focus-within,
   .layout__header .menu-search__field:focus-within {
     box-shadow:
       inset 0 0 0 1px rgba(255, 255, 255, 0.72),
       0 0 0 4px rgba(255, 255, 255, 0.16);
   }
 
+  .navbar .menu-search__input,
   .layout__header .menu-search__input {
     color: #fff;
   }
 
+  .navbar .menu-search__input::placeholder,
+  .navbar .menu-search__kbd,
   .layout__header .menu-search__input::placeholder,
   .layout__header .menu-search__kbd {
     color: var(--menu-text);
   }
 
+  .navbar .menu-search__kbd,
   .layout__header .menu-search__kbd {
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
   }
 }
 
-// 窄屏下侧栏盖在内容上，给面板加投影；投影写在 ::before 上，宿主不能用 filter（会成为 fixed 后代的包含块）
+// 窄屏下侧栏盖在内容上，给浮层加投影；投影写在 ::before 上，宿主不能用 filter（会成为 fixed 后代的包含块）
 @media (max-width: 991px) {
-  .layout__sidebar .layout-sidebar::before,
-  .layout__sidebar--left::before,
   .layout__mobile-menu::before {
     box-shadow:
       inset 0 0 0 1px var(--ff-glass-edge),
@@ -543,8 +548,8 @@ html.sidebar-color-blue {
 
 @media (max-width: 767px) {
   .layout__header {
-    padding-right: 8px !important;
-    padding-left: 8px !important;
+    padding-right: var(--ff-shell-gutter) !important;
+    padding-left: var(--ff-shell-gutter) !important;
   }
 }
 
@@ -605,7 +610,7 @@ html.sidebar-color-blue {
 }
 
 // 内容最大化（页签栏工具区触发，Esc 退出）：隐藏侧栏与顶栏，只保留页签栏和内容。
-// 三种布局都在根节点加 .is-content-maximized，结构不变，只在这里收起壳层。
+// 全部布局都在根节点加 .is-content-maximized，结构不变，只在这里收起壳层。
 html .layout.is-content-maximized {
   .layout__sidebar,
   .layout__sidebar--left,
@@ -617,6 +622,7 @@ html .layout.is-content-maximized {
   }
 
   .layout__main {
+    height: 100vh !important;
     margin-left: 0 !important;
   }
 
@@ -628,12 +634,21 @@ html .layout.is-content-maximized {
     height: 100vh !important;
   }
 
+  // 页签栏保留为恢复入口，内容区只减去 34px 页签高度
   .layout__main.hasTagsView .app-main {
     height: calc(100vh - #{$ff-tags-view-height}) !important;
   }
 }
 
-// 左侧布局收起时的悬停预览：侧栏临时展开并浮在内容上方，投影画在玻璃层 ::before 上
+// 左侧布局收起时的悬停预览：临时展开并浮在内容上方，玻璃与投影只在这里保留
+.layout__sidebar--peeking .layout-sidebar {
+  @include ff-glass("panel", null);
+
+  background: transparent !important;
+  border-right: 1px solid var(--ff-line) !important;
+  border-radius: var(--ff-radius-panel);
+}
+
 .layout__sidebar--peeking .layout-sidebar::before {
   box-shadow:
     inset 0 0 0 1px var(--ff-glass-edge),

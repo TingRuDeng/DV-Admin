@@ -150,6 +150,19 @@ describe("pro components", () => {
     expect(wrapper.emitted("pagination")).toHaveLength(1);
   });
 
+  it("renders ProTable without a title while keeping the compact tool header", () => {
+    const wrapper = mount(ProTable, {
+      props: {
+        data: [],
+      },
+      global: testGlobal,
+    });
+
+    expect(wrapper.find(".ff-data-panel__title").exists()).toBe(false);
+    expect(wrapper.find(".ff-data-panel__header").exists()).toBe(true);
+    expect(wrapper.find(".ff-table-density-btn").exists()).toBe(true);
+  });
+
   it("supports request-driven mode and reload", async () => {
     const requestMock = vi.fn().mockResolvedValue({
       list: [{ id: 1, name: "admin" }],
@@ -384,9 +397,41 @@ describe("pro components", () => {
 
     expect(wrapper.find(".ff-management-toolbar").exists()).toBe(true);
     expect(wrapper.find(".ff-filter-panel").exists()).toBe(true);
-    expect(wrapper.find(".ff-management-toolbar__divider").exists()).toBe(true);
-    expect(wrapper.find(".primary-action").exists()).toBe(true);
+
+    // 搜索/重置紧跟筛选项；页面动作与分隔线位于右对齐组
+    const queryActions = wrapper.find(".ff-management-toolbar__query-actions");
+    expect(queryActions.exists()).toBe(true);
+    expect(queryActions.findAll("button")).toHaveLength(2);
+
+    const trailingActions = wrapper.find(".ff-toolbar__actions");
+    expect(trailingActions.exists()).toBe(true);
+    expect(trailingActions.find(".primary-action").exists()).toBe(true);
+    expect(trailingActions.find(".ff-management-toolbar__divider").exists()).toBe(true);
     expect(wrapper.find(".overflow-entry").exists()).toBe(true);
+
+    const buttons = wrapper.findAll("button");
+    await buttons[0]?.trigger("click");
+    await buttons[1]?.trigger("click");
+
+    expect(wrapper.emitted("submit")).toHaveLength(1);
+    expect(wrapper.emitted("reset")).toHaveLength(1);
+  });
+
+  it("keeps search/reset next to filters when there are no page actions", async () => {
+    setUserPerms([]);
+    const wrapper = mount(ManagementToolbar, {
+      props: {
+        model: { keyword: "" },
+      },
+      slots: {
+        default: "<el-form-item label='关键字'><el-input /></el-form-item>",
+      },
+      global: testGlobal,
+    });
+
+    expect(wrapper.find(".ff-management-toolbar__query-actions").exists()).toBe(true);
+    expect(wrapper.find(".ff-toolbar__actions").exists()).toBe(false);
+    expect(wrapper.find(".ff-management-toolbar__divider").exists()).toBe(false);
 
     const buttons = wrapper.findAll("button");
     await buttons[0]?.trigger("click");

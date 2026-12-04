@@ -123,14 +123,14 @@ $double-panel-width: 200px;
   }
 }
 
-// 两列都是悬浮玻璃面板：上下和左侧留 --ff-shell-gap，玻璃材质由 skins/_chrome.scss 提供
+// 两列都是贴边实底表面，材质由 skins/_chrome.scss 提供
 .layout-double__rail-inner,
 .layout-double__panel-inner {
   position: relative;
   display: flex;
   flex-direction: column;
-  height: calc(100% - 2 * var(--ff-shell-gap));
-  margin: var(--ff-shell-gap) 0 var(--ff-shell-gap) var(--ff-shell-gap);
+  height: 100%;
+  margin: 0;
 
   :deep(.el-scrollbar) {
     flex: 1;
@@ -143,11 +143,11 @@ $double-panel-width: 200px;
 }
 
 .layout-double__rail-inner {
-  width: calc(100% - var(--ff-shell-gap));
+  width: 100%;
 }
 
 .layout-double__panel-inner {
-  width: calc($double-panel-width - var(--ff-shell-gap));
+  width: 100%;
 }
 
 .layout-double__panel-title {

@@ -25,7 +25,22 @@ describe("theme form and shell chrome", () => {
     const dataPanel = document.querySelector(".ff-data-panel") as HTMLElement;
 
     expect(getComputedStyle(filterPanel).borderRadius).toBe("12px");
-    expect(getComputedStyle(dataPanel).backgroundColor).not.toBe("");
+    // jsdom 不解析 var() 自定义属性；直接断言编译后的实底声明与 token 值
+    expect(css).toContain("background-color: var(--ff-color-bg-panel)");
+    expect(css).toContain("--ff-color-bg-panel: #ffffff");
+    expect(dataPanel.classList.contains("ff-data-panel")).toBe(true);
+  });
+
+  it("fills the viewport in content-maximized mode and keeps dark table headers opaque", () => {
+    const css = compileStyle("src/styles/index.scss");
+
+    // top 布局原本写死 calc(100vh - navbar)，隐藏顶栏后必须撑满视口，避免页签 + 内容双滚动
+    expect(css).toMatch(/\.is-content-maximized\s+\.layout__main\s*\{[^}]*height:\s*100vh/);
+    // 深色固定列表头使用不透明混色，横向滚动时不透出主表头文字
+    expect(css).toContain(
+      "--el-table-header-bg-color: color-mix(in srgb, #ffffff 4%, var(--ff-color-bg-panel))"
+    );
+    expect(css).not.toMatch(/--el-table-header-bg-color:\s*rgba\(/);
   });
 
   it("keeps field spacing for regular ff forms while collapsing toolbar forms", () => {
@@ -85,7 +100,7 @@ describe("theme form and shell chrome", () => {
     const label = document.querySelector(".el-form-item__label") as HTMLElement;
     const input = document.querySelector(".el-input__inner") as HTMLInputElement;
 
-    expect(getComputedStyle(drawer).backgroundColor).toBe("#101016");
+    expect(getComputedStyle(drawer).backgroundColor).toBe("#14161d");
     expect(getComputedStyle(label).color).toBe("#d6d6dc");
     expect(getComputedStyle(input).color).toBe("#f4f4f6");
     expect(getComputedStyle(input).getPropertyValue("-webkit-text-fill-color")).toBe(

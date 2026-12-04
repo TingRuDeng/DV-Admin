@@ -40,8 +40,8 @@ function toggleSideBar() {
   align-items: center;
   justify-content: space-between;
   height: $navbar-height;
-  // 玻璃面板左右各收进 --ff-shell-gutter，内容再往里留一点，不贴面板边缘
-  padding: 0 calc(var(--ff-shell-gutter) + 8px);
+  // 贴边顶栏：内容左右只留壳层 gutter，不再为悬浮面板收进内圈
+  padding: 0 var(--ff-shell-gutter);
 
   &__primary {
     display: flex;
@@ -59,7 +59,7 @@ function toggleSideBar() {
 
 @media (max-width: 767px) {
   .navbar {
-    padding: 0 calc(var(--ff-shell-gutter) + 2px);
+    padding: 0 var(--ff-shell-gutter);
 
     :deep(.el-breadcrumb) {
       display: none;

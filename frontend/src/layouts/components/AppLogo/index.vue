@@ -57,20 +57,18 @@ const platformName = import.meta.env.VITE_APP_TITLE || "DV-Admin";
 
 .sidebar-logo-mark {
   display: inline-flex;
-  flex: 0 0 32px;
+  flex: 0 0 28px;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   font-size: 12px;
   font-weight: 700;
   color: var(--ff-on-iri);
   letter-spacing: -0.02em;
   background: var(--ff-iri);
-  border-radius: 10px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 6px 16px -8px color-mix(in srgb, var(--ff-iri-b) 80%, transparent);
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
 .sidebar-title {

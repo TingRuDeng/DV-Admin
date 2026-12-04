@@ -29,8 +29,8 @@
   --ff-ok: #1e7a52;
 
   --ff-color-bg-page: var(--ff-canvas);
-  --ff-color-bg-panel: rgba(255, 255, 255, 0.84);
-  --ff-color-bg-panel-strong: rgba(255, 255, 255, 0.96);
+  --ff-color-bg-panel: #ffffff;
+  --ff-color-bg-panel-strong: #ffffff;
   // 对话框、抽屉必须完全不透明，否则下方表格文字会透到表单上
   --ff-color-bg-sheet: #ffffff;
   --ff-color-border-soft: var(--ff-line);
@@ -39,7 +39,7 @@
   --ff-popper-edge: rgba(11, 11, 16, 0.08);
 
   --ff-shell-bg: var(--ff-canvas);
-  --ff-shell-surface: rgba(255, 255, 255, 0.9);
+  --ff-shell-surface: #ffffff;
   --ff-shell-surface-muted: rgba(255, 255, 255, 0.65);
   --ff-shell-border: var(--ff-line);
   --ff-shell-text: var(--ff-color-text-primary);
@@ -73,14 +73,14 @@ html.dark {
   --ff-danger: #ff6b6b;
   --ff-ok: #9ee6c4;
 
-  --ff-color-bg-panel: rgba(255, 255, 255, 0.055);
-  --ff-color-bg-panel-strong: rgba(16, 16, 22, 0.94);
-  --ff-color-bg-sheet: #101016;
+  --ff-color-bg-panel: #14161d;
+  --ff-color-bg-panel-strong: #14161d;
+  --ff-color-bg-sheet: #14161d;
   --ff-field-bg: rgba(255, 255, 255, 0.045);
   --ff-popper-bg: rgba(16, 16, 22, 0.92);
   --ff-popper-edge: rgba(255, 255, 255, 0.1);
 
-  --ff-shell-surface: rgba(14, 14, 20, 0.82);
+  --ff-shell-surface: #14161d;
   --ff-shell-surface-muted: rgba(255, 255, 255, 0.04);
   --ff-shell-active: color-mix(in srgb, var(--ff-iri-b) 16%, transparent);
   --ff-shell-overlay: rgba(4, 4, 8, 0.5);

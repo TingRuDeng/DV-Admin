@@ -1,20 +1,15 @@
-@use "../foundation/glass" as *;
-
-// 面板材质来自 ff-glass：宿主透明，玻璃、描边、高光都画在 ::before 上
+// 内容面板统一使用不透明实底卡片，不再叠玻璃模糊；浮层玻璃只保留给下拉与弹层
 .ff-filter-panel,
 .ff-data-panel,
 .ff-side-panel {
-  @include ff-glass("panel");
-
-  background-color: transparent;
+  background-color: var(--ff-color-bg-panel);
+  border: 1px solid var(--ff-line);
   border-radius: var(--ff-radius-panel);
-  box-shadow: var(--ff-shadow-panel);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .ff-filter-panel {
   padding: 14px 18px;
-  border: 1px solid var(--ff-line);
-  box-shadow: none;
 }
 
 .ff-data-panel {
@@ -64,4 +59,10 @@
   .ff-data-panel__actions {
     min-width: 0;
   }
+}
+
+html.dark .ff-filter-panel,
+html.dark .ff-data-panel,
+html.dark .ff-side-panel {
+  box-shadow: none;
 }

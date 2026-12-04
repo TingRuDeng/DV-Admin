@@ -8,14 +8,15 @@
 
 @media (min-width: 1024px) {
   .ff-user-page__grid {
-    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-columns: 220px minmax(0, 1fr);
   }
 }
 
 .ff-user-page__main {
   display: flex;
   flex-direction: column;
-  gap: var(--ff-page-gap);
+  // 部门树与主区由外层 grid 保留 page-gap；主区内工具栏与数据卡片直接融合
+  gap: 0;
   min-width: 0;
   min-height: 0;
 }
@@ -36,6 +37,11 @@
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
+}
+
+// 侧栏已有 16px 内边距，卡片 body 不再重复叠加 20px
+.ff-user-page__dept-tree .el-card__body {
+  padding: 0;
 }
 
 .ff-user-page__dept-tree .el-tree-node__content {

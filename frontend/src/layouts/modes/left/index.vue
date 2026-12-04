@@ -103,12 +103,12 @@ const { routes } = useLayoutMenu();
       width: $sidebar-width-collapsed;
     }
 
-    // 悬浮面板：左、上、下各留 --ff-shell-gap，玻璃材质由 skins/_chrome.scss 提供
+    // 贴边侧栏：内层铺满外层固定容器，实底表面由 skins/_chrome.scss 提供
     .layout-sidebar {
       position: relative;
-      width: calc(100% - var(--ff-shell-gap));
-      height: calc(100% - 2 * var(--ff-shell-gap));
-      margin: var(--ff-shell-gap) 0 var(--ff-shell-gap) var(--ff-shell-gap);
+      width: 100%;
+      height: 100%;
+      margin: 0;
       background: transparent;
       transition: width var(--ff-duration-base) var(--ff-ease-standard);
 

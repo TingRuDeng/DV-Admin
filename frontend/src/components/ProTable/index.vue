@@ -39,7 +39,6 @@
           v-model:page="pageProxy"
           v-model:limit="limitProxy"
           :total="totalProxy"
-          class="mt-4"
           @pagination="handlePagination"
         />
       </slot>
@@ -66,7 +65,8 @@ const LOADING_INDICATOR_DELAY = 120;
 
 const props = withDefaults(
   defineProps<{
-    title: string;
+    // 可选：传入时单独使用 ProTable 仍会渲染标题；管理页由外壳面包屑承担标题
+    title?: string;
     data?: unknown[];
     total?: number;
     page?: number;
