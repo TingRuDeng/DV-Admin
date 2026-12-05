@@ -10,7 +10,7 @@
 
 // 主按钮：虹彩底按 220% 铺开，hover 只平移 background-position
 html .ff-button-primary,
-html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain) {
+html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain):not(.ff-button-soft-primary) {
   --el-button-text-color: var(--ff-on-iri);
   --el-button-hover-text-color: var(--ff-on-iri);
   --el-button-active-text-color: var(--ff-on-iri);
@@ -30,7 +30,7 @@ html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain) {
   background-position: 0% 50%;
   background-size: 220% 100%;
   border-color: transparent !important;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
   transition:
     background-position var(--ff-duration-base) var(--ff-ease-out),
     box-shadow var(--ff-duration-fast) var(--ff-ease-standard),
@@ -44,7 +44,7 @@ html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain) {
 
   &:not(.is-disabled):active {
     background-position: 60% 50%;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
   }
 
   &.is-disabled {
@@ -53,7 +53,60 @@ html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain) {
   }
 }
 
-// 默认按钮与次按钮：透明底 + 强描边，hover 只加一层 --ff-hover。
+// 二级查询按钮：主色浅底 + 主色描边，和一级实心主按钮形成清晰层级
+html .ff-button-soft-primary.el-button {
+  --el-button-text-color: var(--el-color-primary);
+  --el-button-hover-text-color: var(--el-color-primary);
+  --el-button-active-text-color: var(--el-color-primary);
+  --el-button-border-color: color-mix(in srgb, var(--el-color-primary) 28%, transparent);
+  --el-button-hover-border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+  --el-button-active-border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+
+  font-weight: 600;
+  color: var(--el-color-primary) !important;
+  background-color: color-mix(in srgb, var(--el-color-primary) 10%, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--el-color-primary) 28%, transparent) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition:
+    background-color var(--ff-duration-fast) var(--ff-ease-standard),
+    border-color var(--ff-duration-fast) var(--ff-ease-standard),
+    box-shadow var(--ff-duration-fast) var(--ff-ease-standard);
+
+  &:not(.is-disabled):hover,
+  &:not(.is-disabled):focus-visible {
+    background-color: color-mix(in srgb, var(--el-color-primary) 16%, #ffffff) !important;
+    border-color: color-mix(in srgb, var(--el-color-primary) 45%, transparent) !important;
+  }
+
+  &:not(.is-disabled):active {
+    box-shadow: none;
+  }
+
+  &.is-disabled {
+    box-shadow: none;
+    opacity: 0.5;
+  }
+}
+
+html.dark .ff-button-soft-primary.el-button {
+  background-color: color-mix(
+    in srgb,
+    var(--el-color-primary) 16%,
+    var(--ff-color-bg-panel)
+  ) !important;
+  border-color: color-mix(in srgb, var(--el-color-primary) 38%, transparent) !important;
+
+  &:not(.is-disabled):hover,
+  &:not(.is-disabled):focus-visible {
+    background-color: color-mix(
+      in srgb,
+      var(--el-color-primary) 24%,
+      var(--ff-color-bg-panel)
+    ) !important;
+  }
+}
+
+// 默认按钮与次按钮：实体白底 + 清晰描边 + 轻微底影，hover 带主色反馈。
 // :where 把排除条件的优先级归零，页面自己给默认按钮改 --el-button-* 时不必和这里拼优先级。
 html
   .el-button:where(
@@ -68,18 +121,89 @@ html
     )
   ),
 html .ff-button-secondary {
-  --el-button-text-color: var(--ff-color-text-regular);
-  --el-button-bg-color: transparent;
-  --el-button-border-color: var(--ff-line-strong);
-  --el-button-hover-text-color: var(--ff-color-text-primary);
-  --el-button-hover-bg-color: var(--ff-hover);
-  --el-button-hover-border-color: var(--ff-line-strong);
+  --el-button-text-color: var(--ff-color-text-primary);
+  --el-button-bg-color: #ffffff;
+  --el-button-border-color: #d0d5dd;
+  --el-button-hover-text-color: var(--el-color-primary);
+  --el-button-hover-bg-color: #f6f8fb;
+  --el-button-hover-border-color: color-mix(in srgb, var(--el-color-primary) 42%, #cbd5e1);
   --el-button-active-text-color: var(--ff-color-text-primary);
-  --el-button-active-bg-color: var(--ff-press);
-  --el-button-active-border-color: var(--ff-line-strong);
+  --el-button-active-bg-color: #eef2f7;
+  --el-button-active-border-color: color-mix(in srgb, var(--el-color-primary) 42%, #cbd5e1);
   --el-button-disabled-text-color: var(--ff-color-text-disabled);
-  --el-button-disabled-bg-color: transparent;
+  --el-button-disabled-bg-color: #ffffff;
   --el-button-disabled-border-color: var(--ff-line);
+
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+html
+  .el-button:where(
+    :not(
+      .el-button--primary,
+      .el-button--success,
+      .el-button--warning,
+      .el-button--danger,
+      .el-button--info,
+      .is-link,
+      .is-text
+    )
+  ):active,
+html .ff-button-secondary:active {
+  box-shadow: none;
+}
+
+html.dark
+  .el-button:where(
+    :not(
+      .el-button--primary,
+      .el-button--success,
+      .el-button--warning,
+      .el-button--danger,
+      .el-button--info,
+      .is-link,
+      .is-text
+    )
+  ),
+html.dark .ff-button-secondary {
+  --el-button-text-color: var(--ff-color-text-primary);
+  --el-button-bg-color: #1c202a;
+  --el-button-border-color: rgba(255, 255, 255, 0.16);
+  --el-button-hover-text-color: var(--el-color-primary);
+  --el-button-hover-bg-color: #242936;
+  --el-button-hover-border-color: color-mix(
+    in srgb,
+    var(--el-color-primary) 50%,
+    rgba(255, 255, 255, 0.16)
+  );
+  --el-button-active-text-color: var(--ff-color-text-primary);
+  --el-button-active-bg-color: #242936;
+  --el-button-active-border-color: color-mix(
+    in srgb,
+    var(--el-color-primary) 50%,
+    rgba(255, 255, 255, 0.16)
+  );
+  --el-button-disabled-text-color: var(--ff-color-text-disabled);
+  --el-button-disabled-bg-color: #1c202a;
+  --el-button-disabled-border-color: var(--ff-line);
+
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+html.dark .ff-button-secondary:active,
+html.dark
+  .el-button:where(
+    :not(
+      .el-button--primary,
+      .el-button--success,
+      .el-button--warning,
+      .el-button--danger,
+      .el-button--info,
+      .is-link,
+      .is-text
+    )
+  ):active {
+  box-shadow: none;
 }
 
 html .ff-button-secondary {

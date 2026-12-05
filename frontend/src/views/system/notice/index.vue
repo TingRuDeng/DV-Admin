@@ -71,9 +71,9 @@
           />
         </template>
         <template #default>
-          <el-table-column type="selection" width="55" align="center" />
-          <el-table-column type="index" label="序号" width="60" align="center" />
-          <el-table-column v-if="isVisible('title')" label="通知标题" prop="title" min-width="200">
+          <el-table-column type="selection" width="48" align="center" />
+          <el-table-column type="index" label="序号" width="56" align="center" />
+          <el-table-column v-if="isVisible('title')" label="通知标题" prop="title" min-width="160">
             <template #default="scope">
               <el-button
                 type="primary"
@@ -86,19 +86,19 @@
               </el-button>
             </template>
           </el-table-column>
-          <el-table-column v-if="isVisible('type')" align="center" label="通知类型" width="150">
+          <el-table-column v-if="isVisible('type')" align="center" label="通知类型" width="104">
             <template #default="scope">
               <NoticeOptionTag kind="type" :value="scope.row.type" />
             </template>
           </el-table-column>
           <el-table-column
             v-if="isVisible('publisherName')"
-            align="center"
+            align="left"
             label="发布人"
             prop="publisherName"
-            width="150"
+            width="96"
           />
-          <el-table-column v-if="isVisible('level')" align="center" label="通知等级" width="100">
+          <el-table-column v-if="isVisible('level')" align="center" label="通知等级" width="84">
             <template #default="scope">
               <NoticeOptionTag kind="level" :value="scope.row.level" />
             </template>
@@ -106,9 +106,9 @@
           <el-table-column
             v-if="isVisible('targetType')"
             align="center"
-            label="通告目标类型"
+            label="通告目标"
             prop="targetType"
-            width="120"
+            width="96"
           >
             <template #default="scope">
               <NoticeStatusTag kind="target" :value="scope.row.targetType" />
@@ -118,13 +118,13 @@
             v-if="isVisible('publishStatus')"
             align="center"
             label="发布状态"
-            width="100"
+            width="92"
           >
             <template #default="scope">
               <NoticeStatusTag kind="publish" :value="scope.row.publishStatus" />
             </template>
           </el-table-column>
-          <el-table-column v-if="isVisible('time')" label="操作时间" width="250">
+          <el-table-column v-if="isVisible('time')" label="操作时间" width="210">
             <template #default="scope">
               <div class="flex items-center gap-1 text-sm">
                 <span class="text-slate-400">创建：</span>
@@ -144,7 +144,7 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column align="right" fixed="right" label="操作" width="260">
+          <el-table-column align="right" fixed="right" label="操作" width="206">
             <template #default="scope">
               <div class="ff-management-row-actions">
                 <el-button type="primary" link @click="openDetailDialog(scope.row.id)">
@@ -175,7 +175,6 @@
                   link
                   @click="handleOpenDialog(scope.row.id)"
                 >
-                  <template #icon><AppIcon name="pencil" :size="14" /></template>
                   编辑
                 </el-button>
                 <el-button
@@ -187,7 +186,6 @@
                   :disabled="loading"
                   @click="handleDelete(scope.row.id)"
                 >
-                  <template #icon><AppIcon name="trash" :size="14" /></template>
                   删除
                 </el-button>
               </div>
@@ -244,7 +242,7 @@ const NOTICE_COLUMNS: ColumnDef[] = [
   { key: "type", label: "通知类型" },
   { key: "publisherName", label: "发布人" },
   { key: "level", label: "通知等级" },
-  { key: "targetType", label: "通告目标类型" },
+  { key: "targetType", label: "通告目标" },
   { key: "publishStatus", label: "发布状态" },
   { key: "time", label: "操作时间" },
 ];
@@ -347,7 +345,6 @@ function handleDelete(id?: string) {
         type: "warning",
       });
     } catch {
-      ElMessage.info("已取消删除");
       return;
     }
 

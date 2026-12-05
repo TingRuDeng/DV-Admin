@@ -44,7 +44,7 @@
         @row-click="handleRowClick"
       >
         <template #default>
-          <el-table-column label="菜单名称" min-width="200">
+          <el-table-column label="菜单名称" min-width="170">
             <template #default="scope">
               <span class="inline-flex items-center gap-1.5">
                 <AppIcon v-if="scope.row.icon" :name="scope.row.icon" :size="16" />
@@ -53,37 +53,71 @@
             </template>
           </el-table-column>
 
-          <el-table-column label="类型" align="center" width="100">
+          <el-table-column label="类型" align="center" width="76">
             <template #default="scope">
-              <el-tag v-if="scope.row.type === 'CATALOG'" class="ff-status-tag warning">
+              <el-tag v-if="scope.row.type === 'CATALOG'" class="ff-type-tag ff-type-tag--primary">
                 目录
               </el-tag>
-              <el-tag v-if="scope.row.type === 'MENU'" class="ff-status-tag success">菜单</el-tag>
-              <el-tag v-if="scope.row.type === 'BUTTON'" class="ff-status-tag danger">按钮</el-tag>
-              <el-tag v-if="scope.row.type === 'EXTLINK'" class="ff-status-tag info">外链</el-tag>
+              <el-tag v-else-if="scope.row.type === 'MENU'" class="ff-type-tag">菜单</el-tag>
+              <el-tag
+                v-else-if="scope.row.type === 'BUTTON'"
+                class="ff-type-tag ff-type-tag--muted"
+              >
+                按钮
+              </el-tag>
+              <el-tag
+                v-else-if="scope.row.type === 'EXTLINK'"
+                class="ff-type-tag ff-type-tag--muted"
+              >
+                外链
+              </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="路由名称" align="left" width="150" prop="routeName">
+          <el-table-column
+            label="路由名称"
+            align="left"
+            width="116"
+            prop="routeName"
+            show-overflow-tooltip
+          >
             <template #default="scope">
               <span class="ff-management-code">{{ scope.row.routeName || "—" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="路由路径" align="left" width="150" prop="routePath">
+          <el-table-column
+            label="路由路径"
+            align="left"
+            width="116"
+            prop="routePath"
+            show-overflow-tooltip
+          >
             <template #default="scope">
               <span class="ff-management-code">{{ scope.row.routePath || "—" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="组件路径" align="left" width="250" prop="component">
+          <el-table-column
+            label="组件路径"
+            align="left"
+            min-width="170"
+            prop="component"
+            show-overflow-tooltip
+          >
             <template #default="scope">
               <span class="ff-management-code">{{ scope.row.component || "—" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="权限标识" align="center" width="200" prop="perm">
+          <el-table-column
+            label="权限标识"
+            align="left"
+            min-width="168"
+            prop="perm"
+            show-overflow-tooltip
+          >
             <template #default="scope">
               <span class="ff-management-code">{{ scope.row.perm || "—" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" align="center" width="80">
+          <el-table-column label="状态" align="center" width="78">
             <template #default="scope">
               <el-tag
                 v-if="scope.row.visible === 1"
@@ -94,12 +128,12 @@
               <el-tag v-else class="ff-status-tag ff-management-status info">隐藏</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="排序" align="center" width="80" prop="sort">
+          <el-table-column label="排序" align="center" width="64" prop="sort">
             <template #default="{ row }">
               <span class="ff-management-sort">{{ row.sort }}</span>
             </template>
           </el-table-column>
-          <el-table-column fixed="right" label="操作" align="right" width="220">
+          <el-table-column fixed="right" label="操作" align="right" width="160">
             <template #default="scope">
               <div class="ff-management-row-actions">
                 <el-button
@@ -110,7 +144,6 @@
                   size="small"
                   @click.stop="handleOpenDialog(scope.row.id)"
                 >
-                  <template #icon><AppIcon name="plus" :size="14" /></template>
                   新增
                 </el-button>
 
@@ -121,7 +154,6 @@
                   size="small"
                   @click.stop="handleOpenDialog(undefined, scope.row.id)"
                 >
-                  <template #icon><AppIcon name="pencil" :size="14" /></template>
                   编辑
                 </el-button>
                 <el-button
@@ -131,7 +163,6 @@
                   size="small"
                   @click.stop="handleDelete(scope.row.id)"
                 >
-                  <template #icon><AppIcon name="trash" :size="14" /></template>
                   删除
                 </el-button>
               </div>
@@ -235,9 +266,7 @@ function handleDelete(menuId: string) {
           loading.value = false;
         });
     },
-    () => {
-      ElMessage.info("已取消删除");
-    }
+    () => undefined
   );
 }
 </script>

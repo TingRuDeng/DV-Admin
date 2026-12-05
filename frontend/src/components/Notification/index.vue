@@ -7,10 +7,10 @@
       aria-haspopup="menu"
     >
       <el-badge v-if="noticeList.length > 0" :value="noticeList.length" :max="99">
-        <AppIcon name="bell" :size="18" />
+        <AppIcon name="bell" :size="17" />
       </el-badge>
 
-      <AppIcon v-else name="bell" :size="18" />
+      <AppIcon v-else name="bell" :size="17" />
     </button>
 
     <template #dropdown>

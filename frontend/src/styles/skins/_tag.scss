@@ -1,7 +1,6 @@
 // 状态标签：胶囊形，文字取语义色，底色与描边从同一语义色混出来，深浅模式只换色值。
-// 警告色没有全局 token，只在这里用，浅色 / 深色各一个本地值。
+// 警告色统一走 --ff-warn，不再在标签层维护本地色值。
 .ff-status-tag {
-  --ff-status-warn: #a15c00;
   --ff-status-tone: var(--ff-color-text-regular);
 
   padding: 0 12px;
@@ -13,24 +12,52 @@
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ff-status-tone) 22%, transparent);
 }
 
-.ff-status-tag.success {
+.ff-status-tag.success,
+.ff-status-tag.el-tag--success {
   --ff-status-tone: var(--ff-ok);
 }
 
-.ff-status-tag.warning {
-  --ff-status-tone: var(--ff-status-warn);
+.ff-status-tag.warning,
+.ff-status-tag.el-tag--warning {
+  --ff-status-tone: var(--ff-warn);
 }
 
-.ff-status-tag.danger {
+.ff-status-tag.danger,
+.ff-status-tag.el-tag--danger {
   --ff-status-tone: var(--ff-danger);
 }
 
-.ff-status-tag.info {
+.ff-status-tag.info,
+.ff-status-tag.el-tag--info {
   color: var(--ff-color-text-regular) !important;
   background-color: var(--ff-hover) !important;
   box-shadow: inset 0 0 0 1px var(--ff-line);
 }
 
-html.dark .ff-status-tag {
-  --ff-status-warn: #ffc978;
+// 分类标签：轻量中性/主色块，只表达分类，不借用红橙告警色。
+.ff-type-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 22px !important;
+  padding: 0 8px !important;
+  font-size: 12px !important;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--ff-color-text-regular) !important;
+  background-color: color-mix(in srgb, var(--ff-color-text-regular) 8%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--ff-color-text-regular) 14%, transparent) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+.ff-type-tag--primary {
+  color: var(--ff-accent) !important;
+  background-color: color-mix(in srgb, var(--ff-iri-b) 10%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ff-iri-b) 20%, transparent) !important;
+}
+
+.ff-type-tag--muted {
+  color: var(--ff-color-text-secondary) !important;
+  background-color: var(--ff-hover) !important;
+  border-color: var(--ff-line) !important;
 }

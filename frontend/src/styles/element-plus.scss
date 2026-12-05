@@ -47,10 +47,10 @@ $border: 1px solid var(--el-border-color-light);
 /* ============================================
    表格底部：分页器
    ============================================ */
-/* 当前页用虹彩圆形；其余页码透明底，hover 只变色，不做位移 */
+/* 当前页用干净主色实底；分页按钮统一 28px 尺寸与 8px 圆角，不做位移或光晕 */
 /* stylelint-disable no-descending-specificity */
 .el-pagination {
-  padding: 16px 0 0 0 !important;
+  padding: 10px 0 0 0 !important;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 
@@ -63,13 +63,13 @@ $border: 1px solid var(--el-border-color-light);
 
   button,
   .el-pager li {
-    min-width: 32px !important;
-    height: 32px !important;
-    margin: 0 4px !important;
-    line-height: 32px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    margin: 0 2px !important;
+    line-height: 28px !important;
     color: var(--ff-color-text-secondary) !important;
     border: 1px solid transparent !important;
-    border-radius: var(--ff-radius-chip) !important;
+    border-radius: var(--ff-radius-control) !important;
     transition:
       color var(--ff-duration-fast) var(--ff-ease-standard),
       background-color var(--ff-duration-fast) var(--ff-ease-standard);
@@ -87,16 +87,16 @@ $border: 1px solid var(--el-border-color-light);
 
   .el-pager li.is-active {
     font-weight: 600 !important;
-    color: var(--ff-on-iri) !important;
-    background: var(--ff-iri) !important;
-    box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--ff-iri-b) 60%, transparent) !important;
+    color: #ffffff !important;
+    background: var(--el-color-primary) !important;
+    box-shadow: none !important;
   }
 
   /* 分页器内部的输入框和选择器 (条数/跳页) */
   .el-input__wrapper,
   .el-select .el-input__wrapper {
     background: var(--ff-field-bg) !important;
-    border-radius: var(--ff-radius-chip) !important;
+    border-radius: var(--ff-radius-control) !important;
     box-shadow: var(--ff-shadow-control) !important;
 
     &.is-focus,

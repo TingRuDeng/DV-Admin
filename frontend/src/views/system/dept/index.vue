@@ -80,7 +80,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" fixed="right" align="right" width="220">
+          <el-table-column label="操作" fixed="right" align="right" width="160">
             <template #default="scope">
               <div class="ff-management-row-actions">
                 <el-button
@@ -90,7 +90,6 @@
                   size="small"
                   @click.stop="handleOpenDialog(scope.row.id, undefined)"
                 >
-                  <template #icon><AppIcon name="plus" :size="14" /></template>
                   新增
                 </el-button>
                 <el-button
@@ -100,7 +99,6 @@
                   size="small"
                   @click.stop="handleOpenDialog(scope.row.parentId, scope.row.id)"
                 >
-                  <template #icon><AppIcon name="pencil" :size="14" /></template>
                   编辑
                 </el-button>
                 <el-button
@@ -110,7 +108,6 @@
                   size="small"
                   @click.stop="handleDelete(scope.row.id)"
                 >
-                  <template #icon><AppIcon name="trash" :size="14" /></template>
                   删除
                 </el-button>
               </div>
@@ -260,9 +257,7 @@ function handleDelete(deptId?: string | number) {
         })
         .finally(() => undefined);
     },
-    () => {
-      ElMessage.info("已取消删除");
-    }
+    () => undefined
   );
 }
 

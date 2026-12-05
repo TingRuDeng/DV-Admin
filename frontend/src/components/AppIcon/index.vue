@@ -3,7 +3,7 @@
     :is="icon"
     v-bind="$attrs"
     :size="size"
-    :stroke-width="strokeWidth"
+    :weight="weight"
     :aria-label="label || undefined"
     :aria-hidden="label ? undefined : true"
     class="app-icon"
@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { resolveAppIcon } from "./icon-map";
+import { resolveAppIcon, type AppIconWeight } from "./icon-map";
 
 defineOptions({ inheritAttrs: false });
 
@@ -20,12 +20,12 @@ const props = withDefaults(
   defineProps<{
     name: string;
     size?: number | string;
-    strokeWidth?: number;
+    weight?: AppIconWeight;
     label?: string;
   }>(),
   {
     size: 18,
-    strokeWidth: 1.8,
+    weight: "regular",
     label: undefined,
   }
 );

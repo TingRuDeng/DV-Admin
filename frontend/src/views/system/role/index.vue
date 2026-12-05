@@ -91,16 +91,15 @@
           >
             <template #default="scope">
               <el-tag
-                :type="scope.row.isDefault ? 'success' : 'info'"
-                class="ff-status-tag"
-                :class="scope.row.isDefault ? 'success' : 'info'"
+                class="ff-type-tag"
+                :class="scope.row.isDefault ? 'ff-type-tag--primary' : 'ff-type-tag--muted'"
               >
                 {{ scope.row.isDefault ? "是" : "否" }}
               </el-tag>
             </template>
           </el-table-column>
           <el-table-column v-if="isVisible('desc')" label="备注" prop="desc" min-width="200" />
-          <el-table-column fixed="right" label="操作" align="right" width="260">
+          <el-table-column fixed="right" label="操作" align="right" width="192">
             <template #default="scope">
               <div class="ff-management-row-actions">
                 <el-button
@@ -110,7 +109,6 @@
                   size="small"
                   @click="handleOpenAssignPermDialog(scope.row)"
                 >
-                  <template #icon><AppIcon name="shield-check" :size="14" /></template>
                   分配权限
                 </el-button>
                 <el-button
@@ -120,7 +118,6 @@
                   size="small"
                   @click="handleOpenDialog(scope.row.id)"
                 >
-                  <template #icon><AppIcon name="pencil" :size="14" /></template>
                   编辑
                 </el-button>
                 <el-button
@@ -132,7 +129,6 @@
                   size="small"
                   @click="handleDelete(scope.row.id)"
                 >
-                  <template #icon><AppIcon name="trash" :size="14" /></template>
                   删除
                 </el-button>
               </div>
@@ -277,7 +273,6 @@ function handleDelete(roleId?: number) {
         type: "warning",
       });
     } catch {
-      ElMessage.info("已取消删除");
       return;
     }
 

@@ -6,28 +6,34 @@
       :current-time="currentTime"
     />
 
-    <section class="dashboard-metrics" aria-label="工作空间概览">
-      <DashboardMetricCard
-        label="今日操作"
-        :value="stats?.todayCount ?? '-'"
-        icon="scroll-text"
-        accent="blue"
-        :loading="statsLoading"
-      />
-      <DashboardMetricCard
-        label="本周操作"
-        :value="stats?.weekCount ?? '-'"
-        icon="layout-dashboard"
-        accent="neutral"
-        :loading="statsLoading"
-      />
-      <DashboardMetricCard
-        label="异常请求"
-        :value="stats?.failCount ?? '-'"
-        icon="circle-alert"
-        accent="danger"
-        :loading="statsLoading"
-      />
+    <section
+      class="dashboard-metrics"
+      :class="{ 'dashboard-metrics--single': !canQueryLogs }"
+      aria-label="工作空间概览"
+    >
+      <template v-if="canQueryLogs">
+        <DashboardMetricCard
+          label="今日操作"
+          :value="stats?.todayCount ?? '-'"
+          icon="scroll-text"
+          accent="blue"
+          :loading="statsLoading"
+        />
+        <DashboardMetricCard
+          label="本周操作"
+          :value="stats?.weekCount ?? '-'"
+          icon="chart-bar"
+          accent="neutral"
+          :loading="statsLoading"
+        />
+        <DashboardMetricCard
+          label="异常请求"
+          :value="stats?.failCount ?? '-'"
+          icon="circle-alert"
+          accent="danger"
+          :loading="statsLoading"
+        />
+      </template>
       <DashboardMetricCard
         label="未读通知"
         :value="unreadCount"
@@ -41,6 +47,12 @@
       <div class="dashboard-workbench__main">
         <DashboardQuickActions :items="quickActions" @navigate="handleNavigate" />
         <DashboardRecentPages :recent-pages="recentPages" @navigate="handleNavigate" />
+        <DashboardRecentLogs
+          v-if="canQueryLogs"
+          :logs="recentLogs"
+          :loading="recentLogsLoading"
+          @navigate="handleNavigate"
+        />
       </div>
 
       <DashboardUnreadNotices
@@ -62,13 +74,15 @@ import { useUserStore } from "@/store/modules/user-store";
 import { useTagsViewStore } from "@/store/modules/tags-view-store";
 import { translateRouteTitle } from "@/utils/i18n";
 import { hasAppIcon, normalizeMenuIconName } from "@/components/AppIcon/icon-map";
-import LogAPI from "@/api/system/log-api";
+import { hasPerm } from "@/utils/auth";
+import LogAPI, { type LogPageVO } from "@/api/system/log-api";
 import NoticeAPI, { type NoticePageVO } from "@/api/system/notice-api";
 import DashboardHero from "./components/DashboardHero.vue";
 import DashboardMetricCard from "./components/DashboardMetricCard.vue";
 import DashboardQuickActions, {
   type DashboardQuickAction,
 } from "./components/DashboardQuickActions.vue";
+import DashboardRecentLogs from "./components/DashboardRecentLogs.vue";
 import DashboardRecentPages from "./components/DashboardRecentPages.vue";
 import DashboardUnreadNotices from "./components/DashboardUnreadNotices.vue";
 
@@ -89,30 +103,62 @@ const displayName = computed(
 // 访问统计
 const stats = ref<import("@/api/system/log-api").LogVisitStats | null>(null);
 const statsLoading = ref(false);
+const canQueryLogs = computed(() => hasPerm("system:logs:query"));
 
 // 未读通知
 const unreadCount = ref<number | string>("-");
 const unreadNotices = ref<NoticePageVO[]>([]);
 const noticeLoading = ref(false);
 
-onMounted(async () => {
-  // 并行加载统计数据和未读通知
+// 最近操作
+const recentLogs = ref<LogPageVO[]>([]);
+const recentLogsLoading = ref(false);
+
+async function loadStats() {
+  if (!canQueryLogs.value) return;
+
   statsLoading.value = true;
+  try {
+    stats.value = await LogAPI.getVisitStats();
+  } catch {
+    // 请求拦截器负责统一提示错误，这里保持统计区可独立结束 loading
+  } finally {
+    statsLoading.value = false;
+  }
+}
+
+async function loadUnreadNotices() {
   noticeLoading.value = true;
-  const hasLogPerm = userStore.userInfo.perms.includes("system:logs:query");
-  const [statsResult, noticeResult] = await Promise.allSettled([
-    hasLogPerm ? LogAPI.getVisitStats() : Promise.reject(new Error("no perm")),
-    NoticeAPI.getMyNoticePage({ pageNum: 1, pageSize: 5, isRead: 0 }),
-  ]);
-  if (statsResult.status === "fulfilled") {
-    stats.value = statsResult.value;
+  try {
+    const result = await NoticeAPI.getMyNoticePage({ pageNum: 1, pageSize: 5, isRead: 0 });
+    unreadCount.value = result.total;
+    unreadNotices.value = result.list ?? [];
+  } catch {
+    // 未读通知失败不阻塞统计和最近操作的独立加载
+  } finally {
+    noticeLoading.value = false;
   }
-  statsLoading.value = false;
-  if (noticeResult.status === "fulfilled") {
-    unreadCount.value = noticeResult.value.total;
-    unreadNotices.value = noticeResult.value.list ?? [];
+}
+
+async function loadRecentLogs() {
+  if (!canQueryLogs.value) return;
+
+  recentLogsLoading.value = true;
+  try {
+    const result = await LogAPI.getPage({ pageNum: 1, pageSize: 6 });
+    recentLogs.value = result.list ?? [];
+  } catch {
+    // 最近操作失败保持空列表，不影响统计与通知区
+  } finally {
+    recentLogsLoading.value = false;
   }
-  noticeLoading.value = false;
+}
+
+onMounted(() => {
+  // 三组请求各自维护 loading，任一慢请求不拖住其他区域
+  void loadStats();
+  void loadUnreadNotices();
+  void loadRecentLogs();
 });
 
 function joinRoutePath(parentPath: string, path: string) {

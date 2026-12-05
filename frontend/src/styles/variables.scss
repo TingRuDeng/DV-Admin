@@ -65,20 +65,15 @@
   --sidebar-logo-text-color: var(--ff-shell-text); // 侧边栏 Logo 文字颜色
 }
 
-/** 浅色主题-经典蓝侧边栏配色：蓝调玻璃 */
+/** 浅色主题-经典蓝侧边栏配色：不透明深蓝实底 */
 html.sidebar-color-blue {
-  --menu-background: rgba(31, 58, 120, 0.82); // 菜单背景色
+  --menu-background: #1d356b; // 菜单背景色：去掉玻璃后使用实底深蓝
   --menu-text: rgba(232, 238, 255, 0.88); // 菜单文字颜色
   --menu-active-text: var(--el-menu-active-color); // 菜单激活文字颜色
   --menu-hover: rgba(255, 255, 255, 0.08); // 菜单悬停背景色
   --sidebar-logo-background: transparent; // 侧边栏 Logo 背景色，透出侧栏底色
   --sidebar-logo-text-color: #fff; // 侧边栏 Logo 文字颜色
-  --ff-sidebar-glass-tint: rgba(
-    30,
-    58,
-    138,
-    0.88
-  ); // 侧栏玻璃层的蓝调，透明度再低白字对比度就不到 4.5:1
+  --ff-sidebar-glass-tint: #1d356b; // 侧栏浮层（悬停预览 / 移动端抽屉）的蓝调实底
 }
 
 /** 暗黑主题 */
@@ -121,7 +116,7 @@ $menu-hover: var(--menu-hover); // 菜单悬停背景色
 $sidebar-logo-background: var(--sidebar-logo-background); // 侧边栏 Logo 背景色
 $sidebar-logo-text-color: var(--sidebar-logo-text-color); // 侧边栏 Logo 文字颜色
 
-$sidebar-width: 216px; // 侧边栏宽度
-$sidebar-width-collapsed: 64px; // 侧边栏收缩宽度
-$navbar-height: 56px; // 导航栏高度
-$tags-view-height: 40px; // TagsView 高度
+$sidebar-width: 208px; // 侧边栏宽度
+$sidebar-width-collapsed: 60px; // 侧边栏收缩宽度
+$navbar-height: 48px; // 导航栏高度
+$tags-view-height: 34px; // TagsView 高度

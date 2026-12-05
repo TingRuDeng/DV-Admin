@@ -7,7 +7,7 @@
     ]"
   >
     <div class="dashboard-metric__icon">
-      <AppIcon :name="icon" :size="18" />
+      <AppIcon :name="icon" :size="19" weight="duotone" />
     </div>
     <div class="dashboard-metric__body">
       <span class="dashboard-metric__label">{{ label }}</span>

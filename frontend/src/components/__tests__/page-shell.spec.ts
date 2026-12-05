@@ -38,4 +38,13 @@ describe("page shell components", () => {
     expect(wrapper.find(".table-body").exists()).toBe(true);
     expect(wrapper.find(".pager").exists()).toBe(true);
   });
+
+  it("skips the DataPanel header when there is neither title nor actions", () => {
+    const wrapper = mount(DataPanel, {
+      slots: { default: "<div class='table-body'></div>" },
+    });
+
+    expect(wrapper.find(".ff-data-panel__header").exists()).toBe(false);
+    expect(wrapper.find(".table-body").exists()).toBe(true);
+  });
 });

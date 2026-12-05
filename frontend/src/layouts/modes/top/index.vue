@@ -98,7 +98,7 @@ const isLogoCollapsed = computed(() => isMobile.value || width.value < 768);
       flex-shrink: 0; // 防止操作按钮被压缩
       align-items: center;
       height: 100%;
-      padding: 0 8px;
+      padding: 0; // 顶栏自身已留 --ff-shell-gutter，动作区不再二次内缩
     }
 
     // 菜单容器；菜单项的胶囊形状和激活态由 skins/_menu.scss 统一提供

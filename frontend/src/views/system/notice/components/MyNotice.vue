@@ -19,7 +19,7 @@
 
     <section class="ff-management-data">
       <ProTable ref="tableRef" title="我的通知" :request="requestTableData" :params="queryParams">
-        <el-table-column type="index" label="序号" width="60" />
+        <el-table-column type="index" label="序号" width="60" align="center" />
         <el-table-column label="通知标题" prop="title" min-width="200">
           <template #default="scope">
             <el-button
@@ -38,13 +38,13 @@
             <NoticeOptionTag kind="type" :value="scope.row.type" />
           </template>
         </el-table-column>
-        <el-table-column align="center" label="发布人" prop="publisherName" width="100" />
+        <el-table-column align="left" label="发布人" prop="publisherName" width="100" />
         <el-table-column align="center" label="通知等级" width="100">
           <template #default="scope">
             <NoticeOptionTag kind="level" :value="scope.row.level" />
           </template>
         </el-table-column>
-        <el-table-column key="releaseTime" align="center" label="发布时间" width="150">
+        <el-table-column key="releaseTime" align="left" label="发布时间" width="168">
           <template #default="scope">
             <span class="ff-management-code">{{ scope.row.publishTime || "—" }}</span>
           </template>
@@ -61,7 +61,7 @@
             <el-tag v-else type="info" class="ff-status-tag ff-management-status info">未读</el-tag>
           </template>
         </el-table-column>
-        <el-table-column align="right" fixed="right" label="操作" width="100">
+        <el-table-column align="right" fixed="right" label="操作" width="80">
           <template #default="scope">
             <div class="ff-management-row-actions">
               <el-button type="primary" size="small" link @click="handleReadNotice(scope.row.id)">

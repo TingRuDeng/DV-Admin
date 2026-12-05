@@ -1,13 +1,23 @@
 <template>
-  <el-tag
-    v-if="statusMeta"
-    :type="statusMeta.type"
-    effect="light"
-    class="ff-status-tag"
-    :class="[statusMeta.className, { 'ff-management-status': kind === 'publish' }]"
-  >
-    {{ statusMeta.label }}
-  </el-tag>
+  <template v-if="statusMeta">
+    <el-tag
+      v-if="kind === 'target'"
+      effect="light"
+      class="ff-type-tag"
+      :class="{ 'ff-type-tag--primary': value === 1 }"
+    >
+      {{ statusMeta.label }}
+    </el-tag>
+    <el-tag
+      v-else
+      :type="statusMeta.type"
+      effect="light"
+      class="ff-status-tag"
+      :class="[statusMeta.className, 'ff-management-status']"
+    >
+      {{ statusMeta.label }}
+    </el-tag>
+  </template>
 </template>
 
 <script setup lang="ts">
@@ -26,8 +36,8 @@ interface NoticeStatusMeta {
 
 const STATUS_META_MAP: Record<NoticeStatusKind, Record<number, NoticeStatusMeta>> = {
   target: {
-    1: { label: "全体", type: "warning", className: "warning" },
-    2: { label: "指定", type: "success", className: "success" },
+    1: { label: "全体", type: "info", className: "primary" },
+    2: { label: "指定", type: "info", className: "default" },
   },
   publish: {
     [-1]: { label: "已撤回", type: "warning", className: "warning" },

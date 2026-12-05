@@ -100,6 +100,10 @@
   gap: 12px;
 }
 
+.dashboard-metrics--single {
+  grid-template-columns: minmax(0, 320px);
+}
+
 .dashboard-metric {
   --metric-accent: var(--ff-iri-b);
 
@@ -111,7 +115,6 @@
   background: var(--ff-color-bg-panel);
   border: 1px solid var(--ff-line);
   border-radius: var(--ff-radius-panel);
-  animation: ff-dashboard-rise 0.32s var(--ff-ease-out) backwards;
 }
 
 .dashboard-metric--coral {
@@ -175,7 +178,7 @@
   flex: 1;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
   gap: var(--ff-page-gap);
-  align-items: start;
+  align-items: stretch;
   min-height: 0;
 }
 
@@ -194,6 +197,25 @@
   letter-spacing: -0.01em;
 }
 
+.dashboard-actions {
+  min-width: 0;
+  padding: 18px;
+  background: var(--ff-color-bg-panel);
+  border: 1px solid var(--ff-line);
+  border-radius: var(--ff-radius-panel);
+}
+
+.dashboard-actions__header {
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  margin-bottom: 12px;
+}
+
+.dashboard-actions__header .dashboard-section__title {
+  margin: 0;
+}
+
 .dashboard-actions__grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -203,31 +225,37 @@
 .dashboard-action {
   position: relative;
   display: flex;
-  gap: 9px;
+  gap: 8px;
   align-items: center;
   min-width: 0;
-  height: 64px;
-  padding: 0 14px;
+  height: 52px;
+  padding: 0 10px;
   font: inherit;
   font-size: 13px;
   font-weight: 500;
   color: var(--ff-color-text-primary);
   text-align: left;
   cursor: pointer;
-  background: var(--ff-color-bg-panel);
+  background: var(--ff-color-bg-page);
   border: 1px solid var(--ff-line);
   border-radius: var(--ff-radius-control);
   transition:
     background-color var(--ff-duration-fast) var(--ff-ease-standard),
     border-color var(--ff-duration-fast) var(--ff-ease-standard);
-  animation: ff-dashboard-rise 0.3s var(--ff-ease-out) backwards;
-  animation-delay: calc(var(--i, 0) * 24ms);
 }
 
-.dashboard-action > .app-icon:first-child {
+.dashboard-action__icon {
+  display: grid;
   flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   color: var(--ff-color-text-secondary);
-  transition: color var(--ff-duration-fast) var(--ff-ease-standard);
+  background: var(--ff-hover);
+  border-radius: 8px;
+  transition:
+    color var(--ff-duration-fast) var(--ff-ease-standard),
+    background-color var(--ff-duration-fast) var(--ff-ease-standard);
 }
 
 .dashboard-action__title {
@@ -238,23 +266,15 @@
   white-space: nowrap;
 }
 
-.dashboard-action__arrow {
-  flex: none;
-  color: var(--ff-color-text-dim);
-  transition: color var(--ff-duration-fast) var(--ff-ease-standard);
-}
-
 .dashboard-action:hover {
   background: var(--ff-color-bg-panel-strong);
   border-color: var(--ff-line-strong);
 }
 
-.dashboard-action:hover > .app-icon:first-child {
+.dashboard-action:hover .dashboard-action__icon,
+.dashboard-action:focus-visible .dashboard-action__icon {
   color: var(--ff-accent);
-}
-
-.dashboard-action:hover .dashboard-action__arrow {
-  color: var(--ff-color-text-primary);
+  background: color-mix(in srgb, var(--ff-iri-b) 12%, transparent);
 }
 
 .dashboard-action:focus-visible {
@@ -272,10 +292,28 @@
   border-radius: var(--ff-radius-control);
 }
 
+.dashboard-recent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: center;
+  padding: 10px 16px;
+  background: var(--ff-color-bg-panel);
+  border: 1px solid var(--ff-line);
+  border-radius: var(--ff-radius-panel);
+}
+
+.dashboard-recent > .dashboard-section__title {
+  flex: none;
+  margin: 0;
+}
+
 .dashboard-recent__list {
   display: flex;
+  flex: 1;
   flex-wrap: nowrap;
   gap: 8px;
+  min-width: 0;
   padding-bottom: 2px;
   overflow-x: auto;
 }
@@ -319,6 +357,8 @@
 
 // 右栏待读通知
 .dashboard-notices {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   padding: 18px;
   background: var(--ff-color-bg-panel);
@@ -331,6 +371,7 @@
   gap: 12px;
   align-items: center;
   justify-content: space-between;
+  min-height: 24px;
   margin-bottom: 12px;
 }
 
@@ -362,15 +403,18 @@
 
 .dashboard-notices__all.el-button {
   height: auto;
-  padding: 2px 4px;
+  padding: 3px 8px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--ff-color-text-secondary);
+  color: var(--el-color-primary) !important;
+  background: transparent !important;
+  border-radius: 6px;
 }
 
-.dashboard-notices__all.el-button:hover {
-  color: var(--ff-accent);
-  background: transparent;
+.dashboard-notices__all.el-button:hover,
+.dashboard-notices__all.el-button:focus-visible {
+  color: var(--el-color-primary) !important;
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent) !important;
 }
 
 .dashboard-notices__list {
@@ -441,7 +485,10 @@
 }
 
 .dashboard-notices__empty {
-  padding: 20px 8px 18px;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px 8px;
   margin: 0;
   font-size: 13px;
   color: var(--ff-color-text-secondary);
@@ -476,11 +523,147 @@
   width: 68%;
 }
 
-@keyframes ff-dashboard-rise {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+// 最近操作：填充工作区下半屏，保持与通知卡一致的实底卡片语言
+.dashboard-recent-logs {
+  min-width: 0;
+  padding: 18px;
+  background: var(--ff-color-bg-panel);
+  border: 1px solid var(--ff-line);
+  border-radius: var(--ff-radius-panel);
+}
+
+.dashboard-recent-logs__header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.dashboard-recent-logs__header .dashboard-section__title {
+  margin: 0;
+}
+
+.dashboard-recent-logs__all {
+  padding: 3px 8px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--el-color-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+
+.dashboard-recent-logs__all:hover,
+.dashboard-recent-logs__all:focus-visible {
+  color: var(--el-color-primary);
+  background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+}
+
+.dashboard-recent-logs__all:focus-visible {
+  outline: 2px solid var(--el-color-primary-light-5);
+  outline-offset: 2px;
+}
+
+.dashboard-recent-logs__list {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.dashboard-recent-log {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px;
+  border-radius: var(--ff-radius-control);
+  transition: background-color var(--ff-duration-fast) var(--ff-ease-standard);
+}
+
+.dashboard-recent-log:hover {
+  background: var(--ff-hover);
+}
+
+.dashboard-recent-log__body {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dashboard-recent-log__operation {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ff-color-text-primary);
+  white-space: nowrap;
+}
+
+.dashboard-recent-log__meta {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ff-color-text-secondary);
+  white-space: nowrap;
+}
+
+.dashboard-recent-log__meta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dashboard-recent-log__time {
+  font-family: var(--ff-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-recent-log__status {
+  flex: none;
+}
+
+.dashboard-recent-logs__empty {
+  padding: 20px 8px 18px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ff-color-text-secondary);
+  text-align: center;
+}
+
+.dashboard-recent-logs__skeleton {
+  display: grid;
+  gap: 10px;
+  padding: 4px 8px;
+}
+
+.dashboard-recent-logs__skeleton-bar {
+  display: block;
+  height: 12px;
+  background: linear-gradient(
+    90deg,
+    var(--ff-shell-border) 25%,
+    var(--ff-shell-hover) 50%,
+    var(--ff-shell-border) 75%
+  );
+  background-size: 200% 100%;
+  border-radius: 4px;
+  animation: ff-dashboard-skeleton 1.4s infinite;
+}
+
+.dashboard-recent-logs__skeleton-bar:nth-child(2) {
+  width: 84%;
+}
+
+.dashboard-recent-logs__skeleton-bar:nth-child(3) {
+  width: 68%;
 }
 
 @keyframes ff-dashboard-skeleton {
@@ -490,6 +673,12 @@
 
   100% {
     background-position: -200% 0;
+  }
+}
+
+@media (max-width: 1280px) {
+  .dashboard-actions__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

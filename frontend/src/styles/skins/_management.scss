@@ -3,32 +3,55 @@
 // 表面沿用现有筛选面板的实心底色与 1px 细描边，不引入深色网格或切角圆角。
 
 .ff-management-page {
+  // 工具栏与数据卡片融合成一张面板，纵向不再留页面级 gap
+  gap: 0;
   width: 100%;
 }
 
 .ff-management-toolbar .ff-filter-panel {
   padding: 12px 16px;
-  border-radius: var(--ff-radius-panel);
+  border-bottom: 1px solid var(--ff-line);
+  border-radius: var(--ff-radius-panel) var(--ff-radius-panel) 0 0;
+  box-shadow: none;
 }
 
 .ff-management-toolbar .ff-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 12px;
+  gap: var(--ff-toolbar-gap);
   align-items: center;
 }
 
 .ff-management-toolbar .ff-toolbar .el-form-item {
+  margin-right: 0 !important;
   margin-bottom: 0;
 }
 
+// 搜索/重置紧跟筛选项，不参与右对齐
+.ff-management-toolbar .ff-toolbar .ff-management-toolbar__query-actions {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+}
+
+.ff-management-toolbar .ff-management-toolbar__query-actions .el-form-item__content {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--ff-toolbar-gap);
+  align-items: center;
+}
+
+.ff-management-toolbar .ff-management-toolbar__query-actions .el-form-item__content > .el-button {
+  margin-left: 0 !important;
+}
+
+// 页面动作与更多下拉整体右对齐，贴在工具栏最右侧
 .ff-management-toolbar .ff-toolbar__actions {
   margin-left: auto;
 }
 
 .ff-management-toolbar .ff-toolbar__actions .el-form-item__content {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
 }
@@ -39,6 +62,7 @@
 }
 
 .ff-management-toolbar__divider {
+  display: none;
   flex: 0 0 auto;
   width: 1px;
   height: 18px;
@@ -46,12 +70,19 @@
   background: var(--ff-line-strong);
 }
 
-.ff-management-toolbar__keyword {
-  width: min(240px, 26vw);
+// 选择器需要压过 Element Plus `.el-form--inline` 对输入/下拉的宽度约束
+.ff-management-toolbar .ff-toolbar .ff-management-toolbar__keyword {
+  width: 200px;
 }
 
-.ff-management-toolbar__select {
+.ff-management-toolbar .ff-toolbar .ff-management-toolbar__select {
+  --el-select-width: 124px;
+
   width: 124px;
+}
+
+.ff-management-toolbar .ff-toolbar .ff-management-toolbar__select .el-input {
+  width: 100%;
 }
 
 .ff-management-overflow-popper .el-dropdown-menu__item {
@@ -77,13 +108,36 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  gap: 0;
   min-height: 0;
+}
+
+// 数据卡片与筛选卡片无缝拼接，只保留左右和底部内边距
+.ff-management-data .ff-data-panel {
+  padding: 0 16px 12px;
+  border-top: 0;
+  border-radius: 0 0 var(--ff-radius-panel) var(--ff-radius-panel);
+}
+
+// 标题与面包屑重复时隐藏，表头压缩为右对齐的列设置/密度工具行
+.ff-management-data .ff-data-panel__title {
+  display: none;
+}
+
+.ff-management-data .ff-data-panel__header {
+  justify-content: flex-end;
+  padding: 6px 0;
+  margin-bottom: 0;
 }
 
 .ff-management-data .ff-data-panel__actions {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.ff-management-data .ff-data-panel__footer {
+  margin-top: 0;
 }
 
 .ff-management-sort {
@@ -157,17 +211,13 @@
 .ff-management-row-actions {
   display: flex;
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: 6px;
   align-items: center;
   justify-content: flex-end;
 }
 
 .ff-management-row-actions .el-button {
   margin-left: 0 !important;
-}
-
-.ff-management-row-actions .el-button.is-link {
-  padding: 4px 6px !important;
 }
 
 @media (max-width: 900px) {
@@ -192,6 +242,10 @@
   .ff-management-toolbar .ff-toolbar__actions {
     flex-wrap: wrap;
     justify-content: flex-start;
+  }
+
+  .ff-management-toolbar .ff-management-toolbar__query-actions .el-form-item__content {
+    flex-wrap: wrap;
   }
 
   .ff-management-toolbar__divider {

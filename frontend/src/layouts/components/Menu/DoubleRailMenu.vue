@@ -9,7 +9,12 @@
         :aria-current="menu.path === activeTopMenuPath ? 'true' : undefined"
         @click="handleSelect(menu.path)"
       >
-        <AppIcon :name="iconName(menu.meta?.icon)" :size="20" class="double-rail__icon" />
+        <AppIcon
+          :name="iconName(menu.meta?.icon)"
+          :size="19"
+          :weight="menu.path === activeTopMenuPath ? 'duotone' : 'regular'"
+          class="double-rail__icon"
+        />
         <span class="double-rail__label">{{ translateRouteTitle(menu.meta?.title) }}</span>
       </button>
     </li>

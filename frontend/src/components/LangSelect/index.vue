@@ -1,7 +1,7 @@
 <template>
   <el-dropdown trigger="click" @command="handleLanguageChange">
     <button type="button" class="navbar-icon-button" :aria-label="t('langSelect.tooltip')">
-      <AppIcon name="languages" :class="size" :size="18" />
+      <AppIcon name="languages" :class="size" :size="17" />
     </button>
     <template #dropdown>
       <el-dropdown-menu>

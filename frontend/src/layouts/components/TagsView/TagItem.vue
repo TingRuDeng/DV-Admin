@@ -15,27 +15,17 @@
     @click="emit('navigate', tag)"
     @keydown.enter.space.prevent="emit('navigate', tag)"
   >
-    <AppIcon v-if="iconName" :name="iconName" :size="12" class="tags-view-item__icon" />
     {{ translateRouteTitle(tag.title) }}
   </el-tag>
 </template>
 
 <script setup lang="ts">
 import { translateRouteTitle } from "@/utils/i18n";
-import AppIcon from "@/components/AppIcon/index.vue";
-import { hasAppIcon, normalizeMenuIconName } from "@/components/AppIcon/icon-map";
 
-const props = defineProps<{
+defineProps<{
   tag: TagView;
   isActive: boolean;
 }>();
-
-// 只显示有专属映射的图标，没有映射时不显示问号
-const iconName = computed(() => {
-  if (!props.tag.icon) return "";
-  const name = normalizeMenuIconName(props.tag.icon);
-  return hasAppIcon(name) ? name : "";
-});
 
 const emit = defineEmits<{
   close: [tag: TagView];
@@ -94,11 +84,6 @@ const emit = defineEmits<{
     display: inline-flex;
     gap: 6px;
     align-items: center;
-  }
-
-  .tags-view-item__icon {
-    flex: none;
-    opacity: 0.8;
   }
 
   :deep(.el-tag__close) {

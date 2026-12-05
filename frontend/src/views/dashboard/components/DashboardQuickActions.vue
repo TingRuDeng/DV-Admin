@@ -1,19 +1,22 @@
 <template>
   <section class="dashboard-actions" aria-labelledby="dashboard-actions-title">
-    <h2 id="dashboard-actions-title" class="dashboard-section__title">快捷入口</h2>
+    <header class="dashboard-actions__header">
+      <h2 id="dashboard-actions-title" class="dashboard-section__title">快捷入口</h2>
+    </header>
 
     <div v-if="items.length" class="dashboard-actions__grid">
       <button
-        v-for="(item, index) in items"
+        v-for="item in items"
         :key="item.path"
         type="button"
         class="dashboard-action"
-        :style="{ '--i': index }"
+        :title="item.title"
         @click="emit('navigate', item.path)"
       >
-        <AppIcon :name="item.icon || 'menu'" :size="20" :stroke-width="1.6" />
+        <span class="dashboard-action__icon">
+          <AppIcon :name="item.icon || 'menu'" :size="16" weight="duotone" />
+        </span>
         <span class="dashboard-action__title">{{ item.title }}</span>
-        <AppIcon name="arrow-up-right" :size="15" class="dashboard-action__arrow" />
       </button>
     </div>
     <div v-else class="dashboard-actions__empty">暂无可访问入口</div>

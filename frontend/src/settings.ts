@@ -25,8 +25,8 @@ export const defaultSettings: AppSettings = {
   sidebarPeek: true,
   // 是否显示应用Logo
   showAppLogo: true,
-  // 布局方式，默认为双列布局
-  layout: LayoutMode.DOUBLE,
+  // 布局方式，默认使用左侧单列导航；双列布局仍在配置抽屉中可选
+  layout: LayoutMode.LEFT,
   // 主题，根据操作系统的色彩方案自动选择
   theme: mediaQueryList.matches ? ThemeMode.DARK : ThemeMode.LIGHT,
   // 组件大小 default | medium | small | large，保留以兼容外部类型

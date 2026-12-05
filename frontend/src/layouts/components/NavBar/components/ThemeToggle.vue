@@ -6,7 +6,7 @@
     :aria-pressed="isDark"
     @click="toggleTheme"
   >
-    <AppIcon :name="isDark ? 'moon' : 'sun'" :size="18" class="theme-toggle__icon" />
+    <AppIcon :name="isDark ? 'moon' : 'sun'" :size="17" class="theme-toggle__icon" />
   </button>
 </template>
 

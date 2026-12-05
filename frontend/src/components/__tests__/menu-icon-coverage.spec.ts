@@ -1,7 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { Trash2 } from "lucide-vue-next";
+import {
+  PhCode,
+  PhGearSix,
+  PhListDashes,
+  PhShieldStar,
+  PhSquaresFour,
+  PhToolbox,
+  PhTrash,
+  PhWrench,
+} from "@phosphor-icons/vue";
 import {
   SELECTABLE_APP_ICONS,
   hasAppIcon,
@@ -36,11 +45,23 @@ describe("menu icon coverage", () => {
     expect(normalizeMenuIconName("")).toBe("menu");
   });
 
-  it("maps corrected and dynamic icon names to dedicated Lucide components", () => {
-    expect(resolveAppIcon("delete")).toBe(Trash2);
+  it("maps corrected and dynamic icon names to dedicated Phosphor components", () => {
+    expect(resolveAppIcon("delete")).toBe(PhTrash);
+    expect(resolveAppIcon("dashboard")).toBe(PhSquaresFour);
+    expect(resolveAppIcon("system")).toBe(PhGearSix);
+    expect(resolveAppIcon("role")).toBe(PhShieldStar);
+    expect(resolveAppIcon("menu")).toBe(PhListDashes);
+    expect(resolveAppIcon("api")).toBe(PhToolbox);
+    expect(resolveAppIcon("api")).not.toBe(resolveAppIcon("code"));
+    expect(resolveAppIcon("api")).not.toBe(resolveAppIcon("wrench"));
+    expect(resolveAppIcon("code")).toBe(PhCode);
+    expect(resolveAppIcon("wrench")).toBe(PhWrench);
     expect(hasAppIcon("el-icon-User")).toBe(true);
     expect(resolveAppIcon("el-icon-User")).toBe(resolveAppIcon("user"));
     for (const name of ["align-center", "align-justify", "clock", "rotate-ccw"]) {
+      expect(hasAppIcon(name), name).toBe(true);
+    }
+    for (const name of ["palette", "density", "columns"]) {
       expect(hasAppIcon(name), name).toBe(true);
     }
   });

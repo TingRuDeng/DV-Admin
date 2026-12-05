@@ -12,6 +12,55 @@ describe("style governance entrypoint", () => {
     expect(css).toContain("linear-gradient(135deg");
   });
 
+  it("keeps the four-tier button hierarchy and row-action transparency exemption", () => {
+    const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
+
+    expect(css).toContain("html .ff-button-soft-primary.el-button");
+    expect(css).toMatch(
+      /background-color:\s*color-mix\(\s*in srgb,\s*var\(--el-color-primary\) 10%,\s*#ffffff\s*\)\s*!important/
+    );
+    expect(css).toContain("html.dark .ff-button-soft-primary.el-button");
+    expect(css).toContain("--el-button-bg-color: #ffffff");
+    expect(css).toContain("--el-button-bg-color: #1c202a");
+
+    expect(css).toContain(".ff-table .el-button--primary.is-link");
+    expect(css).toMatch(
+      /background-color:\s*color-mix\(\s*in srgb,\s*var\(--el-color-primary\) 7%,\s*transparent\s*\)\s*!important/
+    );
+    expect(css).toContain(".ff-table .el-button--danger.is-link");
+    expect(css).toMatch(
+      /background-color:\s*color-mix\(\s*in srgb,\s*var\(--ff-danger\) 7%,\s*transparent\s*\)\s*!important/
+    );
+
+    const codeLinkRule =
+      css.match(/\.ff-table \.ff-management-code-link\.el-button\.is-link\s*\{[^}]*\}/)?.[0] ?? "";
+    expect(codeLinkRule).toContain("height: auto !important");
+    expect(codeLinkRule).toContain("padding: 0 !important");
+    expect(codeLinkRule).toContain("background: transparent !important");
+    expect(codeLinkRule).toContain("border-color: transparent !important");
+  });
+
+  it("drives column and density control surfaces from theme tokens", () => {
+    const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
+    const columnSource = readFileSync(
+      resolve(process.cwd(), "src/components/ColumnSelector/index.vue"),
+      "utf8"
+    );
+    const densitySource = readFileSync(
+      resolve(process.cwd(), "src/components/ProTable/index.vue"),
+      "utf8"
+    );
+
+    expect(css).toContain("--ff-control-surface: #ffffff");
+    expect(css).toContain("--ff-control-surface: #1c202a");
+
+    for (const source of [columnSource, densitySource]) {
+      expect(source).toContain("background-color: var(--ff-control-surface)");
+      expect(source).not.toContain(":global(html.dark)");
+      expect(source).not.toContain("background-color: #ffffff");
+    }
+  });
+
   it("keeps _minimal-saas.scss as a compatibility shim instead of the primary rule dump", () => {
     const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
 

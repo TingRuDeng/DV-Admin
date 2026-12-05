@@ -165,7 +165,7 @@ const { activeLeftMenuPath, isLogoCollapsed, sidebarMenuRoutes, resolvePath } = 
       flex-shrink: 0;
       align-items: center;
       height: 100%;
-      padding: 0 8px;
+      padding: 0; // 顶栏自身已留 --ff-shell-gutter，动作区不再二次内缩
     }
   }
 
@@ -184,9 +184,9 @@ const { activeLeftMenuPath, isLogoCollapsed, sidebarMenuRoutes, resolvePath } = 
         width: $sidebar-width-collapsed !important;
       }
 
-      // 宿主上下各有 --ff-shell-gap 内边距，把玻璃面板让出来
+      // 贴边侧栏：滚动区只减去顶栏和底部折叠按钮高度
       :deep(.el-scrollbar) {
-        height: calc(100vh - $navbar-height - 50px - 2 * var(--ff-shell-gap));
+        height: calc(100vh - $navbar-height - 50px);
       }
 
       :deep(.el-menu) {
@@ -194,18 +194,20 @@ const { activeLeftMenuPath, isLogoCollapsed, sidebarMenuRoutes, resolvePath } = 
         border: none;
       }
 
+      // 底部折叠按钮贴边铺满，不再为悬浮面板让出间隙和圆角
       .layout__sidebar-toggle {
         position: absolute;
-        bottom: var(--ff-shell-gap);
-        left: var(--ff-shell-gap);
+        bottom: 0;
+        left: 0;
         display: flex;
         align-items: center;
         justify-content: center;
-        width: calc(100% - var(--ff-shell-gap));
+        width: 100%;
         height: 50px;
         line-height: 50px;
-        border-top: 1px solid var(--ff-shell-border);
-        border-radius: 0 0 var(--ff-radius-panel) var(--ff-radius-panel);
+        background: var(--ff-color-bg-sheet);
+        border-top: 1px solid var(--ff-line);
+        border-radius: 0;
       }
     }
 
