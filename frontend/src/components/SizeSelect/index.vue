@@ -3,7 +3,7 @@
   <el-tooltip :content="t('sizeSelect.tooltip')" effect="dark" placement="bottom">
     <el-dropdown trigger="click" @command="handleDensityChange">
       <button type="button" class="navbar-icon-button" :aria-label="t('sizeSelect.tooltip')">
-        <AppIcon name="sliders-horizontal" :size="18" />
+        <AppIcon name="density" :size="17" />
       </button>
       <template #dropdown>
         <el-dropdown-menu>

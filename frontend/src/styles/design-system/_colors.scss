@@ -37,15 +37,15 @@ $color-info-lighter: #93c5fd;
   --color-primary-darker: var(--el-color-primary-dark-2);
 
   // 功能色
-  --color-success: #{$color-success};
+  --color-success: var(--ff-ok);
   --color-success-light: #{$color-success-light};
   --color-success-lighter: #{$color-success-lighter};
 
-  --color-warning: #{$color-warning};
+  --color-warning: var(--ff-warn);
   --color-warning-light: #{$color-warning-light};
   --color-warning-lighter: #{$color-warning-lighter};
 
-  --color-danger: #{$color-danger};
+  --color-danger: var(--ff-danger);
   --color-danger-light: #{$color-danger-light};
   --color-danger-lighter: #{$color-danger-lighter};
 
@@ -87,10 +87,7 @@ $color-info-lighter: #93c5fd;
 // 3. 深色模式适配
 // ============================================
 html.dark {
-  // 功能色 - 深色模式下使用浅色
-  --color-success: #{$color-success-light};
-  --color-warning: #{$color-warning-light};
-  --color-danger: #{$color-danger-light};
+  // 功能色自动继承 :root 的 --ff-* 令牌，不再覆盖 success/warning/danger
   --color-info: #{$color-info-light};
 
   // 中性色 - 反转

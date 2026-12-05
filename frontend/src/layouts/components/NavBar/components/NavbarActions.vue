@@ -90,7 +90,7 @@
       :aria-label="t('navbar.settings')"
       @click="handleSettingsClick"
     >
-      <AppIcon name="settings" :size="18" />
+      <AppIcon name="palette" :size="17" />
     </button>
   </div>
 </template>

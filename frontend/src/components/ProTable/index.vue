@@ -288,18 +288,26 @@ defineExpose<ProTableExpose>({
   width: 32px;
   height: 32px;
   padding: 0;
-  color: var(--ff-shell-text-muted);
+  color: var(--ff-color-text-secondary);
   cursor: pointer;
-  background: transparent;
-  border: 1px solid var(--ff-shell-border);
+  background-color: var(--ff-control-surface);
+  border: 1px solid var(--ff-line-strong);
   border-radius: var(--ff-radius-chip);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
   transition:
     color var(--ff-duration-fast) ease,
-    background-color var(--ff-duration-fast) ease;
+    background-color var(--ff-duration-fast) ease,
+    border-color var(--ff-duration-fast) ease;
 
   &:hover {
-    color: var(--ff-shell-text);
-    background: var(--ff-shell-hover);
+    color: var(--el-color-primary);
+    background-color: color-mix(in srgb, var(--el-color-primary) 8%, var(--ff-control-surface));
+    border-color: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary-light-5);
+    outline-offset: 2px;
   }
 }
 </style>

@@ -6,7 +6,7 @@
     :aria-pressed="isFullscreen"
     @click="toggle"
   >
-    <AppIcon :name="isFullscreen ? 'minimize' : 'maximize'" :size="18" />
+    <AppIcon :name="isFullscreen ? 'minimize' : 'maximize'" :size="17" />
   </button>
 </template>
 

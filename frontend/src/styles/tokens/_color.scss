@@ -27,6 +27,7 @@
   --ff-press: rgba(11, 11, 16, 0.09);
   --ff-danger: #c62828;
   --ff-ok: #1e7a52;
+  --ff-warn: #a15c00;
 
   --ff-color-bg-page: var(--ff-canvas);
   --ff-color-bg-panel: #ffffff;
@@ -35,6 +36,7 @@
   --ff-color-bg-sheet: #ffffff;
   --ff-color-border-soft: var(--ff-line);
   --ff-field-bg: rgba(255, 255, 255, 0.9);
+  --ff-control-surface: #ffffff;
   --ff-popper-bg: rgba(255, 255, 255, 0.96);
   --ff-popper-edge: rgba(11, 11, 16, 0.08);
 
@@ -72,11 +74,13 @@ html.dark {
   --ff-press: rgba(255, 255, 255, 0.12);
   --ff-danger: #ff6b6b;
   --ff-ok: #9ee6c4;
+  --ff-warn: #ffc978;
 
   --ff-color-bg-panel: #14161d;
   --ff-color-bg-panel-strong: #14161d;
   --ff-color-bg-sheet: #14161d;
   --ff-field-bg: rgba(255, 255, 255, 0.045);
+  --ff-control-surface: #1c202a;
   --ff-popper-bg: rgba(16, 16, 22, 0.92);
   --ff-popper-edge: rgba(255, 255, 255, 0.1);
 

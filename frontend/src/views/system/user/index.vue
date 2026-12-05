@@ -94,24 +94,16 @@
             <template #default>
               <el-table-column type="selection" width="50" align="center" />
               <el-table-column v-if="isVisible('username')" label="用户名" prop="username" />
-              <el-table-column
-                v-if="isVisible('name')"
-                label="昵称"
-                width="150"
-                align="center"
-                prop="name"
-              />
+              <el-table-column v-if="isVisible('name')" label="昵称" width="140" prop="name" />
               <el-table-column
                 v-if="isVisible('deptName')"
                 label="部门"
                 width="120"
-                align="center"
                 prop="deptName"
               />
               <el-table-column
                 v-if="isVisible('mobile')"
                 label="手机号码"
-                align="center"
                 prop="mobile"
                 width="120"
               >
@@ -119,13 +111,11 @@
                   <span class="ff-management-code">{{ scope.row.mobile || "—" }}</span>
                 </template>
               </el-table-column>
-              <el-table-column
-                v-if="isVisible('email')"
-                label="邮箱"
-                align="center"
-                prop="email"
-                min-width="160"
-              />
+              <el-table-column v-if="isVisible('email')" label="邮箱" prop="email" min-width="150">
+                <template #default="scope">
+                  <span>{{ scope.row.email || "—" }}</span>
+                </template>
+              </el-table-column>
               <el-table-column
                 v-if="isVisible('isActive')"
                 label="状态"
@@ -137,7 +127,7 @@
                   <UserStatusTag :value="scope.row.isActive" />
                 </template>
               </el-table-column>
-              <el-table-column label="操作" fixed="right" align="right" width="260">
+              <el-table-column label="操作" fixed="right" align="right" width="180">
                 <template #default="scope">
                   <div class="ff-management-row-actions">
                     <el-button
@@ -147,7 +137,6 @@
                       link
                       @click="handleResetPassword(scope.row)"
                     >
-                      <template #icon><AppIcon name="rotate-ccw" :size="14" /></template>
                       重置密码
                     </el-button>
                     <el-button
@@ -157,7 +146,6 @@
                       size="small"
                       @click="handleOpenDialog(scope.row.id)"
                     >
-                      <template #icon><AppIcon name="pencil" :size="14" /></template>
                       编辑
                     </el-button>
                     <el-button
@@ -169,7 +157,6 @@
                       size="small"
                       @click="handleDelete(scope.row.id)"
                     >
-                      <template #icon><AppIcon name="trash" :size="14" /></template>
                       删除
                     </el-button>
                   </div>
@@ -189,6 +176,8 @@
     </div>
 
     <UserFormDrawer ref="userFormDrawerRef" @success="handleQuery" />
+
+    <UserResetPasswordDialog ref="userResetPasswordDialogRef" @success="handleQuery" />
 
     <UserImport
       v-model="importDialogVisible"
@@ -216,9 +205,7 @@ import { createPageRequest } from "@/utils/pro-table-request";
 import { runExclusive } from "@/utils/exclusive-action";
 import { downloadEncodedFile } from "@/utils/file-download";
 import { createLogger } from "@/utils/logger";
-import { passwordLengthError } from "@/utils/password-policy";
 import { useColumnVisibility } from "@/composables/useColumnVisibility";
-import InformationAPI from "@/api/information-api";
 
 import type { UserInfo } from "@/api/auth-api";
 import type { BatchDeleteResult } from "@/api/system/batch-delete";
@@ -227,6 +214,7 @@ import UserAPI, { UserPageQuery, UserPageVO } from "@/api/system/user-api";
 import DeptTree from "./components/DeptTree.vue";
 import UserImport from "./components/UserImport.vue";
 import UserFormDrawer from "./components/UserFormDrawer.vue";
+import UserResetPasswordDialog from "./components/UserResetPasswordDialog.vue";
 import UserStatusTag from "./components/UserStatusTag.vue";
 import { useUserStore } from "@/store";
 import { hasPerm } from "@/utils/auth";
@@ -258,6 +246,7 @@ const {
 
 const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const userFormDrawerRef = ref<InstanceType<typeof UserFormDrawer> | null>(null);
+const userResetPasswordDialogRef = ref<InstanceType<typeof UserResetPasswordDialog> | null>(null);
 const batchDeleteResultDialogRef = ref<InstanceType<typeof BatchDeleteResultDialog> | null>(null);
 const tableRef = ref<ProTableExpose | null>(null);
 
@@ -306,28 +295,8 @@ function handleSelectionChange(selection: unknown[]) {
 }
 
 // 重置密码
-async function handleResetPassword(row: UserPageVO) {
-  let policy;
-  try {
-    policy = await InformationAPI.getPasswordPolicy();
-  } catch {
-    return;
-  }
-  ElMessageBox.prompt("请输入用户【" + row.username + "】的新密码", "重置密码", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    inputType: "password",
-    inputValidator: (value) => passwordLengthError(value ?? "", policy) ?? true,
-  }).then(
-    ({ value }) => {
-      UserAPI.resetPassword(row.id, value, value).then(() => {
-        ElMessage.success("密码重置成功");
-      });
-    },
-    () => {
-      ElMessage.info("已取消重置密码");
-    }
-  );
+function handleResetPassword(row: UserPageVO) {
+  userResetPasswordDialogRef.value?.open(row.id, row.username);
 }
 
 /**
@@ -417,7 +386,6 @@ function handleDelete(id?: string) {
         type: "warning",
       });
     } catch {
-      ElMessage.info("已取消删除");
       return;
     }
 

@@ -2,6 +2,10 @@
   min-width: 0;
 }
 
+.ff-log-timestamp {
+  white-space: nowrap;
+}
+
 .ff-log-filter-toggle__icon {
   transition: transform 0.2s ease;
 }

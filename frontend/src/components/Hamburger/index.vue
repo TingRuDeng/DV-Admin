@@ -10,8 +10,7 @@
     <AppIcon
       :name="isActive ? 'panel-left-close' : 'panel-left-open'"
       :class="['hamburger', hamburgerClass]"
-      :size="19"
-      :stroke-width="2"
+      :size="17"
     />
   </button>
 </template>

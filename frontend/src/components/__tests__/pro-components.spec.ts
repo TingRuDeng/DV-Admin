@@ -402,6 +402,10 @@ describe("pro components", () => {
     const queryActions = wrapper.find(".ff-management-toolbar__query-actions");
     expect(queryActions.exists()).toBe(true);
     expect(queryActions.findAll("button")).toHaveLength(2);
+    expect(queryActions.find(".ff-button-soft-primary").exists()).toBe(true);
+    expect(queryActions.find(".ff-management-toolbar__reset").classes()).toContain(
+      "ff-button-secondary"
+    );
 
     const trailingActions = wrapper.find(".ff-toolbar__actions");
     expect(trailingActions.exists()).toBe(true);

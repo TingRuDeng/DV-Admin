@@ -14,7 +14,7 @@
         :style="{ '--i': index }"
         @click="emit('navigate', item.path)"
       >
-        <AppIcon :name="item.icon || 'clock'" :size="15" :stroke-width="1.6" />
+        <AppIcon :name="item.icon || 'clock'" :size="15" />
         <span class="dashboard-pill__title">{{ item.title }}</span>
         <AppIcon name="arrow-up-right" :size="13" class="dashboard-pill__arrow" />
       </button>

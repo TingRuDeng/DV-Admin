@@ -93,31 +93,51 @@ html .ff-table .el-table__body tr.current-row > td.el-table__cell.el-table-fixed
 }
 
 .ff-table .el-button.is-link {
-  height: auto !important;
-  padding: 6px 10px !important;
+  height: 24px !important;
+  padding: 0 8px !important;
+  font-size: 12.5px !important;
   font-weight: 500 !important;
-  border-radius: var(--ff-radius-control) !important;
+  line-height: 22px !important;
+  border: 1px solid transparent !important;
+  border-radius: 6px !important;
   transition:
     color var(--ff-duration-fast) var(--ff-ease-standard),
-    background-color var(--ff-duration-fast) var(--ff-ease-standard) !important;
+    background-color var(--ff-duration-fast) var(--ff-ease-standard),
+    border-color var(--ff-duration-fast) var(--ff-ease-standard) !important;
 }
 
 .ff-table .el-button--primary.is-link {
-  color: var(--ff-color-text-regular) !important;
+  color: var(--el-color-primary) !important;
+  background-color: color-mix(in srgb, var(--el-color-primary) 7%, transparent) !important;
+  border-color: color-mix(in srgb, var(--el-color-primary) 18%, transparent) !important;
 }
 
 .ff-table .el-button--primary.is-link:hover {
   color: var(--el-color-primary) !important;
-  background-color: var(--ff-hover) !important;
+  text-decoration: none !important;
+  background-color: color-mix(in srgb, var(--el-color-primary) 15%, transparent) !important;
+  border-color: color-mix(in srgb, var(--el-color-primary) 34%, transparent) !important;
 }
 
 .ff-table .el-button--danger.is-link {
-  color: var(--ff-color-text-secondary) !important;
+  color: var(--ff-danger) !important;
+  background-color: color-mix(in srgb, var(--ff-danger) 7%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ff-danger) 20%, transparent) !important;
 }
 
 .ff-table .el-button--danger.is-link:hover {
   color: var(--ff-danger) !important;
-  background-color: color-mix(in srgb, var(--ff-danger) 10%, transparent) !important;
+  text-decoration: none !important;
+  background-color: color-mix(in srgb, var(--ff-danger) 15%, transparent) !important;
+  border-color: color-mix(in srgb, var(--ff-danger) 36%, transparent) !important;
+}
+
+// 标题链接保持纯文字外观，不套行操作微按钮底色
+.ff-table .ff-management-code-link.el-button.is-link {
+  height: auto !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border-color: transparent !important;
 }
 
 // 操作列自身处理按钮间距；普通数据列保持单行，避免 show-overflow-tooltip 省略失效

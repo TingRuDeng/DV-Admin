@@ -27,15 +27,29 @@
             v-if="onlyOneChild.meta"
             :icon="onlyOneChild.meta.icon || item.meta?.icon"
             :title="onlyOneChild.meta.title"
+            :show-icon="!isNest"
+            :weight="isMenuActive ? 'duotone' : 'regular'"
           />
         </AppLink>
       </el-menu-item>
     </template>
 
     <!--【非叶子节点】显示含多个子节点的父菜单，或始终显示的单子节点 -->
-    <el-sub-menu v-else :index="resolvePath(item.path)" :data-path="item.path" teleported>
+    <el-sub-menu
+      v-else
+      :index="resolvePath(item.path)"
+      :data-path="item.path"
+      :class="{ 'has-active-child': isMenuActive }"
+      teleported
+    >
       <template #title>
-        <MenuItemContent v-if="item.meta" :icon="item.meta.icon" :title="item.meta.title" />
+        <MenuItemContent
+          v-if="item.meta"
+          :icon="item.meta.icon"
+          :title="item.meta.title"
+          :show-icon="!isNest"
+          :weight="isMenuActive ? 'duotone' : 'regular'"
+        />
       </template>
 
       <MenuItem
@@ -58,7 +72,7 @@ defineOptions({
 });
 
 import path from "path-browserify";
-import { RouteRecordRaw } from "vue-router";
+import { RouteRecordRaw, useRoute } from "vue-router";
 
 import { isExternal } from "@/utils";
 
@@ -87,6 +101,8 @@ const props = defineProps({
     default: false,
   },
 });
+
+const route = useRoute();
 
 // 可见的唯一子节点
 const onlyOneChild = ref();
@@ -121,6 +137,29 @@ function hasOneShowingChild(children: RouteRecordRaw[] = [], parent: RouteRecord
   }
   return false;
 }
+
+const activePath = computed(() =>
+  typeof route.meta?.activeMenu === "string" && route.meta.activeMenu
+    ? route.meta.activeMenu
+    : route.path
+);
+
+// 当前一级项本身是激活页，或它包含激活的子路由时，图标使用 duotone。
+// 递归子组件的 basePath 已是当前节点完整路径，不能再拼接一次 item.path。
+const isMenuActive = computed(() => {
+  const candidates = [resolvePath("")];
+  if (onlyOneChild.value?.path) {
+    candidates.push(resolvePath(onlyOneChild.value.path));
+  }
+
+  return candidates
+    .filter((candidate): candidate is string => Boolean(candidate))
+    .some(
+      (resolved) =>
+        activePath.value === resolved ||
+        (resolved !== "/" && activePath.value.startsWith(`${resolved}/`))
+    );
+});
 
 /**
  * 获取完整路径，适配外部链接

@@ -2,7 +2,12 @@
   <div class="sidebar-logo-container" :class="{ collapse }">
     <router-link class="sidebar-logo-link" to="/" :aria-label="platformName">
       <span class="sidebar-logo-mark" aria-hidden="true">
-        <AppIcon name="command" :size="19" :stroke-width="2.2" />
+        <svg class="sidebar-logo-glyph" width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <rect x="1" y="1" width="16" height="16" rx="4" fill="currentColor" opacity="0.16" />
+          <rect x="4" y="4" width="4" height="4" rx="1" fill="currentColor" />
+          <rect x="10" y="4" width="4" height="4" rx="1" fill="currentColor" opacity="0.72" />
+          <rect x="4" y="10" width="10" height="4" rx="1" fill="currentColor" />
+        </svg>
       </span>
       <transition name="sidebar-logo-fade">
         <span v-if="!collapse" class="sidebar-title">{{ platformName }}</span>
@@ -15,8 +20,6 @@
 defineProps<{
   collapse: boolean;
 }>();
-
-import AppIcon from "@/components/AppIcon/index.vue";
 
 const platformName = import.meta.env.VITE_APP_TITLE || "DV-Admin";
 </script>
@@ -62,13 +65,16 @@ const platformName = import.meta.env.VITE_APP_TITLE || "DV-Admin";
   justify-content: center;
   width: 28px;
   height: 28px;
-  font-size: 12px;
-  font-weight: 700;
   color: var(--ff-on-iri);
-  letter-spacing: -0.02em;
   background: var(--ff-iri);
   border-radius: 8px;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.sidebar-logo-glyph {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 
 .sidebar-title {

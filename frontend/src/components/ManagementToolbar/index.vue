@@ -14,11 +14,11 @@
 
       <!-- 搜索/重置紧跟最后一个筛选项，不再和右侧页面动作挤在同一组 -->
       <el-form-item class="ff-management-toolbar__query-actions">
-        <el-button type="primary" class="ff-button-primary" @click="submitSearch">
+        <el-button type="primary" class="ff-button-soft-primary" @click="submitSearch">
           <template #icon><AppIcon name="search" :size="15" /></template>
           {{ submitText }}
         </el-button>
-        <el-button class="ff-management-toolbar__reset" @click="resetSearch">
+        <el-button class="ff-button-secondary ff-management-toolbar__reset" @click="resetSearch">
           <template #icon><AppIcon name="refresh" :size="15" /></template>
           {{ resetText }}
         </el-button>

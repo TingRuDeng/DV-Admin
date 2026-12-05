@@ -44,24 +44,6 @@
   margin-left: 0 !important;
 }
 
-// 重置降噪为轻量幽灵按钮，仍保留图标与可点击区域
-.ff-management-toolbar .ff-management-toolbar__reset.el-button {
-  --el-button-text-color: var(--ff-color-text-secondary);
-  --el-button-bg-color: transparent;
-  --el-button-border-color: transparent;
-  --el-button-hover-text-color: var(--ff-color-text-primary);
-  --el-button-hover-bg-color: var(--ff-hover);
-  --el-button-hover-border-color: transparent;
-  --el-button-active-text-color: var(--ff-color-text-primary);
-  --el-button-active-bg-color: var(--ff-press);
-  --el-button-active-border-color: transparent;
-
-  padding-right: 8px;
-  padding-left: 8px;
-  font-weight: 500;
-  box-shadow: none;
-}
-
 // 页面动作与更多下拉整体右对齐，贴在工具栏最右侧
 .ff-management-toolbar .ff-toolbar__actions {
   margin-left: auto;
@@ -229,17 +211,13 @@
 .ff-management-row-actions {
   display: flex;
   flex-wrap: nowrap;
-  gap: 2px;
+  gap: 6px;
   align-items: center;
   justify-content: flex-end;
 }
 
 .ff-management-row-actions .el-button {
   margin-left: 0 !important;
-}
-
-.ff-management-row-actions .el-button.is-link {
-  padding: 4px 6px !important;
 }
 
 @media (max-width: 900px) {
