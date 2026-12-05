@@ -160,7 +160,7 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
     await page.goto("/my-notice");
     const noticeRow = page.locator(".el-table__row", { hasText: noticeTitle });
     await expect(noticeRow).toBeVisible();
-    await expect(noticeRow.locator(".el-tag--success")).toHaveText("系统升级");
+    await expect(noticeRow.locator(".ff-type-tag")).toHaveText("系统升级");
     await expect(noticeRow.locator(".el-tag--warning")).toHaveText("中");
     await expect(noticeRow).not.toContainText("不应显示");
     await noticeRow.getByRole("button", { name: "查看" }).click();
@@ -334,14 +334,22 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
       .getByRole("button", { name: "重置密码", exact: true })
       .click();
     const resetDialog = page.getByRole("dialog", { name: "重置密码" });
-    await expect(resetDialog.locator("input")).toHaveAttribute("type", "password");
-    await resetDialog.locator("input").fill(lifecyclePassword);
+    const newPasswordField = resetDialog
+      .locator(".el-form-item", { hasText: "新密码" })
+      .locator("input");
+    const confirmPasswordField = resetDialog
+      .locator(".el-form-item", { hasText: "确认密码" })
+      .locator("input");
+    await expect(newPasswordField).toHaveAttribute("type", "password");
+    await expect(confirmPasswordField).toHaveAttribute("type", "password");
+    await newPasswordField.fill(lifecyclePassword);
+    await confirmPasswordField.fill(lifecyclePassword);
     const resetResponse = waitForApiResponse(
       page,
       `/api/v1/system/users/${createdUser.id}/password/reset/`,
       "PUT"
     );
-    await resetDialog.getByRole("button", { name: "确定", exact: true }).click();
+    await resetDialog.getByRole("button", { name: /确\s*定/ }).click();
     await resetResponse;
     await expect(page.getByText(/密码重置成功/).last()).toBeVisible();
     await expect(page.getByText(lifecyclePassword, { exact: true })).toHaveCount(0);
@@ -647,7 +655,7 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
 
     await loginWithRoutes(page, username, password, "/runtime-contract/menus");
     await expect(page).toHaveURL(/\/runtime-contract\/menus$/);
-    await expect(page.getByText("菜单数据", { exact: true })).toBeVisible();
+    await expect(page.locator(".ff-menu-page .ff-table")).toBeVisible();
     const adminToken = await readAccessToken(page);
 
     const catalogRow = menuTableRow(page, "契约目录");

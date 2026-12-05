@@ -249,17 +249,20 @@ test.describe("日志高级筛选", () => {
     await expect(page).toHaveURL(/\/system\/logs/);
 
     await page.getByRole("button", { name: /展开筛选/ }).click();
-    await expect(page.getByLabel("对象类型")).toBeVisible();
+    const objectTypeField = page
+      .locator(".el-form-item", { hasText: "对象类型" })
+      .getByRole("textbox");
+    await expect(objectTypeField).toBeVisible();
     await expect(page.locator(".el-form-item", { hasText: "操作时间" })).toBeVisible();
 
     await page.getByLabel("请求 ID").fill("audit-request-901");
-    await page.getByLabel("对象类型").fill("system.users");
+    await objectTypeField.fill("system.users");
     await page.getByRole("button", { name: "搜索", exact: true }).click();
     await expect.poll(() => state.seenRequestIds).toContain("audit-request-901");
 
     await page.getByRole("button", { name: "重置", exact: true }).click();
     await expect(page.getByLabel("请求 ID")).toHaveValue("");
-    await expect(page.getByLabel("对象类型")).toHaveValue("");
+    await expect(objectTypeField).toHaveValue("");
     await expect.poll(() => state.seenRequestIds.at(-1)).toBe("");
   });
 });

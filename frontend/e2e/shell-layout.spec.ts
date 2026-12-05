@@ -152,14 +152,14 @@ async function login(page: Page) {
   await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
   await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
-  await expect(page.getByText("用户数据")).toBeVisible();
+  await expect(page.locator(".ff-user-page .ff-table")).toBeVisible();
 }
 
 async function switchLayout(page: Page, layout: "left" | "top" | "mix" | "double") {
   await page.evaluate((value) => localStorage.setItem("vea:ui:layout", value), layout);
   await page.reload();
   await expect(page.locator(`.layout-${layout}`)).toBeVisible();
-  await expect(page.getByText("用户数据")).toBeVisible();
+  await expect(page.locator(".ff-user-page .ff-table")).toBeVisible();
 }
 
 async function focusWithKeyboard(page: Page, target: Locator) {
@@ -206,8 +206,8 @@ test.describe("现代化壳层 smoke", () => {
     await expect(userTag).toHaveAttribute("aria-current", "page");
     await expect(userTag).toHaveCSS("height", "30px");
     await expect(userTag).toHaveCSS("border-style", "solid");
-    await expect(tags).toHaveCSS("border-bottom-style", "none");
-    await expect(tags).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(tags).toHaveCSS("border-bottom-style", "solid");
+    await expect(tags).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(userTag).toHaveCSS("border-radius", "8px");
     await focusWithKeyboard(page, userTag);
     await expect(userTag).toBeFocused();
@@ -243,7 +243,7 @@ test.describe("现代化壳层 smoke", () => {
     await expect(userTag).toHaveCount(0);
 
     await page.goto("/system/users");
-    await expect(page.getByText("用户数据")).toBeVisible();
+    await expect(page.locator(".ff-user-page .ff-table")).toBeVisible();
 
     await switchLayout(page, "top");
     await expect(page.locator(".layout-top .el-menu--horizontal")).toBeVisible();
@@ -459,13 +459,13 @@ test.describe("现代化壳层 smoke", () => {
     await expect(page.locator(".layout-top .layout__mobile-menu")).not.toHaveAttribute(
       "aria-hidden"
     );
-    // 打开抽屉时 Logo 只显示图标，宽度不能跟着侧栏展开到 216px
+    // 打开抽屉时 Logo 只显示图标，宽度不能跟着侧栏展开到 208px
     expect(
       await settledCss(
         page.locator(".layout-top .layout__header-left .sidebar-logo-container"),
         "width"
       )
-    ).toBe("64px");
+    ).toBe("60px");
     await expect(page.getByRole("button", { name: "关闭导航" })).toBeVisible();
     await page.getByRole("button", { name: "关闭导航" }).click();
     await expect(page.locator(".layout-top .layout__mobile-menu")).toHaveClass(/collapsed/);
@@ -499,7 +499,7 @@ test.describe("现代化壳层 smoke", () => {
         page.locator(".layout-mix .layout__header-logo .sidebar-logo-container"),
         "width"
       )
-    ).toBe("64px");
+    ).toBe("60px");
     const sidebarToggle = mixSidebar.locator(".layout__sidebar-toggle button");
     await expect(sidebarToggle).toHaveAttribute("aria-label", "收起侧边导航");
     await expect

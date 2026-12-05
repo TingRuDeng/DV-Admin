@@ -344,7 +344,7 @@ test.describe("用户管理核心业务 smoke", () => {
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
     await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
-    await expect(page.getByText("用户数据")).toBeVisible();
+    await expect(page.locator(".ff-user-page .ff-table")).toBeVisible();
     await expect(page.getByText("admin_mock")).toBeVisible();
 
     await page.getByPlaceholder("用户名/昵称/手机号").fill("admin_mock");
@@ -402,7 +402,7 @@ test.describe("用户管理核心业务 smoke", () => {
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
     await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
-    await expect(page.getByText("用户数据")).toBeVisible();
+    await expect(page.locator(".ff-user-page .ff-table")).toBeVisible();
     await expect(page.getByText("admin_mock")).toBeVisible();
     await expect(page.getByRole("button", { name: "新增用户" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "更多" })).toHaveCount(0);
@@ -426,7 +426,7 @@ test.describe("用户管理核心业务 smoke", () => {
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
 
     await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
-    await expect(page.getByText("用户数据")).toBeVisible();
+    await expect(page.locator(".ff-user-page .ff-table")).toBeVisible();
     await expect(page.getByRole("button", { name: "更多" })).toBeVisible();
 
     await page.getByRole("button", { name: "更多" }).click();
@@ -456,7 +456,7 @@ test.describe("用户管理核心业务 smoke", () => {
     await page.getByLabel("用户名").fill("admin");
     await page.getByLabel("密码").fill("123456");
     await page.getByRole("button", { name: /登\s*录|Login/i }).click();
-    await expect(page.getByText("用户数据")).toBeVisible();
+    await expect(page.locator(".ff-user-page .ff-table")).toBeVisible();
 
     await page.locator(".ff-user-page .btn-next").click();
     await expect.poll(() => state.pageQueries.at(-1)?.pageNum).toBe("2");
