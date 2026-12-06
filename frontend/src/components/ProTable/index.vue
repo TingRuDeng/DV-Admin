@@ -22,7 +22,9 @@
         :row-key="rowKey"
         highlight-current-row
         class="ff-table"
+        :class="{ 'ff-table--sticky-x': enableStickyHorizontalScrollbar }"
         v-bind="$attrs"
+        :scrollbar-tabindex="resolvedScrollbarTabindex"
         @selection-change="handleSelectionChange"
       >
         <slot />
@@ -47,7 +49,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, useAttrs, watch } from "vue";
 import type { TableInstance } from "element-plus";
 import AppIcon from "@/components/AppIcon/index.vue";
 import DataPanel from "@/components/DataPanel/index.vue";
@@ -77,6 +79,8 @@ const props = withDefaults(
     immediate?: boolean;
     rowKey?: string | ((row: unknown) => string);
     showPagination?: boolean;
+    // 可选：无固定高度且非原生滚动条时，让横向滚动条吸底并可通过键盘聚焦
+    stickyHorizontalScrollbar?: boolean;
   }>(),
   {
     data: () => [],
@@ -88,6 +92,7 @@ const props = withDefaults(
     immediate: true,
     rowKey: "id",
     showPagination: true,
+    stickyHorizontalScrollbar: false,
   }
 );
 
@@ -121,6 +126,44 @@ const isRequestMode = computed(() => typeof props.request === "function");
 const loadingProxy = computed(() => (isRequestMode.value ? innerLoading.value : props.loading));
 const dataProxy = computed(() => (isRequestMode.value ? innerData.value : props.data));
 const totalProxy = computed(() => (isRequestMode.value ? innerTotal.value : props.total));
+
+const attrs = useAttrs();
+
+// 空字符串在模板里常被用来表示“开启”，因此只有 undefined 与 "" 不算固定高度。
+function hasAttrValue(value: unknown) {
+  return value !== undefined && value !== "";
+}
+
+const hasFixedHeight = computed(
+  () =>
+    hasAttrValue(attrs.height) || hasAttrValue(attrs["max-height"]) || hasAttrValue(attrs.maxHeight)
+);
+
+const usesNativeScrollbar = computed(() => {
+  const values = [attrs["native-scrollbar"], attrs.nativeScrollbar];
+  return values.some((value) => value === "" || Boolean(value));
+});
+
+const enableStickyHorizontalScrollbar = computed(
+  () =>
+    Boolean(props.stickyHorizontalScrollbar) &&
+    dataProxy.value.length > 0 &&
+    !hasFixedHeight.value &&
+    !usesNativeScrollbar.value
+);
+
+// 调用方显式传入时原样保留（含 kebab / camel 两种写法），否则仅在吸底启用时开放键盘焦点。
+const resolvedScrollbarTabindex = computed<string | number | undefined>(() => {
+  const kebabValue = attrs["scrollbar-tabindex"] as string | number | undefined;
+  const camelValue = attrs.scrollbarTabindex as string | number | undefined;
+  if (kebabValue !== undefined) {
+    return kebabValue;
+  }
+  if (camelValue !== undefined) {
+    return camelValue;
+  }
+  return enableStickyHorizontalScrollbar.value ? 0 : undefined;
+});
 
 const pageProxy = computed({
   get: () => (isRequestMode.value ? innerPage.value : props.page),

@@ -1,6 +1,12 @@
 <template>
   <FilterPanel>
-    <el-form ref="formRef" :model="model" v-bind="resolvedFormAttrs" class="ff-form ff-toolbar">
+    <el-form
+      ref="formRef"
+      :model="model"
+      v-bind="resolvedFormAttrs"
+      class="ff-form ff-toolbar"
+      @submit.prevent
+    >
       <slot />
 
       <el-form-item v-if="showActions" class="ff-toolbar__actions">

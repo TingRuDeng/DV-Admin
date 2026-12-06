@@ -92,6 +92,81 @@ html .ff-table .el-table__body tr.current-row > td.el-table__cell.el-table-fixed
   border-radius: 0;
 }
 
+// 可选吸底横向滚动条：仅无固定高度、非原生滚动条且有数据时启用。
+// overflow: clip 不会创建新的滚动容器，吸底轨道仍能相对视口粘住；作用域限定为直接子选择器，避免影响嵌套表格。
+.ff-table-wrap:has(
+  > .ff-table.el-table.ff-table--sticky-x.el-table--scrollable-x:not(.el-table--scrollable-y):not(
+      .is-scrolling-none
+    )
+) {
+  overflow: clip;
+}
+
+html
+  .ff-table.el-table.ff-table--sticky-x.el-table--scrollable-x:not(.el-table--scrollable-y):not(
+    .is-scrolling-none
+  ) {
+  overflow: clip;
+
+  > .el-table__inner-wrapper > .el-table__body-wrapper,
+  > .el-table__inner-wrapper > .el-table__body-wrapper > .el-scrollbar {
+    overflow: clip;
+  }
+
+  > .el-table__inner-wrapper > .el-table__body-wrapper > .el-scrollbar,
+  > .el-table__inner-wrapper > .el-table__body-wrapper > .el-scrollbar > .el-scrollbar__wrap {
+    height: auto;
+  }
+
+  > .el-table__inner-wrapper
+    > .el-table__body-wrapper
+    > .el-scrollbar
+    > .el-scrollbar__bar.is-horizontal:has(> .el-scrollbar__thumb[style*="width:"]) {
+    position: sticky;
+    inset-block: auto 0;
+    z-index: calc(var(--el-table-index, 1) + 2);
+    display: block !important;
+    height: 16px;
+    padding-block: 3px;
+    margin-inline: 2px;
+    background-color: var(--ff-control-surface);
+    border-top: 1px solid var(--ff-line);
+    border-radius: 0;
+    opacity: 1 !important;
+    transition: none !important;
+  }
+
+  > .el-table__inner-wrapper
+    > .el-table__body-wrapper
+    > .el-scrollbar
+    > .el-scrollbar__bar.is-horizontal
+    > .el-scrollbar__thumb {
+    background-color: var(--ff-color-text-secondary);
+  }
+
+  > .el-table__inner-wrapper
+    > .el-table__body-wrapper
+    > .el-scrollbar
+    > .el-scrollbar__bar.is-horizontal
+    > .el-scrollbar__thumb:hover,
+  > .el-table__inner-wrapper
+    > .el-table__body-wrapper
+    > .el-scrollbar
+    > .el-scrollbar__bar.is-horizontal
+    > .el-scrollbar__thumb:active {
+    background-color: var(--ff-color-text-primary);
+  }
+
+  > .el-table__inner-wrapper
+    > .el-table__body-wrapper
+    > .el-scrollbar
+    > .el-scrollbar__wrap:focus-visible
+    ~ .el-scrollbar__bar.is-horizontal:has(> .el-scrollbar__thumb[style*="width:"]) {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: -2px;
+  }
+}
+
 .ff-table .el-button.is-link {
   height: 24px !important;
   padding: 0 8px !important;

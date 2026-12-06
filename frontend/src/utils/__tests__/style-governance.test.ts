@@ -177,6 +177,39 @@ describe("style governance entrypoint", () => {
 
     expect(tableSkinSource).not.toContain(".minimal-table");
   });
+
+  it("keeps the sticky horizontal scrollbar scoped, tokenized, and keyboard accessible", () => {
+    const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
+    const stickySelector =
+      css.match(
+        /([^{}]*:has\([^{}]*\[style\*="width:"\][^{}]*\))\s*\{\s*position:\s*sticky/
+      )?.[1] ?? "";
+
+    expect(stickySelector).toContain(".ff-table--sticky-x");
+    expect(stickySelector).toContain(
+      "> .el-table__inner-wrapper > .el-table__body-wrapper > .el-scrollbar"
+    );
+
+    const stickyTableRule =
+      css.match(/html\s+\.ff-table\.el-table\.ff-table--sticky-x[\s\S]*?\{[\s\S]*?\}/)?.[0] ?? "";
+    const stickyWrapRule =
+      css.match(/\.ff-table-wrap:has\([\s\S]*?\.ff-table--sticky-x[\s\S]*?\)\s*\{[^}]*\}/)?.[0] ??
+      "";
+
+    expect(stickyTableRule).toContain("overflow: clip");
+    expect(stickyWrapRule).toContain("overflow: clip");
+    expect(stickyWrapRule).toContain("> .ff-table.el-table.ff-table--sticky-x");
+    expect(stickyWrapRule).toContain(".el-table--scrollable-x");
+    expect(css).toContain("overflow: clip");
+    expect(css).toMatch(/display:\s*block\s*!important/);
+    expect(css).toContain("height: 16px");
+    expect(css).toContain("background-color: var(--ff-control-surface)");
+    expect(css).toContain("border-top: 1px solid var(--ff-line)");
+    expect(css).toContain("background-color: var(--ff-color-text-secondary)");
+    expect(css).toContain("background-color: var(--ff-color-text-primary)");
+    expect(css).toContain("outline: 2px solid var(--el-color-primary)");
+    expect(css).not.toContain("--ff-color-bg-panel-muted");
+  });
 });
 
 describe("liquid chrome visual system governance", () => {
