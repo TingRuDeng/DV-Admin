@@ -275,23 +275,37 @@ describe("NoticeFormDrawer user selector", () => {
     expect(optionLabels(userSelect(wrapper))).toEqual(["张三", "李四", "用户 99"]);
   });
 
-  it("restores candidates in one Escape with a real ElSelect", async () => {
+  it("closes the select and resets previousQuery after one Escape", async () => {
     const wrapper = mountDrawer({ realSelect: true });
     await wrapper.vm.openEdit("5");
     await flushPromises();
 
     const select = realUserSelect(wrapper);
     const input = select.find("input");
-    await input.setValue("nobody");
+    await input.setValue("z");
     await nextTick();
     await flushPromises();
-    expect(renderedDropdownTexts()).not.toContain("张三");
+    expect(renderedDropdownTexts()).toContain("张三");
+    expect(renderedDropdownTexts()).not.toContain("李四");
 
     await input.trigger("keydown", { key: "Escape" });
     await nextTick();
     await flushPromises();
 
     expect((input.element as HTMLInputElement).value).toBe("");
+    expect(input.attributes("aria-expanded")).toBe("false");
+    expect(wrapper.findComponent(ProFormDrawerStub).props("modelValue")).toBe(true);
+
+    await input.trigger("click");
+    await nextTick();
+    await flushPromises();
+    expect(renderedDropdownTexts()).toContain("李四");
+
+    await input.setValue("z");
+    await nextTick();
+    await flushPromises();
     expect(renderedDropdownTexts()).toContain("张三");
+    expect(renderedDropdownTexts()).not.toContain("李四");
+    expect(renderedDropdownTexts()).not.toContain("用户 99");
   });
 });

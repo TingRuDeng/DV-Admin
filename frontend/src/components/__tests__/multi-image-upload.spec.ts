@@ -1,9 +1,11 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
+import { AxiosError, type AxiosResponse } from "axios";
 import { ElImageViewer } from "element-plus";
 import type { UploadFile, UploadRequestOptions } from "element-plus";
 import FileAPI, { type FileInfo } from "@/api/file-api";
+import httpRequest from "@/utils/request";
 import MultiImageUpload from "../Upload/MultiImageUpload.vue";
 
 type UploadedImageFile = UploadFile & { path?: string };
@@ -63,6 +65,8 @@ const messageMock = {
 
 let revokeObjectURL: ReturnType<typeof vi.fn>;
 let originalRevokeDescriptor: PropertyDescriptor | undefined;
+let originalAdapter: typeof httpRequest.defaults.adapter;
+let consoleError: ReturnType<typeof vi.spyOn>;
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -177,6 +181,22 @@ function fileInfo(name: string, path = `files/1/${name}`): FileInfo {
   return { name, url: `https://cdn.example.com/${name}`, path };
 }
 
+function installFailingDeleteAdapter() {
+  let calls = 0;
+  httpRequest.defaults.adapter = async (config) => {
+    calls += 1;
+    const failedResponse: AxiosResponse = {
+      data: { code: 50000, message: "删除失败" },
+      status: 500,
+      statusText: "Internal Server Error",
+      headers: {},
+      config,
+    };
+    throw new AxiosError("删除失败", "ERR_BAD_RESPONSE", config, undefined, failedResponse);
+  };
+  return { calls: () => calls };
+}
+
 async function completeUpload(
   wrapper: ReturnType<typeof mountUpload>["wrapper"],
   file: UploadFile,
@@ -195,6 +215,9 @@ describe("MultiImageUpload", () => {
     Object.values(messageMock).forEach((fn) => fn.mockReset());
     vi.stubGlobal("ElMessage", messageMock);
 
+    consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    originalAdapter = httpRequest.defaults.adapter;
+
     revokeObjectURL = vi.fn();
     originalRevokeDescriptor = Object.getOwnPropertyDescriptor(URL, "revokeObjectURL");
     Object.defineProperty(URL, "revokeObjectURL", {
@@ -205,6 +228,7 @@ describe("MultiImageUpload", () => {
   });
 
   afterEach(() => {
+    httpRequest.defaults.adapter = originalAdapter;
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     if (originalRevokeDescriptor) {
@@ -273,7 +297,7 @@ describe("MultiImageUpload", () => {
 
     await clickRemove(wrapper, fileB.uid);
     await flushPromises();
-    expect(FileAPI.delete).toHaveBeenCalledWith(infoB.path);
+    expect(FileAPI.delete).toHaveBeenCalledWith(infoB.path, { skipErrorMessage: true });
     expect(getValue()).toEqual([]);
 
     deferredA.resolve(infoA);
@@ -301,7 +325,7 @@ describe("MultiImageUpload", () => {
     await flushPromises();
 
     expect(FileAPI.delete).toHaveBeenCalledTimes(1);
-    expect(FileAPI.delete).toHaveBeenCalledWith(infoA.path);
+    expect(FileAPI.delete).toHaveBeenCalledWith(infoA.path, { skipErrorMessage: true });
     expect(getValue()).toEqual([]);
     expect(messageMock.success).not.toHaveBeenCalled();
     expect(messageMock.error).toHaveBeenCalledWith(expect.stringContaining("cleanup failed"));
@@ -389,7 +413,7 @@ describe("MultiImageUpload", () => {
     expect(result).toBe(false);
     await flushPromises();
 
-    expect(FileAPI.delete).toHaveBeenCalledWith(infoA.path);
+    expect(FileAPI.delete).toHaveBeenCalledWith(infoA.path, { skipErrorMessage: true });
     expect(getValue()).toEqual([]);
   });
 
@@ -475,7 +499,7 @@ describe("MultiImageUpload", () => {
     await flushPromises();
 
     expect(FileAPI.delete).toHaveBeenCalledTimes(1);
-    expect(FileAPI.delete).toHaveBeenCalledWith(lateInfo.path);
+    expect(FileAPI.delete).toHaveBeenCalledWith(lateInfo.path, { skipErrorMessage: true });
     expect(messageMock.error).not.toHaveBeenCalled();
   });
 
@@ -538,5 +562,67 @@ describe("MultiImageUpload", () => {
     await flushPromises();
     expect(wrapper.findComponent(ElImageViewer).exists()).toBe(false);
     wrapper.unmount();
+  });
+
+  it("suppresses the global message when unmounted orphan cleanup delete fails", async () => {
+    vi.mocked(FileAPI.delete).mockRestore();
+    const adapter = installFailingDeleteAdapter();
+    const { wrapper } = mountUpload();
+    const lateFile = makeUploadFile(191, "orphan.png");
+    const lateInfo = fileInfo("orphan.png");
+    const lateDeferred = deferred<FileInfo>();
+    vi.mocked(FileAPI.upload).mockReturnValue(lateDeferred.promise);
+
+    await setFiles(wrapper, [lateFile]);
+    const lateRequest = requestUpload(wrapper, lateFile);
+    wrapper.unmount();
+    lateDeferred.resolve(lateInfo);
+    await lateRequest;
+    await flushPromises();
+
+    expect(adapter.calls()).toBe(1);
+    expect(messageMock.error).not.toHaveBeenCalled();
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  it("shows one message when mounted cancelled cleanup delete fails", async () => {
+    vi.mocked(FileAPI.delete).mockRestore();
+    const adapter = installFailingDeleteAdapter();
+    const { wrapper } = mountUpload();
+    const file = makeUploadFile(192, "cancelled.png");
+    const info = fileInfo("cancelled.png");
+    const uploadDeferred = deferred<FileInfo>();
+    vi.mocked(FileAPI.upload).mockReturnValue(uploadDeferred.promise);
+
+    await setFiles(wrapper, [file]);
+    const request = requestUpload(wrapper, file);
+    await clickRemove(wrapper, file.uid);
+    uploadDeferred.resolve(info);
+    await request;
+    await flushPromises();
+
+    expect(adapter.calls()).toBe(1);
+    expect(messageMock.error).toHaveBeenCalledTimes(1);
+    expect(messageMock.error).toHaveBeenCalledWith(expect.stringContaining("清理已取消上传失败"));
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  it("shows one message when a mounted delete fails through the interceptor", async () => {
+    const { wrapper } = mountUpload();
+    const file = makeUploadFile(193, "delete.png");
+    const info = fileInfo("delete.png");
+    vi.mocked(FileAPI.upload).mockResolvedValue(info);
+    await setFiles(wrapper, [file]);
+    await completeUpload(wrapper, file, info);
+
+    vi.mocked(FileAPI.delete).mockRestore();
+    const adapter = installFailingDeleteAdapter();
+    await clickRemove(wrapper, file.uid);
+    await flushPromises();
+
+    expect(adapter.calls()).toBe(1);
+    expect(messageMock.error).toHaveBeenCalledTimes(1);
+    expect(messageMock.error).toHaveBeenCalledWith(expect.stringContaining("删除失败"));
+    expect(consoleError).toHaveBeenCalled();
   });
 });

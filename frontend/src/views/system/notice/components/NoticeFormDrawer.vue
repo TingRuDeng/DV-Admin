@@ -43,6 +43,7 @@
     </el-form-item>
     <el-form-item v-if="formData.targetType == 2" label="指定用户" prop="targetUserIds">
       <el-select
+        ref="userSelectRef"
         v-model="formData.targetUserIds"
         multiple
         filterable
@@ -67,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import type { FormRules } from "element-plus";
+import type { ElSelect, FormRules } from "element-plus";
 import ProFormDrawer from "@/components/ProFormDrawer/index.vue";
 import NoticeAPI, { type NoticeForm } from "@/api/system/notice-api";
 import UserAPI, { type UserOption } from "@/api/system/user-api";
@@ -79,6 +80,7 @@ const emit = defineEmits<{
 }>();
 
 const noticeFormRef = ref<InstanceType<typeof ProFormDrawer> | null>(null);
+const userSelectRef = ref<InstanceType<typeof ElSelect> | null>(null);
 const formLoading = ref(false);
 const userOptions = ref<UserOption[]>([]);
 const userFilterQuery = ref("");
@@ -167,9 +169,13 @@ function handleUserVisibleChange(visible: boolean) {
 }
 
 function handleUserSelectKeydown(event: KeyboardEvent) {
-  if (event.key === "Escape") {
-    userFilterQuery.value = "";
+  if (event.key !== "Escape") {
+    return;
   }
+  event.preventDefault();
+  event.stopPropagation();
+  userFilterQuery.value = "";
+  userSelectRef.value?.blur();
 }
 
 async function openCreate() {

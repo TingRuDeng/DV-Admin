@@ -204,7 +204,7 @@ async function deleteRemoteFile(file: UploadedImageFile) {
   const filePath = file.path as string;
   pendingDeleteUids.add(uid);
   try {
-    await FileAPI.delete(filePath);
+    await FileAPI.delete(filePath, { skipErrorMessage: true });
     removeFileByUid(uid);
     syncModelValueFromCompletedFiles();
   } catch (error) {
@@ -295,7 +295,7 @@ function cleanupCancelledUpload(uid: number, filePath?: string) {
   if (!filePath) {
     return;
   }
-  FileAPI.delete(filePath).catch((error) => {
+  FileAPI.delete(filePath, { skipErrorMessage: true }).catch((error) => {
     if (!isUnmounted) {
       ElMessage.error("清理已取消上传失败: " + getUploadErrorMessage(error));
     }

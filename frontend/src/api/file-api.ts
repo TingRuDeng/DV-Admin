@@ -35,11 +35,12 @@ const FileAPI = {
   },
 
   /** 删除文件 */
-  delete(filePath: string) {
+  delete(filePath: string, options?: { skipErrorMessage?: boolean }) {
     return request({
       url: "/api/v1/files/",
       method: "delete",
       params: { filePath },
+      skipErrorMessage: options?.skipErrorMessage,
     });
   },
 

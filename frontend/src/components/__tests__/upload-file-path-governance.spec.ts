@@ -10,8 +10,11 @@ describe("upload file path governance", () => {
   it("keeps the file API contract tied to backend relative path", () => {
     const source = readSource("src/api/file-api.ts");
 
-    expect(source).toMatch(/delete\(filePath:\s*string\)/);
+    expect(source).toMatch(
+      /delete\(\s*filePath:\s*string,\s*options\?:\s*\{\s*skipErrorMessage\?:\s*boolean;?\s*\}\s*\)/
+    );
     expect(source).not.toContain("delete(filePath?: string)");
+    expect(source).not.toMatch(/delete\(\s*filePath\?/);
     expect(source).toMatch(/export interface FileInfo\s*{[\s\S]*path:\s*string;/);
   });
 
@@ -36,7 +39,10 @@ describe("upload file path governance", () => {
     expect(source).toContain("item.uid === uploadFile.uid");
     expect(source).toContain("targetFile.path = fileInfo.path");
     expect(source).toContain("const filePath = file.path as string");
-    expect(source).toContain("FileAPI.delete(filePath)");
+    expect(source.match(/FileAPI\.delete\(filePath, \{ skipErrorMessage: true \}\)/g)).toHaveLength(
+      2
+    );
+    expect(source).not.toContain("FileAPI.delete(imageUrl)");
     expect(source).toContain(':before-remove="handleBeforeRemove"');
   });
 });
