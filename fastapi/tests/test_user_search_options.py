@@ -102,6 +102,18 @@ def test_search_terms_are_combined_with_and(auth_client, pinyin_user):
     assert "employee017" not in _search_usernames(auth_client, "employee017 lisi")
 
 
+def test_search_normalizes_full_width_comma(auth_client, pinyin_user):
+    response = auth_client.get(
+        "/api/v1/system/users/",
+        params={"search": "employee017，zhangsan", "pageSize": 100},
+    )
+
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["total"] == 1
+    assert [item["id"] for item in data["list"]] == [pinyin_user.id]
+
+
 def test_options_return_complete_user_option_shape(
     auth_client,
     pinyin_user,

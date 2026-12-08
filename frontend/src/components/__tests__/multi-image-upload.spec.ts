@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
+import { ElImageViewer } from "element-plus";
 import type { UploadFile, UploadRequestOptions } from "element-plus";
 import FileAPI, { type FileInfo } from "@/api/file-api";
 import MultiImageUpload from "../Upload/MultiImageUpload.vue";
@@ -73,7 +74,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function mountUpload(initial: string[] = []) {
+function mountUpload(initial: string[] = [], { realViewer = false } = {}) {
   const Host = defineComponent({
     components: { MultiImageUpload },
     setup() {
@@ -86,9 +87,10 @@ function mountUpload(initial: string[] = []) {
     global: {
       stubs: {
         "el-upload": ElUploadStub,
-        "el-image-viewer": ElImageViewerStub,
+        ...(realViewer ? {} : { "el-image-viewer": ElImageViewerStub }),
         AppIcon: true,
       },
+      components: realViewer ? { ElImageViewer } : {},
     },
   });
   return {
@@ -234,6 +236,9 @@ describe("MultiImageUpload", () => {
     emitSuccess(wrapper, infoB, fileB);
     await nextTick();
     expect(getValue()).toEqual([infoB.url]);
+    expect(FileAPI.upload).toHaveBeenCalledWith(expect.any(FormData), undefined, {
+      skipErrorMessage: true,
+    });
 
     deferredA.resolve(infoA);
     await requestA;
@@ -445,6 +450,7 @@ describe("MultiImageUpload", () => {
     emitError(failureWrapper, new Error("upload failed"), failureFile);
     await nextTick();
     expect(revokeObjectURL).toHaveBeenCalledWith(failureFile.url);
+    expect(messageMock.error).toHaveBeenCalledTimes(1);
     expect(messageMock.error).toHaveBeenCalledWith("上传失败: upload failed");
     failureWrapper.unmount();
 
@@ -457,6 +463,7 @@ describe("MultiImageUpload", () => {
     vi.mocked(FileAPI.upload).mockReturnValue(lateDeferred.promise);
     vi.mocked(FileAPI.delete).mockResolvedValue(true as never);
     await setFiles(unmountWrapper, [lateFile]);
+    const lateOnSuccess = uploadProps(unmountWrapper).onSuccess;
     const lateRequest = requestUpload(unmountWrapper, lateFile);
     unmountWrapper.unmount();
     expect(revokeObjectURL).toHaveBeenCalledWith(lateFile.url);
@@ -464,7 +471,72 @@ describe("MultiImageUpload", () => {
     lateDeferred.resolve(lateInfo);
     await lateRequest;
     await flushPromises();
+    lateOnSuccess(lateInfo, lateFile);
+    await flushPromises();
+
+    expect(FileAPI.delete).toHaveBeenCalledTimes(1);
     expect(FileAPI.delete).toHaveBeenCalledWith(lateInfo.path);
     expect(messageMock.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps the previewed image stable when earlier uploads complete", async () => {
+    const { wrapper, getValue } = mountUpload([], { realViewer: true });
+    const fileA = makeUploadFile(181, "a.png");
+    const fileB = makeUploadFile(182, "b.png");
+    const fileC = makeUploadFile(183, "c.png");
+    const infoA = fileInfo("a.png");
+    const infoB = fileInfo("b.png");
+    const infoC = fileInfo("c.png");
+    const deferredA = deferred<FileInfo>();
+    const deferredB = deferred<FileInfo>();
+    vi.mocked(FileAPI.upload)
+      .mockReturnValueOnce(deferredA.promise)
+      .mockReturnValueOnce(deferredB.promise)
+      .mockResolvedValueOnce(infoC);
+    vi.mocked(FileAPI.delete).mockResolvedValue(true as never);
+
+    await setFiles(wrapper, [fileA]);
+    const requestA = requestUpload(wrapper, fileA);
+    await appendFile(wrapper, fileB);
+    const requestB = requestUpload(wrapper, fileB);
+
+    deferredB.resolve(infoB);
+    await requestB;
+    emitSuccess(wrapper, infoB, fileB);
+    await flushPromises();
+
+    await clickPreview(wrapper, fileB.uid);
+    await flushPromises();
+    const viewer = wrapper.findComponent(ElImageViewer);
+    expect(viewer.exists()).toBe(true);
+    const currentViewerImage = () => wrapper.find(".el-image-viewer__img").attributes("src");
+    expect(currentViewerImage()).toBe(infoB.url);
+
+    deferredA.resolve(infoA);
+    await requestA;
+    emitSuccess(wrapper, infoA, fileA);
+    await flushPromises();
+    expect(getValue()).toEqual([infoA.url, infoB.url]);
+    expect(currentViewerImage()).toBe(infoB.url);
+
+    await wrapper.find(".el-image-viewer__prev").trigger("click");
+    await flushPromises();
+    expect(currentViewerImage()).toBe(infoA.url);
+
+    await appendFile(wrapper, fileC);
+    await completeUpload(wrapper, fileC, infoC);
+    await flushPromises();
+    expect(getValue()).toEqual([infoA.url, infoB.url, infoC.url]);
+    expect(currentViewerImage()).toBe(infoA.url);
+
+    await clickRemove(wrapper, fileB.uid);
+    await flushPromises();
+    expect(getValue()).toEqual([infoA.url, infoC.url]);
+    expect(currentViewerImage()).toBe(infoA.url);
+
+    await clickRemove(wrapper, fileA.uid);
+    await flushPromises();
+    expect(wrapper.findComponent(ElImageViewer).exists()).toBe(false);
+    wrapper.unmount();
   });
 });

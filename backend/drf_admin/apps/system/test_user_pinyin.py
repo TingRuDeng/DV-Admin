@@ -1,14 +1,20 @@
 """员工姓名拼音派生、持久化与迁移回填。"""
 import importlib
 import json
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
 from django.apps import apps as django_apps
+from django.core.cache import cache
+from django.core.management import call_command
 from django.test import TestCase
+from rest_framework import status
+from rest_framework.test import APIClient
 
 from drf_admin.apps.system.models import Users
 from drf_admin.apps.system.services.pinyin import MAX_VARIANTS, build_user_pinyin
+from drf_admin.apps.system.test_helpers import create_admin_user
 
 INIT_DATA_PATH = Path(__file__).resolve().parents[3] / "init_data.json"
 
@@ -132,3 +138,50 @@ class InitDataPinyinTests(TestCase):
                     (item["fields"]["name_pinyin"], item["fields"]["name_pinyin_initials"]),
                     expected,
                 )
+
+
+class UserPinyinLoaddataTests(TestCase):
+    def test_loaddata_backfills_missing_pinyin_columns(self):
+        fixture = [
+            {
+                "model": "system.users",
+                "pk": 9901,
+                "fields": {
+                    "password": "legacy-password-hash",
+                    "last_login": None,
+                    "is_superuser": False,
+                    "username": "legacy_fixture_user",
+                    "first_name": "",
+                    "last_name": "",
+                    "email": "",
+                    "is_staff": False,
+                    "date_joined": "2026-07-25T12:00:00Z",
+                    "name": "张三",
+                    "mobile": None,
+                    "image": "avatar/default.png",
+                    "dept": None,
+                    "gender": 0,
+                    "is_active": 1,
+                    "groups": [],
+                    "user_permissions": [],
+                    "roles": [],
+                },
+            }
+        ]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            fixture_path = Path(temp_dir) / "legacy_users.json"
+            fixture_path.write_text(json.dumps(fixture, ensure_ascii=False), encoding="utf-8")
+            call_command("loaddata", str(fixture_path), verbosity=0)
+
+        user = Users.objects.get(username="legacy_fixture_user")
+        self.assertEqual(user.name_pinyin, build_user_pinyin("张三")[0])
+        self.assertEqual(user.name_pinyin_initials, build_user_pinyin("张三")[1])
+
+        cache.clear()
+        client = APIClient()
+        client.force_authenticate(user=create_admin_user())
+        response = client.get("/api/v1/system/users/", {"search": "zhangsan"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data["data"]
+        self.assertEqual(data["total"], 1)
+        self.assertEqual([item["id"] for item in data["list"]], [user.id])

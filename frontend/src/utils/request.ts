@@ -7,6 +7,13 @@ import { authConfig } from "@/settings";
 import { normalizeApiErrorEnvelope } from "@/utils/api-error";
 import { createLogger } from "@/utils/logger";
 
+declare module "axios" {
+  export interface AxiosRequestConfig {
+    /** 为 true 时由调用方自行展示错误，拦截器只记录并拒绝。 */
+    skipErrorMessage?: boolean;
+  }
+}
+
 // 初始化token刷新组合式函数
 const { refreshTokenAndRetry } = useTokenRefresh();
 
@@ -76,7 +83,9 @@ function handleBusinessResponse(response: AxiosResponse<ApiResponse<unknown>>) {
 
   // 业务错误
   const errorEnvelope = normalizeApiErrorEnvelope(response.data, "系统出错");
-  ElMessage.error(errorEnvelope.message);
+  if (!response.config.skipErrorMessage) {
+    ElMessage.error(errorEnvelope.message);
+  }
   return Promise.reject(new Error(errorEnvelope.message));
 }
 
@@ -93,7 +102,9 @@ httpRequest.interceptors.response.use(
 
     // 网络错误或服务器无响应
     if (!response) {
-      ElMessage.error("网络连接失败，请检查网络设置");
+      if (!config?.skipErrorMessage) {
+        ElMessage.error("网络连接失败，请检查网络设置");
+      }
       return Promise.reject(error);
     }
 
@@ -125,7 +136,9 @@ httpRequest.interceptors.response.use(
 
       default: {
         requestLogger.error("响应业务错误:", response.data);
-        ElMessage.error(errorEnvelope.message);
+        if (!config?.skipErrorMessage) {
+          ElMessage.error(errorEnvelope.message);
+        }
         const httpError = new Error(errorEnvelope.message) as Error & {
           status?: number;
           response?: unknown;

@@ -35,6 +35,16 @@ class UserSearchPinyinTestCase(TestCase):
     def test_search_terms_are_combined_with_and(self):
         self.assertIn("employee017", self._search_usernames("employee017 zhangsan"))
         self.assertNotIn("employee017", self._search_usernames("employee017 lisi"))
+    def test_search_normalizes_full_width_comma(self):
+        response = self.client.get(
+            "/api/v1/system/users/",
+            {"search": "employee017，zhangsan"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.data["data"]
+        self.assertEqual(data["total"], 1)
+        self.assertEqual([item["id"] for item in data["list"]], [self.user.id])
 
 
 class UserOptionsContractTestCase(TestCase):

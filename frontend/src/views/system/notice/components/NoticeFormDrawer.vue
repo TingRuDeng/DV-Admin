@@ -50,6 +50,7 @@
         placeholder="请选择指定用户"
         class="w-full"
         @visible-change="handleUserVisibleChange"
+        @keydown.capture="handleUserSelectKeydown"
       >
         <el-option
           v-for="item in filteredUserOptions"
@@ -85,6 +86,8 @@ const filteredUserOptions = computed(() =>
   filterUserOptions(userOptions.value, userFilterQuery.value)
 );
 
+let loadSeq = 0;
+
 const dialogState = reactive({
   title: "新增公告",
   visible: false,
@@ -115,6 +118,8 @@ const rules: FormRules = {
 };
 
 function resetFormData() {
+  loadSeq += 1;
+  userOptions.value = [];
   userFilterQuery.value = "";
   Object.assign(formData, {
     id: undefined,
@@ -132,10 +137,13 @@ function normalizeUserIds(value: NoticeForm["targetUserIds"]): number[] {
   return rawIds.map((id) => Number(id)).filter((id) => Number.isFinite(id));
 }
 
-async function loadUserOptions() {
+async function loadUserOptions(preservedIds: number[] = [], seq = loadSeq) {
   const options = await UserAPI.getOptions();
+  if (seq !== loadSeq) {
+    return;
+  }
   const knownIds = new Set(options.map((item) => String(item.id)));
-  const missingOptions = normalizeUserIds(formData.targetUserIds)
+  const missingOptions = preservedIds
     .filter((id) => !knownIds.has(String(id)))
     .map((id) => ({
       id,
@@ -158,22 +166,33 @@ function handleUserVisibleChange(visible: boolean) {
   }
 }
 
+function handleUserSelectKeydown(event: KeyboardEvent) {
+  if (event.key === "Escape") {
+    userFilterQuery.value = "";
+  }
+}
+
 async function openCreate() {
   resetFormData();
   dialogState.title = "新增公告";
   dialogState.visible = true;
-  await loadUserOptions();
+  await loadUserOptions([]);
 }
 
 async function openEdit(id: string) {
   resetFormData();
+  const seq = loadSeq;
   dialogState.title = "修改公告";
   dialogState.visible = true;
   const data = await NoticeAPI.getFormData(id);
+  if (seq !== loadSeq) {
+    return;
+  }
+  const targetUserIds = normalizeUserIds(data.targetUserIds);
   Object.assign(formData, data, {
-    targetUserIds: normalizeUserIds(data.targetUserIds),
+    targetUserIds,
   });
-  await loadUserOptions();
+  await loadUserOptions(targetUserIds, seq);
 }
 
 function handleClose() {

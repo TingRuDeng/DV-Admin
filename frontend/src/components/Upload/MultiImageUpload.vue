@@ -33,14 +33,17 @@
 
   <el-image-viewer
     v-if="previewVisible"
+    ref="imageViewerRef"
     :zoom-rate="1.2"
     :initial-index="previewImageIndex"
     :url-list="previewImageUrls"
     @close="handlePreviewClose"
+    @switch="handlePreviewSwitch"
   />
 </template>
 <script setup lang="ts">
 import AppIcon from "@/components/AppIcon/index.vue";
+import { nextTick } from "vue";
 import { genFileId } from "element-plus";
 import type { UploadFile, UploadRawFile, UploadRequestOptions, UploadUserFile } from "element-plus";
 import FileAPI, { FileInfo } from "@/api/file-api";
@@ -97,6 +100,7 @@ const fileList = ref<UploadedImageFile[]>([]);
 const previewVisible = ref(false);
 const previewImageIndex = ref(0);
 const previewFileUid = ref<number | null>(null);
+const imageViewerRef = ref<{ setActiveItem?: (index: number) => void } | null>(null);
 
 // 上传中的 uid 与已取消的 uid 分开跟踪，迟到回调据此决定是否复活条目。
 const uploadingUids = new Set<number>();
@@ -282,9 +286,12 @@ function handleBeforeUpload(file: UploadRawFile) {
   return true;
 }
 
-function cleanupCancelledUpload(uid: number, filePath?: string) {
+function clearUploadTracking(uid: number) {
   uploadingUids.delete(uid);
   cancelledUids.delete(uid);
+}
+
+function cleanupCancelledUpload(uid: number, filePath?: string) {
   if (!filePath) {
     return;
   }
@@ -312,20 +319,20 @@ function handleUpload(options: UploadRequestOptions) {
       formData.append(key, props.data[key]);
     });
 
-    FileAPI.upload(formData)
+    FileAPI.upload(formData, undefined, { skipErrorMessage: true })
       .then((data) => {
         if (cancelledUids.has(uid) || isUnmounted) {
           cleanupCancelledUpload(uid, data.path);
           resolve(data);
+          queueMicrotask(() => clearUploadTracking(uid));
           return;
         }
         resolve(data);
       })
       .catch((error) => {
         if (cancelledUids.has(uid) || isUnmounted) {
-          uploadingUids.delete(uid);
-          cancelledUids.delete(uid);
           reject(error);
+          queueMicrotask(() => clearUploadTracking(uid));
           return;
         }
         reject(error);
@@ -345,13 +352,14 @@ function handleExceed() {
  */
 const handleSuccess = (fileInfo: FileInfo, uploadFile: UploadFile) => {
   const uid = uploadFile.uid;
-  if (cancelledUids.has(uid) || isUnmounted) {
-    cleanupCancelledUpload(uid, fileInfo.path);
+  if (isUnmounted || cancelledUids.has(uid)) {
+    clearUploadTracking(uid);
     return;
   }
 
   const targetFile = fileList.value.find((item) => item.uid === uploadFile.uid);
   if (!targetFile) {
+    uploadingUids.delete(uid);
     return;
   }
 
@@ -369,11 +377,11 @@ const handleSuccess = (fileInfo: FileInfo, uploadFile: UploadFile) => {
  */
 const handleError = (error: unknown, uploadFile: UploadFile) => {
   const uid = uploadFile.uid;
-  uploadingUids.delete(uid);
-  if (cancelledUids.has(uid) || isUnmounted) {
-    cancelledUids.delete(uid);
+  if (isUnmounted || cancelledUids.has(uid)) {
+    clearUploadTracking(uid);
     return;
   }
+  uploadingUids.delete(uid);
   releaseBlobUrl(uploadFile.url);
   removeFileByUid(uid, false);
   ElMessage.error("上传失败: " + getUploadErrorMessage(error));
@@ -392,6 +400,15 @@ const handlePreviewImage = (file: UploadedImageFile) => {
   previewVisible.value = true;
 };
 
+function handlePreviewSwitch(index: number) {
+  const file = completedRemoteFiles.value[index];
+  if (!file) {
+    return;
+  }
+  previewImageIndex.value = index;
+  previewFileUid.value = file.uid as number;
+}
+
 /**
  * 关闭预览
  */
@@ -400,7 +417,7 @@ const handlePreviewClose = () => {
   previewFileUid.value = null;
 };
 
-watch([completedRemoteFiles, previewVisible], () => {
+watch([completedRemoteFiles, previewVisible], async () => {
   if (!previewVisible.value) {
     return;
   }
@@ -409,7 +426,12 @@ watch([completedRemoteFiles, previewVisible], () => {
     handlePreviewClose();
     return;
   }
+  if (index === previewImageIndex.value) {
+    return;
+  }
   previewImageIndex.value = index;
+  await nextTick();
+  imageViewerRef.value?.setActiveItem?.(index);
 });
 
 onBeforeUnmount(() => {
