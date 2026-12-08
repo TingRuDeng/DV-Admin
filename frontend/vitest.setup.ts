@@ -1,6 +1,6 @@
 import { useDebounceFn, useStorage } from "@vueuse/core";
 import { defineStore } from "pinia";
-import { computed, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 
 const testGlobal = globalThis as typeof globalThis & Record<string, unknown>;
 
@@ -8,6 +8,8 @@ const testGlobal = globalThis as typeof globalThis & Record<string, unknown>;
 Object.assign(testGlobal, {
   computed,
   defineStore,
+  onBeforeUnmount,
+  onMounted,
   reactive,
   useDebounceFn,
   ref,

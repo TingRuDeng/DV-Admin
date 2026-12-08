@@ -31,8 +31,12 @@ describe("upload file path governance", () => {
     const source = readSource("src/components/Upload/MultiImageUpload.vue");
 
     expect(source).not.toContain("FileAPI.delete(imageUrl)");
-    expect(source).toContain("uploadedFilePaths");
-    expect(source).toContain("uploadedFilePaths[fileInfo.url] = fileInfo.path");
+    expect(source).not.toContain("uploadedFilePaths[fileInfo.url]");
+    expect(source).toContain("type UploadedImageFile = UploadUserFile & { path?: string }");
+    expect(source).toContain("item.uid === uploadFile.uid");
+    expect(source).toContain("targetFile.path = fileInfo.path");
+    expect(source).toContain("const filePath = file.path as string");
     expect(source).toContain("FileAPI.delete(filePath)");
+    expect(source).toContain(':before-remove="handleBeforeRemove"');
   });
 });

@@ -29,6 +29,16 @@ const UPLOADED_FILE = {
   url: "http://127.0.0.1/media/files/1/e2e-file.txt",
   path: "files/1/e2e-file.txt",
 };
+const MULTI_IMAGE_FILE = {
+  name: "e2e-multi.png",
+  url: "http://127.0.0.1/media/files/1/e2e-multi.png",
+  path: "files/1/e2e-multi.png",
+};
+const ONE_PIXEL_PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII=",
+  "base64"
+);
+const MULTI_IMAGE_HISTORY_URL = "https://s2.loli.net/2023/05/24/yNsxFC8rLHMZQcK.jpg";
 
 function createMockState(): MockState {
   return {
@@ -113,7 +123,11 @@ function createAuthInfo(auth: AuthMockOptions) {
 async function handleFileRequest(context: MockRouteContext) {
   if (context.method === "POST" && context.path === FILES_PATH) {
     context.state.uploadCount += 1;
-    await fulfillJson(context.route, success(UPLOADED_FILE));
+    const requestBody = context.route.request().postDataBuffer()?.toString("utf8") ?? "";
+    const uploadedFile = requestBody.includes(MULTI_IMAGE_FILE.name)
+      ? MULTI_IMAGE_FILE
+      : UPLOADED_FILE;
+    await fulfillJson(context.route, success(uploadedFile));
     return true;
   }
 
@@ -176,5 +190,47 @@ test.describe("文件上传删除链路 smoke", () => {
 
     await expect.poll(() => state.deletedPaths).toEqual([UPLOADED_FILE.path]);
     await expect(fileUploadFormItem.getByText(UPLOADED_FILE.name)).toHaveCount(0);
+  });
+
+  test("多图上传删除使用 uid 维护的相对 path，历史无 path 图保留", async ({ page }) => {
+    const state = createMockState();
+    await installFileUploadMocks(page, state);
+
+    await page.goto("/login?redirect=%2Fdemo%2Fupload");
+    await page.getByLabel("用户名").fill("admin");
+    await page.getByLabel("密码").fill("123456");
+    await page.getByRole("button", { name: /登\s*录|Login/i }).click();
+
+    await expect(page).toHaveURL(/\/demo\/upload/);
+    const multiImageFormItem = page.locator(".el-form-item", { hasText: "多图上传" });
+    const imageItems = multiImageFormItem.locator(".el-upload-list__item");
+    await expect(imageItems).toHaveCount(1);
+    await expect(multiImageFormItem.locator(`img[src="${MULTI_IMAGE_HISTORY_URL}"]`)).toBeVisible();
+
+    await imageItems.first().hover();
+    await imageItems.first().locator(".multi-image-upload__remove").click();
+    await expect(page.getByText("缺少文件路径，无法删除")).toBeVisible();
+    expect(state.deletedPaths).toEqual([]);
+    await expect(imageItems).toHaveCount(1);
+
+    await multiImageFormItem.locator("input[type=file]").setInputFiles({
+      name: MULTI_IMAGE_FILE.name,
+      mimeType: "image/png",
+      buffer: ONE_PIXEL_PNG,
+    });
+
+    await expect.poll(() => state.uploadCount).toBe(1);
+    await expect(imageItems).toHaveCount(2);
+    const uploadedItem = imageItems.filter({
+      has: page.locator('img[src*="e2e-multi.png"]'),
+    });
+    await expect(uploadedItem).toBeVisible();
+
+    await uploadedItem.hover();
+    await uploadedItem.locator(".multi-image-upload__remove").click();
+
+    await expect.poll(() => state.deletedPaths).toEqual([MULTI_IMAGE_FILE.path]);
+    await expect(imageItems).toHaveCount(1);
+    await expect(multiImageFormItem.locator(`img[src="${MULTI_IMAGE_HISTORY_URL}"]`)).toBeVisible();
   });
 });
