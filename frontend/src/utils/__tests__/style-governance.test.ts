@@ -178,6 +178,15 @@ describe("style governance entrypoint", () => {
     expect(tableSkinSource).not.toContain(".minimal-table");
   });
 
+  it("drives the ff-status-tag primary state from the accent semantic tone", () => {
+    const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
+    const primaryRule =
+      css.match(/\.ff-status-tag\.primary,\s*\.ff-status-tag\.el-tag--primary\s*\{[^}]*\}/)?.[0] ??
+      "";
+
+    expect(primaryRule).toContain("--ff-status-tone: var(--ff-accent)");
+  });
+
   it("keeps the sticky horizontal scrollbar scoped, tokenized, and keyboard accessible", () => {
     const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
     const stickySelector =
