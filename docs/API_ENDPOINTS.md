@@ -118,7 +118,7 @@ ai_summary:
 
 | 后端 | 技术栈 | 路由前缀 | 状态 |
 |------|--------|---------|------|
-| Django | Django 4.x + DRF | `/api/v1/` | 可替代实现 |
+| Django | Django 5.2 + DRF | `/api/v1/` | 可替代实现 |
 | FastAPI | FastAPI + Tortoise ORM | `/api/v1/` | 可替代实现 |
 
 **运行约定：**

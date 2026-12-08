@@ -69,7 +69,7 @@ DV-Admin 是一个基于 RBAC 模型权限控制的中小型应用基础开发�
 
 **核心组件：**
 - **前端**：Vue 3 + TypeScript + Element Plus + Vite 8
-- **后端实现 A（Django）**：Django 4.x + DRF + JWT + Channels（WebSocket）
+- **后端实现 A（Django）**：Django 5.2 + DRF + JWT + Channels（WebSocket）
 - **后端实现 B（FastAPI）**：FastAPI + Tortoise ORM（异步，与 Django API 兼容）
 
 **后端实现关系：**
