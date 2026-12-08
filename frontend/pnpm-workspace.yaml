@@ -23,5 +23,6 @@ overrides:
   rollup@4.52.4: 4.63.1
   source-map-js: 1.2.2
   tmp@0.2.5: 0.2.7
+  unzipper@0.10.14: 0.12.5
   vite: 8.2.4
   yaml@2.8.1: 2.8.3
