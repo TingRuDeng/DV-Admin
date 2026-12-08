@@ -34,6 +34,11 @@
   box-shadow: inset 0 0 0 1px var(--ff-line);
 }
 
+.ff-status-tag.primary,
+.ff-status-tag.el-tag--primary {
+  --ff-status-tone: var(--ff-accent);
+}
+
 // 分类标签：轻量中性/主色块，只表达分类，不借用红橙告警色。
 .ff-type-tag {
   display: inline-flex;
