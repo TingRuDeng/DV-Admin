@@ -26,6 +26,7 @@ REQUIRED_ENDPOINT_KEYS = {
     "information_password_policy",
     "information_avatar",
     "users_page",
+    "users_options",
     "users_form",
     "users_create",
     "users_update",
@@ -163,6 +164,20 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ),
             ContractEvidence("fastapi/app/api/pagination.py", ("page_params", 'alias="pageNum"', 'alias="pageSize"')),
             ContractEvidence("frontend/src/api/system/user-api.ts", ("getPage", "/api/system/users")),
+        ),
+    ),
+    EndpointContract(
+        key="users_options",
+        method="GET",
+        path="/api/v1/system/users/options/",
+        auth_required=True,
+        response_fields=("id", "value", "label", "username", "namePinyin", "namePinyinInitials"),
+        permissions=("system:users:query",),
+        evidence=(
+            ContractEvidence("backend/drf_admin/apps/system/views/users.py", ("UsersOptionsViewSet",)),
+            ContractEvidence("fastapi/app/api/v1/system/user_routes/query.py", ("/options/", "UserOption")),
+            ContractEvidence("frontend/src/api/system/user-api.ts", ("getOptions", "/api/system/users")),
+            ContractEvidence("docs/API_ENDPOINTS.md", ("GET  /api/v1/system/users/options/",)),
         ),
     ),
     EndpointContract(

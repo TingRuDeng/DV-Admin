@@ -20,10 +20,50 @@ MIGRATIONS_DIR = PROJECT_ROOT / "app" / "db" / "migrations"
 MIGRATION_CONFIG = "app.db.migration_config.TORTOISE_ORM"
 TEST_SECRET_KEY = "migration-validation-key-at-least-sixty-four-characters-long-123456"
 BASELINE_MIGRATION = "0001_initial"
-LATEST_MIGRATION = "0005_remove_dictionary_module"
+LATEST_MIGRATION = "0006_users_name_pinyin"
 OPERATION_LOG_TABLE = "system_operation_log"
 MIGRATION_ROW_USERNAME = "__migration_validation_0001__"
 MIGRATION_REQUEST_ID = "migration-validation-request-id"
+LEGACY_USER_USERNAME = "__migration_validation_user_0001__"
+POST_UPGRADE_USER_USERNAME = "__migration_validation_user_after_upgrade__"
+LEGACY_USER_NAME = "单伟"
+LEGACY_USER_PASSWORD = "legacy-password-hash"
+LEGACY_USER_COLUMNS = (
+    "username",
+    "password",
+    "name",
+    "avatar",
+    "gender",
+    "is_active",
+    "is_superuser",
+    "is_staff",
+    "first_name",
+    "last_name",
+    "created_at",
+    "updated_at",
+    "date_joined",
+)
+
+
+def legacy_user_values(username: str = LEGACY_USER_USERNAME) -> list[Any]:
+    """构造省略姓名拼音列的旧式用户数据。"""
+    return [
+        username,
+        LEGACY_USER_PASSWORD,
+        LEGACY_USER_NAME,
+        "avatar/default.png",
+        0,
+        1,
+        0,
+        0,
+        "",
+        "",
+        "2026-07-25 12:00:00",
+        "2026-07-25 12:00:00",
+        "2026-07-25 12:00:00",
+    ]
+
+
 REQUIRED_TABLES = {
     "oauth_oidc_identities",
     "system_departments",
@@ -371,6 +411,88 @@ async def assert_upgraded_operation_log(
         await close_database_connection()
 
 
+async def seed_legacy_user(database_url: str) -> None:
+    """在 0001_initial 阶段写入中文姓名用户，验证升级回填。"""
+    backend = database_backend(database_url)
+    connection = await open_database_connection(database_url)
+    placeholder = "?" if backend == "sqlite" else "%s"
+    values = legacy_user_values()
+    try:
+        await connection.execute_query(
+            f"""
+            INSERT INTO system_users
+                ({", ".join(LEGACY_USER_COLUMNS)})
+            VALUES ({", ".join([placeholder] * len(values))})
+            """,
+            values,
+        )
+        _, rows = await connection.execute_query(
+            f"""
+            SELECT name
+            FROM system_users
+            WHERE username = {placeholder}
+            """,
+            [LEGACY_USER_USERNAME],
+        )
+        if len(rows) != 1 or rows[0]["name"] != LEGACY_USER_NAME:
+            raise RuntimeError("0001_initial 代表用户写入失败")
+    finally:
+        await close_database_connection()
+
+
+async def assert_upgraded_user_pinyin(database_url: str) -> None:
+    """增量升级后历史中文姓名已回填，且省略拼音列的旧式 INSERT 可落库。"""
+    backend = database_backend(database_url)
+    connection = await open_database_connection(database_url)
+    placeholder = "?" if backend == "sqlite" else "%s"
+    try:
+        _, rows = await connection.execute_query(
+            f"""
+            SELECT name_pinyin, name_pinyin_initials
+            FROM system_users
+            WHERE username = {placeholder}
+            """,
+            [LEGACY_USER_USERNAME],
+        )
+        if len(rows) != 1:
+            raise RuntimeError("增量迁移未保留 0001_initial 代表用户")
+        pinyin = str(rows[0]["name_pinyin"])
+        initials = str(rows[0]["name_pinyin_initials"])
+        if "shanwei" not in pinyin.split(" ") or "danwei" not in pinyin.split(" "):
+            raise RuntimeError(f"历史用户全拼回填异常: {pinyin!r}")
+        if "sw" not in initials.split(" ") or "dw" not in initials.split(" "):
+            raise RuntimeError(f"历史用户首字母回填异常: {initials!r}")
+
+        _, existing = await connection.execute_query(
+            f"SELECT id FROM system_users WHERE username = {placeholder}",
+            [POST_UPGRADE_USER_USERNAME],
+        )
+        if not existing:
+            values = legacy_user_values(username=POST_UPGRADE_USER_USERNAME)
+            await connection.execute_query(
+                f"""
+                INSERT INTO system_users
+                    ({", ".join(LEGACY_USER_COLUMNS)})
+                VALUES ({", ".join([placeholder] * len(values))})
+                """,
+                values,
+            )
+        _, inserted = await connection.execute_query(
+            f"""
+            SELECT name_pinyin, name_pinyin_initials
+            FROM system_users
+            WHERE username = {placeholder}
+            """,
+            [POST_UPGRADE_USER_USERNAME],
+        )
+        if len(inserted) != 1:
+            raise RuntimeError("省略拼音列的旧式 INSERT 未落库")
+        if (inserted[0]["name_pinyin"], inserted[0]["name_pinyin_initials"]) != ("", ""):
+            raise RuntimeError("省略拼音列的旧式 INSERT 未使用空串默认值")
+    finally:
+        await close_database_connection()
+
+
 def validate_incremental_database(database_url: str) -> None:
     run_tortoise(database_url, "migrate", "models", BASELINE_MIGRATION)
     history = migration_history(database_url)
@@ -378,6 +500,7 @@ def validate_incremental_database(database_url: str) -> None:
         raise RuntimeError("无法将数据库精确迁移到 0001_initial")
 
     asyncio.run(seed_legacy_operation_log(database_url))
+    asyncio.run(seed_legacy_user(database_url))
     run_tortoise(database_url, "migrate", "models", LATEST_MIGRATION)
     assert_migration_history(database_url, BASELINE_MIGRATION, LATEST_MIGRATION)
     asyncio.run(
@@ -387,6 +510,7 @@ def validate_incremental_database(database_url: str) -> None:
             update_request_id=True,
         )
     )
+    asyncio.run(assert_upgraded_user_pinyin(database_url))
 
     run_tortoise(database_url, "migrate")
     assert_migration_history(database_url, BASELINE_MIGRATION, LATEST_MIGRATION)
@@ -396,6 +520,7 @@ def validate_incremental_database(database_url: str) -> None:
             expected_request_id=MIGRATION_REQUEST_ID,
         )
     )
+    asyncio.run(assert_upgraded_user_pinyin(database_url))
 
 
 def validate_existing_sqlite_baseline() -> None:

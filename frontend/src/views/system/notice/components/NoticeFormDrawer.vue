@@ -45,12 +45,14 @@
       <el-select
         v-model="formData.targetUserIds"
         multiple
-        search
+        filterable
+        :filter-method="handleUserFilter"
         placeholder="请选择指定用户"
         class="w-full"
+        @visible-change="handleUserVisibleChange"
       >
         <el-option
-          v-for="item in userOptions"
+          v-for="item in filteredUserOptions"
           :key="item.id"
           :label="item.label"
           :value="item.id"
@@ -67,8 +69,9 @@
 import type { FormRules } from "element-plus";
 import ProFormDrawer from "@/components/ProFormDrawer/index.vue";
 import NoticeAPI, { type NoticeForm } from "@/api/system/notice-api";
-import UserAPI from "@/api/system/user-api";
+import UserAPI, { type UserOption } from "@/api/system/user-api";
 import { NOTICE_LEVEL_OPTIONS, NOTICE_TYPE_OPTIONS } from "@/constants/notice-options";
+import { filterUserOptions } from "@/utils/user-search";
 
 const emit = defineEmits<{
   success: [];
@@ -76,7 +79,11 @@ const emit = defineEmits<{
 
 const noticeFormRef = ref<InstanceType<typeof ProFormDrawer> | null>(null);
 const formLoading = ref(false);
-const userOptions = ref<OptionType[]>([]);
+const userOptions = ref<UserOption[]>([]);
+const userFilterQuery = ref("");
+const filteredUserOptions = computed(() =>
+  filterUserOptions(userOptions.value, userFilterQuery.value)
+);
 
 const dialogState = reactive({
   title: "新增公告",
@@ -108,6 +115,7 @@ const rules: FormRules = {
 };
 
 function resetFormData() {
+  userFilterQuery.value = "";
   Object.assign(formData, {
     id: undefined,
     title: undefined,
@@ -115,12 +123,39 @@ function resetFormData() {
     type: undefined,
     level: "L",
     targetType: 1,
-    targetUserIds: undefined,
+    targetUserIds: [],
   });
 }
 
+function normalizeUserIds(value: NoticeForm["targetUserIds"]): number[] {
+  const rawIds = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  return rawIds.map((id) => Number(id)).filter((id) => Number.isFinite(id));
+}
+
 async function loadUserOptions() {
-  userOptions.value = await UserAPI.getOptions();
+  const options = await UserAPI.getOptions();
+  const knownIds = new Set(options.map((item) => String(item.id)));
+  const missingOptions = normalizeUserIds(formData.targetUserIds)
+    .filter((id) => !knownIds.has(String(id)))
+    .map((id) => ({
+      id,
+      value: id,
+      label: `用户 ${id}`,
+      username: "",
+      namePinyin: "",
+      namePinyinInitials: "",
+    }));
+  userOptions.value = [...options, ...missingOptions];
+}
+
+function handleUserFilter(query: string) {
+  userFilterQuery.value = query;
+}
+
+function handleUserVisibleChange(visible: boolean) {
+  if (!visible) {
+    userFilterQuery.value = "";
+  }
 }
 
 async function openCreate() {
@@ -134,9 +169,11 @@ async function openEdit(id: string) {
   resetFormData();
   dialogState.title = "修改公告";
   dialogState.visible = true;
-  await loadUserOptions();
   const data = await NoticeAPI.getFormData(id);
-  Object.assign(formData, data);
+  Object.assign(formData, data, {
+    targetUserIds: normalizeUserIds(data.targetUserIds),
+  });
+  await loadUserOptions();
 }
 
 function handleClose() {

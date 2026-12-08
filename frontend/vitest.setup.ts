@@ -1,4 +1,4 @@
-import { useStorage } from "@vueuse/core";
+import { useDebounceFn, useStorage } from "@vueuse/core";
 import { defineStore } from "pinia";
 import { computed, reactive, ref, watch } from "vue";
 
@@ -9,6 +9,7 @@ Object.assign(testGlobal, {
   computed,
   defineStore,
   reactive,
+  useDebounceFn,
   ref,
   useRoute: () => ({
     fullPath: "/",

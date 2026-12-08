@@ -95,6 +95,14 @@ API_FRONTEND_FIELD_CONTRACTS: tuple[FrontendFieldContract, ...] = (
         tracked_backend_contract="users_form_out",
     ),
     FrontendFieldContract(
+        key="user_option_type",
+        frontend_source="frontend/src/api/system/user-api.ts",
+        required_fields=frozenset(
+            {"id", "value", "label", "username", "namePinyin", "namePinyinInitials"}
+        ),
+        tracked_backend_contract="user_option",
+    ),
+    FrontendFieldContract(
         key="users_encoded_file_type",
         frontend_source="frontend/src/api/system/user-api.ts",
         required_fields=frozenset({"filename", "content", "contentType"}),

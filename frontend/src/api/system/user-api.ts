@@ -7,6 +7,22 @@ import {
 
 const USER_BASE_URL = "/api/system/users";
 
+/** 用户下拉选项 */
+export interface UserOption {
+  /** 用户ID */
+  id: number;
+  /** 选项值，与 id 一致 */
+  value: number;
+  /** 显示名称，取姓名或用户名 */
+  label: string;
+  /** 用户名 */
+  username: string;
+  /** 姓名全拼 */
+  namePinyin: string;
+  /** 姓名拼音首字母 */
+  namePinyinInitials: string;
+}
+
 const UserAPI = {
   /**
    * 获取用户分页列表
@@ -137,7 +153,7 @@ const UserAPI = {
    *  获取用户下拉列表
    */
   getOptions() {
-    return request<unknown, OptionType[]>({
+    return request<unknown, UserOption[]>({
       url: `${USER_BASE_URL}/options/`,
       method: "get",
     });

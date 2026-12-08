@@ -29,6 +29,7 @@ from app.services.system.field_permission import (
     has_sensitive_user_write,
 )
 from app.services.system.grant_boundary import GrantBoundary
+from app.services.system.pinyin import build_user_pinyin
 from app.services.system.user_services.cache import UserCacheMixin
 from app.services.system.user_services.serializers import UserSerializerMixin
 from app.services.token_blacklist import token_blacklist_service
@@ -133,6 +134,9 @@ class UserMutationMixin(UserCacheMixin, UserSerializerMixin):
         update_fields: dict[str, Any] = {}
         if user_in.name is not None:
             update_fields["name"] = user_in.name
+            update_fields["name_pinyin"], update_fields["name_pinyin_initials"] = (
+                build_user_pinyin(user_in.name)
+            )
         if user_in.email is not None:
             update_fields["email"] = user_in.email
         if user_in.mobile is not None:

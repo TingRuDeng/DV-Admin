@@ -79,7 +79,7 @@ class UsersViewSet(AdminViewSet):
     serializer_class = UsersSerializer
     filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
     filterset_class = UsersFilter
-    search_fields = ('username', 'name', 'mobile', 'email')
+    search_fields = ('username', 'name', 'name_pinyin', 'name_pinyin_initials', 'mobile', 'email')
     ordering_fields = ('id',)
 
     def get_serializer_class(self):
@@ -271,7 +271,7 @@ class UsersOptionsViewSet(AutoPermissionAPIView, ListAPIView):
 
     获取用户下拉框列表, status: 200(成功), return: 用户下拉框列表
     """
-    queryset = Users.objects.all()
+    queryset = Users.objects.filter(is_active=True)
     serializer_class = UsersOptionsSerializer
     pagination_class = None  # 禁用分页
 

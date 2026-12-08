@@ -122,6 +122,14 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
         fastapi_source="app.schemas.system_user.UserFormOut",
     ),
     FieldContract(
+        key="user_option",
+        canonical=frozenset(
+            {"id", "value", "label", "username", "namePinyin", "namePinyinInitials"}
+        ),
+        django_source="drf_admin.apps.system.serializers.users.UsersOptionsSerializer",
+        fastapi_source="app.schemas.system_user.UserOption",
+    ),
+    FieldContract(
         key="encoded_file",
         canonical=frozenset({"filename", "content", "contentType"}),
         django_source="drf_admin.apps.system.services.user_import_export._encoded_file",
@@ -396,6 +404,7 @@ ENDPOINT_FIELD_CONTRACTS: dict[str, str] = {
     "information_profile_update": "information_profile_update",
     "information_avatar": "information_avatar",
     "users_page": "users_out",
+    "users_options": "user_option",
     "users_form": "users_form_out",
     "users_create": "users_out",
     "users_update": "users_out",

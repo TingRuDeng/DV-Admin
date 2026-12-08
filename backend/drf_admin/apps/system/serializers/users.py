@@ -197,6 +197,12 @@ class UsersOptionsSerializer(OptionsSerializer):
     """
     用户数据序列化器(Options类型)
     """
+    value = serializers.IntegerField(source='id')
+    label = serializers.SerializerMethodField()
+
     class Meta:
         model = Users
-        fields = ['id', 'label']
+        fields = ['id', 'value', 'label', 'username', 'name_pinyin', 'name_pinyin_initials']
+
+    def get_label(self, obj):
+        return obj.name or obj.username

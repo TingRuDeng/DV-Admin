@@ -145,8 +145,8 @@ class TestUserServiceGetOptions:
 
         # 验证格式
         for option in result:
-            assert "value" in option
-            assert "label" in option
+            assert option.value == option.id
+            assert option.label
 
     @pytest.mark.asyncio
     async def test_get_options_only_active(self, db, test_dept_for_service):
@@ -167,7 +167,7 @@ class TestUserServiceGetOptions:
         result = await user_service.get_options()
 
         # 验证禁用用户不在选项中
-        option_ids = [opt["value"] for opt in result]
+        option_ids = [opt.value for opt in result]
         assert inactive_user.id not in option_ids
 
     @pytest.mark.asyncio
@@ -177,7 +177,7 @@ class TestUserServiceGetOptions:
             current_user=scoped_user_context["operator"],
         )
 
-        option_ids = {option["value"] for option in result}
+        option_ids = {option.value for option in result}
         assert scoped_user_context["visible_user"].id in option_ids
         assert scoped_user_context["hidden_user"].id not in option_ids
 

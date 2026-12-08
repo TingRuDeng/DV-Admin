@@ -22,7 +22,7 @@
             <el-input
               v-model="queryParams.search"
               class="ff-management-toolbar__keyword"
-              placeholder="用户名/昵称/手机号"
+              placeholder="用户名/昵称/拼音/手机号"
               clearable
               @keyup.enter="handleQuery"
             />

@@ -47,6 +47,17 @@ class UserPartialUpdate(BaseSchema):
     is_active: int = Field(description="是否激活")
 
 
+class UserOption(BaseSchema):
+    """用户下拉选项响应数据。"""
+
+    id: int = Field(description="用户ID")
+    value: int = Field(description="选项值，与用户ID一致")
+    label: str = Field(description="显示名称，取姓名或用户名")
+    username: str = Field(description="用户名")
+    name_pinyin: str = Field(description="姓名全拼")
+    name_pinyin_initials: str = Field(description="姓名拼音首字母")
+
+
 class UserPasswordReset(BaseSchema):
     """重置用户密码请求。"""
 

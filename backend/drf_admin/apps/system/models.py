@@ -9,6 +9,7 @@ from drf_admin.utils.models import BaseModel
 
 from .models_log import OperationLog  # noqa: F401  注册操作日志模型
 from .models_notice import NoticeReads, Notices  # noqa: F401  注册通知公告模型
+from .services.pinyin import build_user_pinyin
 
 
 # 自定义头像上传路径函数，生成随机文件名
@@ -151,6 +152,22 @@ class Users(AbstractUser):
     gender_choices = ((0, "保密"), (1, "男"), (2, "女"))
 
     name = models.CharField(max_length=20, default="", blank=True, verbose_name="真实姓名")
+    name_pinyin = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+        verbose_name="姓名全拼",
+    )
+    name_pinyin_initials = models.CharField(
+        max_length=128,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+        verbose_name="姓名拼音首字母",
+    )
     mobile = models.CharField(
         max_length=11, unique=True, null=True, blank=True, default=None, verbose_name="手机号码"
     )
@@ -174,6 +191,19 @@ class Users(AbstractUser):
 
     def __str__(self):
         return self.username
+
+    def save(self, force_insert=False, force_update=False, using=None, update_fields=None):
+        """姓名变化时在同一条 SQL 中写入派生的全拼与首字母。"""
+        if self._state.adding or update_fields is None or "name" in update_fields:
+            self.name_pinyin, self.name_pinyin_initials = build_user_pinyin(self.name)
+            if update_fields is not None:
+                update_fields = set(update_fields) | {"name_pinyin", "name_pinyin_initials"}
+        return super().save(
+            force_insert=force_insert,
+            force_update=force_update,
+            using=using,
+            update_fields=update_fields,
+        )
 
     def _get_user_permissions(self):
         perms = set()

@@ -77,7 +77,7 @@ SUPPLEMENTAL_ROUTES = (
             "shared",
             "selector options",
         )
-        for resource in ("menus", "roles", "users")
+        for resource in ("menus", "roles")
     ),
     *(
         RouteRegistration(

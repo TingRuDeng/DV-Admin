@@ -1,6 +1,6 @@
 {
-  "authenticated_count": 49,
-  "endpoint_count": 52,
+  "authenticated_count": 50,
+  "endpoint_count": 53,
   "endpoints": [
     {
       "auth_required": false,
@@ -264,6 +264,32 @@
       "response_fields": [
         "list",
         "total"
+      ]
+    },
+    {
+      "auth_required": true,
+      "evidence_files": [
+        "backend/drf_admin/apps/system/views/users.py",
+        "docs/API_ENDPOINTS.md",
+        "fastapi/app/api/v1/system/user_routes/query.py",
+        "frontend/src/api/system/user-api.ts"
+      ],
+      "key": "users_options",
+      "method": "GET",
+      "paginated": false,
+      "path": "/api/v1/system/users/options/",
+      "permissions": [
+        "system:users:query"
+      ],
+      "query_params": [],
+      "request_fields": [],
+      "response_fields": [
+        "id",
+        "value",
+        "label",
+        "username",
+        "namePinyin",
+        "namePinyinInitials"
       ]
     },
     {
