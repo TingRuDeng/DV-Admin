@@ -97,7 +97,7 @@ DV-Admin 采用前后端分离架构，支持两种后端实现（Django 和 Fas
                   ▼                           ▼
 ┌─────────────────────────────┐ ┌─────────────────────────────┐
 │   后端实现 A (Django)       │ │   后端实现 B (FastAPI)      │
-│  Django 4.x + DRF + JWT     │ │  FastAPI + Tortoise ORM     │
+│  Django 5.2 + DRF + JWT     │ │  FastAPI + Tortoise ORM     │
 │  Channels (WebSocket)       │ │  异步架构                    │
 │  端口: 8769                 │ │  端口: 8769                 │
 │  API 兼容层                 │ │  API 兼容层                 │
@@ -211,7 +211,7 @@ frontend/src/
 ### Django 后端架构
 
 **技术栈：**
-- Django 4.x
+- Django 5.2
 - Django REST Framework (DRF)
 - djangorestframework-simplejwt (JWT 认证)
 - django-cors-headers (跨域)

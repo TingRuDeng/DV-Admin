@@ -11,7 +11,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 DV-Admin is an RBAC admin platform: one Vue 3 frontend plus **two alternative backend implementations** of the same API.
 
 - `frontend/`: Vue 3 + TypeScript + Element Plus + Vite 8 + Pinia + Vue Router 5 (dev server on port 9527, proxies `/dev-api` to `127.0.0.1:8769`).
-- `backend/`: Django 4 + DRF + simplejwt + Channels (Python ≥3.11, package `drf_admin`).
+- `backend/`: Django 5.2 + DRF + simplejwt + Channels (Python ≥3.11, package `drf_admin`).
 - `fastapi/`: FastAPI + Tortoise ORM, async (Python ≥3.10; CI runs 3.10, so don't use 3.11+ syntax).
 
 Django and FastAPI are **not** upstream/downstream services. Both listen on 8769, and you run only one at a time. Any change to a shared API contract (path, method, params, response fields, pagination, error codes) must be made in **both** backends and checked against the callers in `frontend/src/api/`.
