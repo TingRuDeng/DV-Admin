@@ -206,6 +206,59 @@ describe("NoticeFormDrawer user selector", () => {
     expect(submittedPayload).toEqual(expect.objectContaining({ targetUserIds: [17, 99] }));
   });
 
+  it("ignores empty string ids instead of creating user 0", async () => {
+    getFormData.mockResolvedValue({
+      id: "5",
+      title: "历史公告",
+      targetType: 2,
+      targetUserIds: "",
+    });
+    const wrapper = mountDrawer();
+
+    await wrapper.vm.openEdit("5");
+    await nextTick();
+
+    const select = userSelect(wrapper);
+    expect(select.props("modelValue")).toEqual([]);
+    expect(optionLabels(select)).not.toContain("用户 0");
+  });
+
+  it("trims comma-separated ids and drops empty segments", async () => {
+    getFormData.mockResolvedValue({
+      id: "5",
+      title: "历史公告",
+      targetType: 2,
+      targetUserIds: "1, 2,,",
+    });
+    const wrapper = mountDrawer();
+
+    await wrapper.vm.openEdit("5");
+    await nextTick();
+
+    const select = userSelect(wrapper);
+    expect(select.props("modelValue")).toEqual([1, 2]);
+    expect(optionLabels(select)).toEqual(expect.arrayContaining(["用户 1", "用户 2"]));
+    expect(optionLabels(select)).not.toContain("用户 0");
+  });
+
+  it("drops null and blank array entries while keeping numeric ids", async () => {
+    getFormData.mockResolvedValue({
+      id: "5",
+      title: "历史公告",
+      targetType: 2,
+      targetUserIds: [null, "", " ", 2],
+    });
+    const wrapper = mountDrawer();
+
+    await wrapper.vm.openEdit("5");
+    await nextTick();
+
+    const select = userSelect(wrapper);
+    expect(select.props("modelValue")).toEqual([2]);
+    expect(optionLabels(select)).toContain("用户 2");
+    expect(optionLabels(select)).not.toContain("用户 0");
+  });
+
   it("drops stale edit options after closing and opening create", async () => {
     const editOptions = deferred<UserOption[]>();
     const createOptions = deferred<UserOption[]>();
