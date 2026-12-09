@@ -7,6 +7,7 @@ from app.api.pagination import PaginationParams, page_params
 from app.db.models.oauth import Users
 from app.schemas.base import PageResult, ResponseModel
 from app.schemas.system import UserFormOut, UserOut
+from app.schemas.system_user import UserOption
 from app.services.system.user_service import user_service
 
 router = APIRouter()
@@ -109,10 +110,10 @@ async def get_users(
         current_user=current_user,
     )
     return ResponseModel.success(data=result)
-@router.get("/options", response_model=ResponseModel[list[dict]], include_in_schema=False)
+@router.get("/options", response_model=ResponseModel[list[UserOption]], include_in_schema=False)
 @router.get(
     "/options/",
-    response_model=ResponseModel[list[dict]],
+    response_model=ResponseModel[list[UserOption]],
     summary="获取用户下拉选项",
     description="""
 ## 获取用户下拉选项
@@ -157,7 +158,7 @@ async def get_users(
 async def get_user_options(
     request: Request,
     current_user: Users = require_permissions("system:users:query"),
-) -> ResponseModel[list[dict]]:
+) -> ResponseModel[list[UserOption]]:
     options = await user_service.get_options(current_user=current_user)
     return ResponseModel.success(data=options)
 @router.get(

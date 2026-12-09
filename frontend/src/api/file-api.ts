@@ -1,13 +1,18 @@
 import request from "@/utils/request";
 
 const FileAPI = {
-  /** 上传文件 （传入 FormData，上传进度回调） */
-  upload(formData: FormData, onProgress?: (percent: number) => void) {
+  /** 上传文件 （传入 FormData，上传进度回调，错误提示选项） */
+  upload(
+    formData: FormData,
+    onProgress?: (percent: number) => void,
+    options?: { skipErrorMessage?: boolean }
+  ) {
     return request<unknown, FileInfo>({
       url: "/api/v1/files/",
       method: "post",
       data: formData,
       headers: { "Content-Type": "multipart/form-data" },
+      skipErrorMessage: options?.skipErrorMessage,
       onUploadProgress: (progressEvent) => {
         if (progressEvent.total) {
           const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -30,11 +35,12 @@ const FileAPI = {
   },
 
   /** 删除文件 */
-  delete(filePath: string) {
+  delete(filePath: string, options?: { skipErrorMessage?: boolean }) {
     return request({
       url: "/api/v1/files/",
       method: "delete",
       params: { filePath },
+      skipErrorMessage: options?.skipErrorMessage,
     });
   },
 

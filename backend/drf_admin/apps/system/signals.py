@@ -5,11 +5,12 @@ import logging
 from django.conf import settings
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models.signals import m2m_changed, post_save, pre_delete
+from django.db.models.signals import m2m_changed, post_save, pre_delete, pre_save
 from django.dispatch import receiver
 from django_redis import get_redis_connection
 
 from drf_admin.apps.system.models import Permissions, Roles, Users
+from drf_admin.apps.system.services.pinyin import build_user_pinyin
 
 logger = logging.getLogger('error')
 
@@ -26,6 +27,15 @@ def clear_user_permission_cache(user_id):
         cache.delete(f'user_info_{user_id}_perms')
     except Exception as e:
         logger.error(f"清除用户 {user_id} 权限缓存失败: {str(e)}")
+
+
+@receiver(pre_save, sender=Users)
+def populate_user_pinyin_on_raw_save(sender, instance, raw=False, **kwargs):
+    """loaddata 等 raw 保存缺少拼音列时按姓名补齐。"""
+    if not raw:
+        return
+    if instance.name and not instance.name_pinyin and not instance.name_pinyin_initials:
+        instance.name_pinyin, instance.name_pinyin_initials = build_user_pinyin(instance.name)
 
 
 @receiver(post_save, sender=Users)

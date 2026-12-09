@@ -851,7 +851,7 @@ function userTableRow(page: Page, usernameToFind: string) {
 }
 
 async function searchUser(page: Page, usernameToFind: string): Promise<void> {
-  await page.getByPlaceholder("用户名/昵称/手机号").fill(usernameToFind);
+  await page.getByPlaceholder("用户名/昵称/拼音/手机号").fill(usernameToFind);
   const searchResponse = waitForApiResponse(page, "/api/v1/system/users/", "GET");
   await page.getByRole("button", { name: "搜索", exact: true }).click();
   await searchResponse;

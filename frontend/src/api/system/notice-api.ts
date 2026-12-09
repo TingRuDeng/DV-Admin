@@ -104,8 +104,8 @@ export interface NoticeForm {
   level?: string;
   /** 目标类型 */
   targetType?: number;
-  /** 目标用户ID(多个以英文逗号(,)分割) */
-  targetUserIds?: string;
+  /** 目标用户ID(多选数组或英文逗号分隔字符串) */
+  targetUserIds?: number[] | string;
 }
 export interface NoticePageVO {
   /** 通知ID */

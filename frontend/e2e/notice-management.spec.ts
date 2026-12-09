@@ -159,7 +159,19 @@ async function handleNoticeRequest(context: MockRouteContext) {
   }
 
   if (context.method === "GET" && context.path === "/api/v1/system/users/options/") {
-    await fulfillJson(context.route, success([{ id: "1", label: "管理员", value: "1" }]));
+    await fulfillJson(
+      context.route,
+      success([
+        {
+          id: "1",
+          value: "1",
+          label: "管理员",
+          username: "admin",
+          namePinyin: "guanliyuan guanliyun",
+          namePinyinInitials: "gly",
+        },
+      ])
+    );
     return true;
   }
 

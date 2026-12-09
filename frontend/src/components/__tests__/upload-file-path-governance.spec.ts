@@ -10,8 +10,11 @@ describe("upload file path governance", () => {
   it("keeps the file API contract tied to backend relative path", () => {
     const source = readSource("src/api/file-api.ts");
 
-    expect(source).toMatch(/delete\(filePath:\s*string\)/);
+    expect(source).toMatch(
+      /delete\(\s*filePath:\s*string,\s*options\?:\s*\{\s*skipErrorMessage\?:\s*boolean;?\s*\}\s*\)/
+    );
     expect(source).not.toContain("delete(filePath?: string)");
+    expect(source).not.toMatch(/delete\(\s*filePath\?/);
     expect(source).toMatch(/export interface FileInfo\s*{[\s\S]*path:\s*string;/);
   });
 
@@ -31,8 +34,15 @@ describe("upload file path governance", () => {
     const source = readSource("src/components/Upload/MultiImageUpload.vue");
 
     expect(source).not.toContain("FileAPI.delete(imageUrl)");
-    expect(source).toContain("uploadedFilePaths");
-    expect(source).toContain("uploadedFilePaths[fileInfo.url] = fileInfo.path");
-    expect(source).toContain("FileAPI.delete(filePath)");
+    expect(source).not.toContain("uploadedFilePaths[fileInfo.url]");
+    expect(source).toContain("type UploadedImageFile = UploadUserFile & { path?: string }");
+    expect(source).toContain("item.uid === uploadFile.uid");
+    expect(source).toContain("targetFile.path = fileInfo.path");
+    expect(source).toContain("const filePath = file.path as string");
+    expect(source.match(/FileAPI\.delete\(filePath, \{ skipErrorMessage: true \}\)/g)).toHaveLength(
+      2
+    );
+    expect(source).not.toContain("FileAPI.delete(imageUrl)");
+    expect(source).toContain(':before-remove="handleBeforeRemove"');
   });
 });

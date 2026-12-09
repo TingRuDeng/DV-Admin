@@ -13,6 +13,7 @@ from tortoise.indexes import Index
 
 from app.db.models.base import BaseModel
 from app.db.models.system import Departments, Roles
+from app.services.system.pinyin import build_user_pinyin
 
 
 class Users(BaseModel):
@@ -40,6 +41,12 @@ class Users(BaseModel):
     password = fields.CharField(max_length=128, description="密码")
     name = fields.CharField(
         max_length=20, default="", description="真实姓名"
+    )
+    name_pinyin = fields.CharField(
+        max_length=255, default="", db_default="", description="姓名全拼"
+    )
+    name_pinyin_initials = fields.CharField(
+        max_length=128, default="", db_default="", description="姓名拼音首字母"
     )
     email = fields.CharField(
         max_length=254, null=True, default=None, description="邮箱"
@@ -105,6 +112,28 @@ class Users(BaseModel):
 
     def __str__(self) -> str:
         return self.username
+
+    async def save(
+        self,
+        using_db=None,
+        update_fields=None,
+        force_create: bool = False,
+        force_update: bool = False,
+    ) -> None:
+        """姓名变化时在同一写入中维护派生的全拼与首字母。"""
+        if not self._saved_in_db or update_fields is None or "name" in update_fields:
+            self.name_pinyin, self.name_pinyin_initials = build_user_pinyin(self.name)
+            if update_fields is not None:
+                update_fields = set(update_fields) | {
+                    "name_pinyin",
+                    "name_pinyin_initials",
+                }
+        await super().save(
+            using_db=using_db,
+            update_fields=update_fields,
+            force_create=force_create,
+            force_update=force_update,
+        )
 
     @property
     def full_name(self) -> str:

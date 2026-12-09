@@ -453,6 +453,8 @@ PUT  /api/v1/system/users/{id}/password/reset/  # 重置密码
 GET  /api/v1/system/users/{id}/permissions/     # 用户权限ID列表
 ```
 
+> 用户下拉选项统一返回 `{ id, value, label, username, namePinyin, namePinyinInitials }`：`value` 等于 `id`，`label` 取 `name` 或 `username`；只返回当前数据范围内 `is_active=1` 的用户。
+
 **Django & FastAPI：**
 ```
 GET  /api/v1/system/users/template              # 用户导入模板

@@ -97,6 +97,8 @@ ai_summary:
 | username | varchar(150) | 用户名 | Unique, Not Null |
 | password | varchar(128) | 密码（加密） | Not Null |
 | name | varchar(20) | 真实姓名 | |
+| name_pinyin | varchar(255) | 姓名全拼，多音变体以空格分隔 | Not Null, Default: '' |
+| name_pinyin_initials | varchar(128) | 姓名拼音首字母，多音变体以空格分隔 | Not Null, Default: '' |
 | mobile | varchar(11) | 手机号 | Unique |
 | email | varchar(254) | 邮箱 | |
 | image | varchar(100) | 头像路径 | Default: 'avatar/default.png' |
@@ -112,6 +114,7 @@ ai_summary:
 - `username` (Unique)
 - `mobile` (Unique)
 - `is_active`
+- `name_pinyin`、`name_pinyin_initials` 不建普通 B-tree 索引，搜索走 `icontains` 或 `LIKE` 扫描
 
 **关系：**
 - `roles`: Many-to-Many → Roles (through: `system_users_to_system_roles`)

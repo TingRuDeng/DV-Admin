@@ -43,14 +43,18 @@
     </el-form-item>
     <el-form-item v-if="formData.targetType == 2" label="指定用户" prop="targetUserIds">
       <el-select
+        ref="userSelectRef"
         v-model="formData.targetUserIds"
         multiple
-        search
+        filterable
+        :filter-method="handleUserFilter"
         placeholder="请选择指定用户"
         class="w-full"
+        @visible-change="handleUserVisibleChange"
+        @keydown.capture="handleUserSelectKeydown"
       >
         <el-option
-          v-for="item in userOptions"
+          v-for="item in filteredUserOptions"
           :key="item.id"
           :label="item.label"
           :value="item.id"
@@ -64,19 +68,27 @@
 </template>
 
 <script setup lang="ts">
-import type { FormRules } from "element-plus";
+import type { ElSelect, FormRules } from "element-plus";
 import ProFormDrawer from "@/components/ProFormDrawer/index.vue";
 import NoticeAPI, { type NoticeForm } from "@/api/system/notice-api";
-import UserAPI from "@/api/system/user-api";
+import UserAPI, { type UserOption } from "@/api/system/user-api";
 import { NOTICE_LEVEL_OPTIONS, NOTICE_TYPE_OPTIONS } from "@/constants/notice-options";
+import { filterUserOptions } from "@/utils/user-search";
 
 const emit = defineEmits<{
   success: [];
 }>();
 
 const noticeFormRef = ref<InstanceType<typeof ProFormDrawer> | null>(null);
+const userSelectRef = ref<InstanceType<typeof ElSelect> | null>(null);
 const formLoading = ref(false);
-const userOptions = ref<OptionType[]>([]);
+const userOptions = ref<UserOption[]>([]);
+const userFilterQuery = ref("");
+const filteredUserOptions = computed(() =>
+  filterUserOptions(userOptions.value, userFilterQuery.value)
+);
+
+let loadSeq = 0;
 
 const dialogState = reactive({
   title: "新增公告",
@@ -108,6 +120,9 @@ const rules: FormRules = {
 };
 
 function resetFormData() {
+  loadSeq += 1;
+  userOptions.value = [];
+  userFilterQuery.value = "";
   Object.assign(formData, {
     id: undefined,
     title: undefined,
@@ -115,28 +130,75 @@ function resetFormData() {
     type: undefined,
     level: "L",
     targetType: 1,
-    targetUserIds: undefined,
+    targetUserIds: [],
   });
 }
 
-async function loadUserOptions() {
-  userOptions.value = await UserAPI.getOptions();
+function normalizeUserIds(value: NoticeForm["targetUserIds"]): number[] {
+  const rawIds = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  return rawIds.map((id) => Number(id)).filter((id) => Number.isFinite(id));
+}
+
+async function loadUserOptions(preservedIds: number[] = [], seq = loadSeq) {
+  const options = await UserAPI.getOptions();
+  if (seq !== loadSeq) {
+    return;
+  }
+  const knownIds = new Set(options.map((item) => String(item.id)));
+  const missingOptions = preservedIds
+    .filter((id) => !knownIds.has(String(id)))
+    .map((id) => ({
+      id,
+      value: id,
+      label: `用户 ${id}`,
+      username: "",
+      namePinyin: "",
+      namePinyinInitials: "",
+    }));
+  userOptions.value = [...options, ...missingOptions];
+}
+
+function handleUserFilter(query: string) {
+  userFilterQuery.value = query;
+}
+
+function handleUserVisibleChange(visible: boolean) {
+  if (!visible) {
+    userFilterQuery.value = "";
+  }
+}
+
+function handleUserSelectKeydown(event: KeyboardEvent) {
+  if (event.key !== "Escape") {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  userFilterQuery.value = "";
+  userSelectRef.value?.blur();
 }
 
 async function openCreate() {
   resetFormData();
   dialogState.title = "新增公告";
   dialogState.visible = true;
-  await loadUserOptions();
+  await loadUserOptions([]);
 }
 
 async function openEdit(id: string) {
   resetFormData();
+  const seq = loadSeq;
   dialogState.title = "修改公告";
   dialogState.visible = true;
-  await loadUserOptions();
   const data = await NoticeAPI.getFormData(id);
-  Object.assign(formData, data);
+  if (seq !== loadSeq) {
+    return;
+  }
+  const targetUserIds = normalizeUserIds(data.targetUserIds);
+  Object.assign(formData, data, {
+    targetUserIds,
+  });
+  await loadUserOptions(targetUserIds, seq);
 }
 
 function handleClose() {

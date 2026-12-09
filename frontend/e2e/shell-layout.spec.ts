@@ -226,7 +226,7 @@ test.describe("现代化壳层 smoke", () => {
       await expect(page.getByRole("button", { name: accessibleName, exact: true })).toBeVisible();
     }
 
-    const keywordInput = page.getByPlaceholder("用户名/昵称/手机号");
+    const keywordInput = page.getByPlaceholder("用户名/昵称/拼音/手机号");
     await keywordInput.fill("缓存探针");
     await tags.getByRole("link", { name: "首页" }).press("Enter");
     await expect(page).toHaveURL(/\/dashboard/);
@@ -358,7 +358,7 @@ test.describe("现代化壳层 smoke", () => {
 
     const tags = page.locator(".tags-container");
     await expect(tags.getByRole("button", { name: "刷新当前页" })).toBeVisible();
-    const keywordInput = page.getByPlaceholder("用户名/昵称/手机号");
+    const keywordInput = page.getByPlaceholder("用户名/昵称/拼音/手机号");
     await keywordInput.fill("刷新探针");
     await tags.getByRole("button", { name: "刷新当前页" }).click();
     await expect(keywordInput).toHaveValue("");

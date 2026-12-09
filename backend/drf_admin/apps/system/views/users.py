@@ -38,6 +38,17 @@ from drf_admin.utils.audit import set_audit_context, set_audit_object
 from drf_admin.utils.views import AdminViewSet, AutoPermissionAPIView
 
 
+class UserSearchFilter(SearchFilter):
+    """把默认分词结果中的全角逗号拆成独立词，保持与 FastAPI 一致。"""
+
+    def get_search_terms(self, request):
+        terms = super().get_search_terms(request)
+        normalized = []
+        for term in terms:
+            normalized.extend(part for part in term.split("，") if part)
+        return normalized
+
+
 class UsersViewSet(AdminViewSet):
     """
     create:
@@ -77,9 +88,9 @@ class UsersViewSet(AdminViewSet):
     """
     queryset = Users.objects.all().select_related('dept').prefetch_related('roles')
     serializer_class = UsersSerializer
-    filter_backends = (DjangoFilterBackend, SearchFilter, OrderingFilter)
+    filter_backends = (DjangoFilterBackend, UserSearchFilter, OrderingFilter)
     filterset_class = UsersFilter
-    search_fields = ('username', 'name', 'mobile', 'email')
+    search_fields = ('username', 'name', 'name_pinyin', 'name_pinyin_initials', 'mobile', 'email')
     ordering_fields = ('id',)
 
     def get_serializer_class(self):
@@ -271,7 +282,7 @@ class UsersOptionsViewSet(AutoPermissionAPIView, ListAPIView):
 
     获取用户下拉框列表, status: 200(成功), return: 用户下拉框列表
     """
-    queryset = Users.objects.all()
+    queryset = Users.objects.filter(is_active=True)
     serializer_class = UsersOptionsSerializer
     pagination_class = None  # 禁用分页
 

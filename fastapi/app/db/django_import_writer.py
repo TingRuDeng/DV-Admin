@@ -4,6 +4,7 @@ from app.db.django_import_config import SELF_REFERENCING_MODELS, map_field_name
 from app.db.django_import_errors import DjangoDataImportError
 from app.db.django_import_state import FieldAssignContext, ModelImportContext, ModelWriteBuffers
 from app.db.models.base import BaseModel
+from app.services.system.pinyin import build_user_pinyin
 
 
 async def import_model_items(
@@ -73,6 +74,14 @@ def build_model_kwargs(
             continue
         if mapped_field in context.model_class._meta.fields_map:
             assign_model_field(context, mapped_field, value)
+    if context.model_name == "system.users" and "name" in context.buffers.create:
+        name_pinyin, name_pinyin_initials = build_user_pinyin(
+            context.buffers.create["name"]
+        )
+        context.buffers.create["name_pinyin"] = name_pinyin
+        context.buffers.create["name_pinyin_initials"] = name_pinyin_initials
+        context.buffers.update["name_pinyin"] = name_pinyin
+        context.buffers.update["name_pinyin_initials"] = name_pinyin_initials
     return context.buffers
 
 

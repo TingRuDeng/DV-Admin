@@ -1,6 +1,6 @@
 """用户查询服务。"""
 
-from typing import Any
+import re
 
 from tortoise.expressions import Q
 
@@ -9,8 +9,11 @@ from app.db.models.oauth import Users
 from app.db.models.system import Departments
 from app.schemas.base import PageResult
 from app.schemas.system import UserFormOut, UserOut
+from app.schemas.system_user import UserOption
 from app.services.system.data_scope import apply_user_data_scope
 from app.services.system.user_services.serializers import UserSerializerMixin
+
+SEARCH_TOKEN_SEPARATOR = re.compile(r"[\s,，]+")
 
 
 class UserQueryMixin(UserSerializerMixin):
@@ -35,12 +38,17 @@ class UserQueryMixin(UserSerializerMixin):
         query = await apply_user_data_scope(Users.all(), current_user)
 
         if search:
-            query = query.filter(
-                Q(username__icontains=search)
-                | Q(name__icontains=search)
-                | Q(mobile__icontains=search)
-                | Q(email__icontains=search)
-            )
+            for token in SEARCH_TOKEN_SEPARATOR.split(search.strip()):
+                if not token:
+                    continue
+                query = query.filter(
+                    Q(username__icontains=token)
+                    | Q(name__icontains=token)
+                    | Q(name_pinyin__icontains=token)
+                    | Q(name_pinyin_initials__icontains=token)
+                    | Q(mobile__icontains=token)
+                    | Q(email__icontains=token)
+                )
 
         if is_active is not None:
             query = query.filter(is_active=is_active)
@@ -105,7 +113,7 @@ class UserQueryMixin(UserSerializerMixin):
     async def get_options(
         self,
         current_user: Users | None = None,
-    ) -> list[dict[str, Any]]:
+    ) -> list[UserOption]:
         """
         获取用户下拉选项
         """
@@ -116,9 +124,13 @@ class UserQueryMixin(UserSerializerMixin):
         users = await query.all()
 
         return [
-            {
-                "value": user.id,
-                "label": f"{user.name or user.username}({user.username})",
-            }
+            UserOption(
+                id=user.id,
+                value=user.id,
+                label=user.name or user.username,
+                username=user.username,
+                name_pinyin=user.name_pinyin,
+                name_pinyin_initials=user.name_pinyin_initials,
+            )
             for user in users
         ]
