@@ -135,8 +135,16 @@ function resetFormData() {
 }
 
 function normalizeUserIds(value: NoticeForm["targetUserIds"]): number[] {
-  const rawIds = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
-  return rawIds.map((id) => Number(id)).filter((id) => Number.isFinite(id));
+  const rawIds: unknown[] = Array.isArray(value)
+    ? value
+    : typeof value === "string"
+      ? value.split(",")
+      : [];
+  return rawIds
+    .map((id) => (typeof id === "string" ? id.trim() : id))
+    .filter((id): id is string | number => id !== "" && id !== null && id !== undefined)
+    .map((id) => Number(id))
+    .filter((id) => Number.isFinite(id));
 }
 
 async function loadUserOptions(preservedIds: number[] = [], seq = loadSeq) {
