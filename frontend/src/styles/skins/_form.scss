@@ -1,4 +1,21 @@
 /* stylelint-disable no-descending-specificity */
+// Element Plus 基础表单规则：输入过渡与表单项间距先声明，皮肤和页面覆盖随后生效。
+.el-input .el-input__wrapper,
+.el-select .el-select__wrapper {
+  transition:
+    background-color var(--ff-duration-fast) var(--ff-ease-standard),
+    box-shadow var(--ff-duration-fast) var(--ff-ease-standard);
+}
+
+.el-form-item {
+  margin-bottom: 20px;
+
+  .el-form-item__label {
+    font-weight: 500;
+    color: var(--ff-color-text-regular);
+  }
+}
+
 .ff-toolbar .el-form-item {
   margin-bottom: 0;
 }

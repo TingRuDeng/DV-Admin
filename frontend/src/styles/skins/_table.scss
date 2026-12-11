@@ -1,4 +1,92 @@
 /* stylelint-disable no-descending-specificity */
+// Element Plus 基础表格规则：行 hover、斑马纹、选中行都与 --el-bg-color 混成不透明色。
+// 固定列单元格是 sticky 的，背景一旦半透明，横向滚动时下面的内容会透出来。
+// EP 在 .el-table 自身定义这些变量，且组件样式可能晚于本文件加载，所以变量挂在 html .el-table 上。
+// 这些基础规则先于下方 .ff-table 业务规则声明，保持原有级联顺序。
+.el-table {
+  overflow: hidden;
+  border-radius: var(--ff-radius-control);
+}
+
+html .el-table {
+  --el-table-border-color: var(--ff-line);
+  --el-table-row-hover-bg-color: color-mix(in srgb, var(--ff-ink) 4%, var(--el-bg-color));
+  --el-table-current-row-bg-color: color-mix(in srgb, var(--ff-iri-b) 10%, var(--el-bg-color));
+}
+
+.el-table__header-wrapper {
+  .el-table__header {
+    th {
+      font-weight: 500;
+      color: var(--ff-color-text-secondary);
+      background-color: var(--el-bg-color);
+
+      .cell {
+        font-size: 13px;
+      }
+    }
+  }
+}
+
+.el-table__body-wrapper {
+  .el-table__body {
+    tr {
+      transition: background-color var(--ff-duration-fast) var(--ff-ease-standard);
+
+      &:hover > td {
+        background-color: var(--el-table-row-hover-bg-color);
+      }
+
+      &.current-row > td {
+        background-color: var(--el-table-current-row-bg-color);
+      }
+    }
+  }
+}
+
+// EP 的斑马纹直接用半透明的 --el-fill-color-lighter，这里用更高优先级换成不透明色
+.el-table.el-table--striped {
+  .el-table__body {
+    tr.el-table__row--striped {
+      td.el-table__cell {
+        background-color: color-mix(in srgb, var(--ff-ink) 2.5%, var(--el-bg-color));
+      }
+    }
+  }
+}
+
+.el-table__empty-block {
+  padding: 40px 0;
+
+  .el-table__empty-text {
+    font-size: 14px;
+    color: var(--ff-color-text-secondary);
+  }
+}
+
+.el-table__loading {
+  .el-loading-mask {
+    border-radius: var(--ff-radius-control);
+  }
+}
+
+html.dark {
+  .el-table {
+    --el-table-row-hover-bg-color: color-mix(in srgb, #ffffff 5%, var(--el-bg-color));
+    --el-table-current-row-bg-color: color-mix(in srgb, var(--ff-iri-b) 14%, var(--el-bg-color));
+  }
+
+  .el-table.el-table--striped {
+    .el-table__body {
+      tr.el-table__row--striped {
+        td.el-table__cell {
+          background-color: color-mix(in srgb, #ffffff 3%, var(--el-bg-color));
+        }
+      }
+    }
+  }
+}
+
 // 数据面板已是实底卡片，表格底色、固定列和表头全部使用同一套不透明底色，
 // 横向滚动时固定列不会透出主表体，hover / 选中态也保持无色差。
 // EP 组件样式可能晚于本文件加载，选择器统一以 html 开头抬高优先级。

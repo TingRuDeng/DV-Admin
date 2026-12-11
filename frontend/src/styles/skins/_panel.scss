@@ -1,3 +1,24 @@
+// Element Plus 基础卡片规则：圆角、描边、阴影与内边距先声明。
+// 下方 .ff-* 面板规则在此基础上覆盖业务面板的布局与材质差异。
+.el-card {
+  border: 1px solid var(--ff-line);
+  border-radius: var(--ff-radius-panel);
+  box-shadow: var(--ff-shadow-panel);
+  transition: box-shadow var(--ff-duration-base) var(--ff-ease-standard);
+}
+
+.el-card__header {
+  padding: 16px 20px;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ff-color-text-primary);
+  border-bottom: 1px solid var(--ff-line);
+}
+
+.el-card__body {
+  padding: 20px;
+}
+
 // 内容面板统一使用不透明实底卡片，不再叠玻璃模糊；浮层玻璃只保留给下拉与弹层
 .ff-filter-panel,
 .ff-data-panel,

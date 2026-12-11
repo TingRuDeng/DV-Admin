@@ -1,4 +1,19 @@
 /* stylelint-disable no-descending-specificity */
+// Element Plus 基础按钮规则：统一字重与过渡，链接按钮 hover 才出现下划线。
+// 基础规则先于下方 .ff-* 与品牌按钮规则声明，保持原有级联顺序。
+.el-button {
+  font-weight: 500;
+  transition:
+    color var(--ff-duration-fast) var(--ff-ease-standard),
+    background-color var(--ff-duration-fast) var(--ff-ease-standard),
+    border-color var(--ff-duration-fast) var(--ff-ease-standard),
+    box-shadow var(--ff-duration-fast) var(--ff-ease-standard);
+}
+
+.el-button--link:hover {
+  text-decoration: underline;
+}
+
 // 按钮只做颜色变化，不做位移动效。EP 组件样式按需加载、可能晚于本文件，
 // 所以用 html 前缀抬高优先级，颜色优先改 --el-button-* 变量，让 EP 自己的 hover / active / disabled 规则继续生效。
 .ff-button-primary,

@@ -4,14 +4,15 @@ The frontend style system is organized in this order:
 
 `tokens -> theme -> foundation -> skins -> pages`
 
-The compiled entry (`styles/index.scss`) inserts the compatibility layers ahead of the shared layers:
-`tokens -> theme -> design-system -> element-plus -> element-plus-custom -> foundation -> skins -> pages -> responsive -> minimal-saas`.
-This keeps the skin and page layers authoritative over the legacy Element Plus compatibility files.
+The compiled entry (`styles/index.scss`) resolves the full order:
+`tokens -> theme -> element-plus -> foundation -> skins -> pages -> responsive -> minimal-saas`.
+Element Plus base rules live in `element-plus.scss` and the top of the matching `skins/*` modules, so the skin and page layers remain authoritative.
 
 ## Layer responsibilities
 
 - `tokens`: shared design values such as color, spacing, radius, shadow, motion, and z-index
 - `theme`: light/dark mode and Element Plus variable bridges
+- `element-plus`: base Element Plus component and pagination overrides that must load before the shared layers
 - `foundation`: reset, base document styles, and page-shell layout rules
 - `skins`: reusable panel, form, table, dialog, drawer, tag, button, toolbar, menu, tree, and chrome appearances
 - `pages`: page-only exceptions for route views that have already been migrated
