@@ -566,26 +566,6 @@ mix 布局在移动端打开导航抽屉，侧栏里没有任何菜单项，也�
 
 ---
 
-### `@mousedown.prevent` 拦不住失焦
-
-**问题描述：**
-下拉面板里给选项写 `@mousedown.prevent`，想让点击选项时输入框保持焦点，结果按下鼠标输入框就失焦、面板收起，`click` 落空，选项点了没反应。
-
-**原因：**
-`frontend/src/main.ts` 引入了 `default-passive-events`，它改写 `EventTarget.prototype.addEventListener`，给 `mousedown`、`mouseup`、`mousemove`、`wheel`、`touchstart` 等事件默认加上 `{ passive: true }`。passive 监听里调用 `preventDefault()` 不生效，Chrome 只在控制台打一条警告。
-
-**解决方案：**
-1. 阻止失焦改写在 `pointerdown` 上（`@pointerdown.prevent`），它不在 passive 默认列表里；取消 `pointerdown` 同时会抑制随后的兼容 `mousedown`
-2. 选中动作仍放在 `click` 上，键盘和辅助技术触发的点击也能走到
-3. 确实要用 `mousedown` 时，用 `addEventListener(..., { passive: false })` 显式声明
-
-**相关代码：**
-- `frontend/src/main.ts`
-- `frontend/src/components/MenuSearch/index.vue`
-- `frontend/src/components/__tests__/menu-search-governance.spec.ts`
-
----
-
 ### Element Plus 浮层做不了 WAI-ARIA combobox
 
 **问题描述：**
@@ -600,6 +580,26 @@ Element Plus 的 popper 默认 `role="tooltip"`，并把 `role`、`aria-label`�
 **相关代码：**
 - `frontend/src/components/MenuSearch/index.vue`
 - `frontend/src/styles/skins/_popper.scss`
+
+---
+
+### Vite 冷启动首次加载重组件会整页重载
+
+**问题描述：**
+真实后端 Playwright 冒烟点击侧栏“通知公告”后，页面又回到“用户管理”，等待 `/api/v1/system/notices/page` 直到超时；服务端没有报错。
+
+**原因：**
+通知公告页才懒加载 `WangEditor`，它依赖的 `@wangeditor-next/*` 未在 `optimizeDeps.include` 中预构建。Vite 开发态首次发现新依赖会重新预构建并触发 `full-reload`；此时 Vue Router 尚未完成异步组件导航，`window.location` 仍是旧路由，整页重载后便回到用户管理页。
+
+**解决方案：**
+1. 在 `frontend/vite.config.ts` 的 `optimizeDeps.include` 预登记 `@wangeditor-next/editor` 与 `@wangeditor-next/editor-for-vue`
+2. `playwright-config-governance.test.ts` 断言这两个依赖保持在预构建列表中
+3. E2E 点击抽屉“取消”后先等 `.el-drawer` 隐藏，避免离场遮罩拦截侧栏点击
+
+**相关代码：**
+- `frontend/vite.config.ts`
+- `frontend/e2e/real-backend-smoke.spec.ts`
+- `frontend/src/utils/__tests__/playwright-config-governance.test.ts`
 
 ---
 

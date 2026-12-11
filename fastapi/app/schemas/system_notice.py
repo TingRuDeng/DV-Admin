@@ -94,25 +94,9 @@ class NoticeAdminPageResult(BaseSchema):
     list: List[NoticePageOut] = Field(default=[], description="数据列表")
     total: int = Field(default=0, description="总数")
 
-    @property
-    def results(self) -> List[NoticePageOut]:
-        return self.list
-
-    @property
-    def count(self) -> int:
-        return self.total
-
 
 class NoticeMyPageResult(BaseSchema):
     """通知公告分页结果（我的通知）"""
 
     list: List[NoticeMyPageOut] = Field(default=[], description="数据列表")
     total: int = Field(default=0, description="总数")
-
-    @property
-    def results(self) -> List[NoticeMyPageOut]:
-        return self.list
-
-    @property
-    def count(self) -> int:
-        return self.total

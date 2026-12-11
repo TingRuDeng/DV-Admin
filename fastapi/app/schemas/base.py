@@ -83,16 +83,6 @@ class PageResult(BaseSchema, Generic[T]):
     total_pages: int = Field(description="总页数")
     list: List[T] = Field(description="数据列表")
 
-    @property
-    def results(self) -> List[T]:
-        """Backward-compatible accessor for legacy internal callers."""
-        return self.list
-
-    @property
-    def count(self) -> int:
-        """Backward-compatible accessor for legacy internal callers."""
-        return self.total
-
     @classmethod
     def create(
         cls,

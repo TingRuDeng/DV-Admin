@@ -1,7 +1,7 @@
 ## 简介
 基于RBAC模型权限控制的中小型应用的基础开发平台，前后端分离。`backend/` 是项目的 Django 后端实现，对应的替代实现见 `fastapi/`。两者面向同一套前端和业务域，日常开发/部署通常二选一。
 
-JWT认证,可使用simple_history实现审计功能,支持 Swagger API 文档
+JWT认证,支持 Swagger API 文档
 
 通用文件接口与 FastAPI 保持一致：`POST /api/v1/files/` 上传文件，
 `DELETE /api/v1/files/?filePath=...` 删除当前用户目录中的文件。上传使用

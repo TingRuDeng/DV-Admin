@@ -42,7 +42,7 @@ def get_request_ip(request):
 
 def get_ip_address(ip):
     """
-    获取IP所在地理位置 (耗时操作暂未使用, 后续可能考虑celery)
+    获取IP所在地理位置
     :param ip: ip地址
     :return: address位置信息
     """

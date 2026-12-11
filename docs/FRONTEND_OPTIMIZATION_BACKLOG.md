@@ -304,10 +304,10 @@ ai_summary:
 - `frontend/src/plugins/permission.ts` 已承担登录鉴权、拉取用户信息、动态路由注入与异常兜底
 - 菜单高亮已支持 `meta.activeMenu`
 - 系统管理域已有多页完成新页面骨架迁移
-- `components/CURD` 已提供一批可复用雏形组件，但尚未演进为统一 Pro 层
+- `components/CURD` 已提供一批可复用雏形组件，但尚未演进为统一 Pro 层；该目录已在 2026-12 历史包袱清理中整体删除
 - 页面层弹层已完成抽象收敛：`frontend/src/views` 不再直接使用 `el-dialog` / `el-drawer`
 - `tags-view-store`、`TableSelect`、WebSocket STOMP manager 和主题样式测试已完成 P1-P4 收口
-- `components/CURD` 兼容层已完成复核：兼容层外无业务调用点，旧全局组件声明已移除，新增调用由测试守卫阻断
+- `components/CURD` 兼容层已完成复核：兼容层外无业务调用点，旧全局组件声明已移除，新增调用由测试守卫阻断；后续已随整层删除退场
 - 近期前端大文件治理已继续收口：`FileUpload.vue`、`NavbarActions.vue` 和 TagsView 缓存 store 的纯逻辑已拆入 helper，并补充对应单元测试
 
 ---
@@ -328,6 +328,12 @@ ai_summary:
 - `frontend/src/composables/websocket/stomp-connection-manager.ts` 已拆出纯逻辑 helper、类型、client factory 和订阅注册表，连接管理行为由 fake client 单测覆盖。
 - 原 `theme-styles` 大测试已按职责拆分为暗色工具、表单 chrome、弹层样式和共享测试工具。
 - `components/CURD` 暂作为历史兼容层冻结保留；新页面和重构页面继续使用 `ProSearch` / `ProTable` / `ProFormDrawer`。
+
+## 2026-12 历史包袱清理
+
+- 已删除 `frontend/src/components/CURD/`、`InputTag`、`OperationColumn`、`TableSelect`、`TextScroll`、`GithubCorner` 及专属测试
+- 页面层继续由 `page-pattern-convergence` 测试守护，Pro 组件体系是唯一页面抽象入口
+- 上文中“CURD 继续保留”的结论只记录当时的评估背景，不再代表当前状态
 
 ---
 
@@ -431,6 +437,11 @@ ai_summary:
 - 已新增全局守卫，约束 `src/**/*.vue` 的原生弹层仅可出现在 `ProDialog` / `ProDrawer` / `ProFormDrawer` 内部
 - 已在构建层、Lint 层与测试层同时约束：`CURD` 目录不参与组件自动注册，且禁止在兼容层外新增 `components/CURD` 引用
 
+**退场结果（2026-12）**
+
+- `frontend/src/components/CURD/` 已删除，全站仅保留 `ProSearch` / `ProTable` / `ProFormDrawer` 组件体系
+- 视图层由 `page-pattern-convergence` 测试统一约束在 Pro 组件体系
+
 **建议的 MVP 范围**
 
 - `ProSearch`
@@ -453,17 +464,18 @@ ai_summary:
 
 **涉及代码**
 
-- `frontend/src/components/CURD/`
+- `frontend/src/components/ProSearch/`
+- `frontend/src/components/ProTable/`
+- `frontend/src/components/ProFormDrawer/`
 - `frontend/src/views/system/user/index.vue`
 - `frontend/src/views/system/role/index.vue`
 - `frontend/src/views/system/menu/index.vue`
-- `frontend/src/views/system/dict/index.vue`
 
 **完成标准**
 
 - 新页面不再重复手写查询、分页和弹窗表单的通用流程
 - `system/user` 至少完成一轮可复用抽象验证
-- 老页面可渐进迁移，不要求一次性全量替换
+- 旧 `CURD` 兼容层已退场，视图层由 `page-pattern-convergence` 统一约束在 Pro 组件体系
 
 ---
 

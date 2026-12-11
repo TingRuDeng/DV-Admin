@@ -86,8 +86,6 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         ],
         // 指定自定义组件位置(默认:src/components)
         dirs: ["src/components", "src/**/components"],
-        // CURD 仅保留历史兼容层，不再参与自动注册，避免新增调用点
-        exclude: [/src\/components\/CURD\/.*/],
         // 导入组件类型声明文件路径 (false:关闭自动生成)
         dts: false,
         // dts: "src/types/components.d.ts",
@@ -102,8 +100,6 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "pinia",
         "axios",
         "@vueuse/core",
-        "default-passive-events",
-        "exceljs",
         "path-to-regexp",
         "echarts/core",
         "echarts/renderers",
@@ -115,6 +111,9 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "qs",
         "path-browserify",
         "@stomp/stompjs",
+        // 通知公告页懒加载 WangEditor，冷启动首次遇到会触发开发态重预构建整页重载
+        "@wangeditor-next/editor",
+        "@wangeditor-next/editor-for-vue",
         "element-plus/es",
         "element-plus/es/locale/lang/en",
         "element-plus/es/locale/lang/zh-cn",

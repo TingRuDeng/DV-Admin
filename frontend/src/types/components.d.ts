@@ -62,7 +62,6 @@ declare module "vue" {
     ElSkeleton: (typeof import("element-plus/es"))["ElSkeleton"];
     FileUpload: (typeof import("./../components/Upload/FileUpload.vue"))["default"];
     Fullscreen: (typeof import("./../components/Fullscreen/index.vue"))["default"];
-    GithubCorner: (typeof import("./../components/GithubCorner/index.vue"))["default"];
     Hamburger: (typeof import("./../components/Hamburger/index.vue"))["default"];
     IconSelect: (typeof import("./../components/IconSelect/index.vue"))["default"];
     LangSelect: (typeof import("./../components/LangSelect/index.vue"))["default"];
@@ -73,7 +72,6 @@ declare module "vue" {
     RouterLink: (typeof import("vue-router"))["RouterLink"];
     RouterView: (typeof import("vue-router"))["RouterView"];
     SingleImageUpload: (typeof import("./../components/Upload/SingleImageUpload.vue"))["default"];
-    TableSelect: (typeof import("./../components/TableSelect/index.vue"))["default"];
     WangEditor: (typeof import("./../components/WangEditor/index.vue"))["default"];
   }
   export interface ComponentCustomProperties {

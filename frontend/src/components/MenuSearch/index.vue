@@ -29,7 +29,7 @@
     <Teleport to="body">
       <!--
         按下时阻止默认行为，点击选项或按钮不会先让输入框失焦把面板收掉。
-        必须用 pointerdown：main.ts 引入的 default-passive-events 把 mousedown 监听默认设成 passive，preventDefault 无效
+        pointerdown 早于 blur，能在输入框失焦前拦截，保持面板可见
       -->
       <div
         v-show="isPanelVisible"

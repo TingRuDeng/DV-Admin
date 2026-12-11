@@ -30,7 +30,7 @@ describe("menu search governance", () => {
     expect(source).not.toContain('class="shortcuts-group"');
     expect(source).not.toContain("function loadRoutes");
     expect(source).not.toContain("localStorage.");
-    // default-passive-events 让 mousedown 监听默认 passive，阻止失焦必须写在 pointerdown 上
+    // pointerdown 早于 blur，阻止失焦必须写在 pointerdown 上
     expect(source).toContain("@pointerdown.prevent");
     expect(source).not.toContain("@mousedown.prevent");
     expect(
