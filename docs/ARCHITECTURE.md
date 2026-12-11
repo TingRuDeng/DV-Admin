@@ -270,8 +270,8 @@ backend/drf_admin/
 **技术栈：**
 - FastAPI (异步框架)
 - Tortoise ORM (异步 ORM)
-- python-jose (JWT)
-- passlib (密码哈希)
+- PyJWT (JWT)
+- PBKDF2-SHA256 + bcrypt (密码哈希)
 - Redis (缓存)
 - loguru (日志)
 

@@ -3,22 +3,21 @@ OAuth 用户信息、菜单和登出接口测试。
 """
 import uuid
 
+import bcrypt
 import pytest_asyncio
 from fastapi.testclient import TestClient
-from passlib.context import CryptContext
 
 from app.db.models.oauth import Users
 from app.db.models.system import Permissions, Roles
 
 TEST_PASSWORD = "admin123"
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 async def create_contract_user(label: str, suffix: str, *, is_superuser: bool = False) -> Users:
     """创建角色契约测试用户，用户名保持唯一。"""
     return await Users.create(
         username=f"{label}_{suffix}",
-        password=pwd_context.hash(TEST_PASSWORD),
+        password=bcrypt.hashpw(TEST_PASSWORD.encode("utf-8"), bcrypt.gensalt(rounds=4)).decode("ascii"),
         name=label,
         is_active=1,
         is_superuser=is_superuser,

@@ -199,7 +199,7 @@ OIDC 由 `OIDC_*` 环境变量控制，未启用时两个端点仍注册但返�
 
 | 项目 | Django | FastAPI |
 |------|--------|---------|
-| 认证 | simplejwt | python-jose |
+| 认证 | simplejwt | PyJWT |
 | ORM | Django ORM | Tortoise ORM |
 | 验证 | DRF Serializer | Pydantic |
 

@@ -1,8 +1,11 @@
 """New-password policy must not alter legacy login input or truncate passphrases."""
 
+import base64
+import hashlib
 import threading
 from pathlib import Path
 
+import bcrypt
 import pytest
 from pydantic import ValidationError
 
@@ -88,9 +91,16 @@ async def test_async_hash_and_verify_run_off_event_loop(monkeypatch):
 
 
 def test_legacy_bcrypt_and_pbkdf2_verification():
-    from passlib.hash import bcrypt, django_pbkdf2_sha256
+    salt = "legacyPbkdf2Salt1234"
+    iterations = 390_000
+    digest = hashlib.pbkdf2_hmac("sha256", b" old ", salt.encode("utf-8"), iterations)
+    legacy_pbkdf2 = (
+        f"pbkdf2_sha256${iterations}${salt}"
+        f"${base64.b64encode(digest).decode('ascii')}"
+    )
+    legacy_bcrypt = bcrypt.hashpw(b" old ", bcrypt.gensalt()).decode("ascii")
 
-    for hashed in (bcrypt.hash(" old "), django_pbkdf2_sha256.using(rounds=390000).hash(" old ")):
+    for hashed in (legacy_bcrypt, legacy_pbkdf2):
         assert verify_password(" old ", hashed)
         assert not verify_password("old", hashed)
 
