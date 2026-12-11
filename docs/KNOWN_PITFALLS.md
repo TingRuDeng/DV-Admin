@@ -583,6 +583,26 @@ Element Plus 的 popper 默认 `role="tooltip"`，并把 `role`、`aria-label`�
 
 ---
 
+### Vite 冷启动首次加载重组件会整页重载
+
+**问题描述：**
+真实后端 Playwright 冒烟点击侧栏“通知公告”后，页面又回到“用户管理”，等待 `/api/v1/system/notices/page` 直到超时；服务端没有报错。
+
+**原因：**
+通知公告页才懒加载 `WangEditor`，它依赖的 `@wangeditor-next/*` 未在 `optimizeDeps.include` 中预构建。Vite 开发态首次发现新依赖会重新预构建并触发 `full-reload`；此时 Vue Router 尚未完成异步组件导航，`window.location` 仍是旧路由，整页重载后便回到用户管理页。
+
+**解决方案：**
+1. 在 `frontend/vite.config.ts` 的 `optimizeDeps.include` 预登记 `@wangeditor-next/editor` 与 `@wangeditor-next/editor-for-vue`
+2. `playwright-config-governance.test.ts` 断言这两个依赖保持在预构建列表中
+3. E2E 点击抽屉“取消”后先等 `.el-drawer` 隐藏，避免离场遮罩拦截侧栏点击
+
+**相关代码：**
+- `frontend/vite.config.ts`
+- `frontend/e2e/real-backend-smoke.spec.ts`
+- `frontend/src/utils/__tests__/playwright-config-governance.test.ts`
+
+---
+
 ## 后端开发陷阱
 
 ### 陷阱 10：Django 和 FastAPI API 不一致

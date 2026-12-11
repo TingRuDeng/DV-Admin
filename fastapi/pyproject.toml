@@ -194,4 +194,6 @@ dev = [
     "isort>=5.13.0",
     "mypy>=1.8.0",
     "ruff>=0.6.0",
+    # CI 的 MySQL 迁移快速探测与 scripts/verify_mysql_grants.py 使用，仅开发依赖
+    "pymysql>=1.1.2",
 ]

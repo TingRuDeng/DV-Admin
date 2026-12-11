@@ -111,6 +111,9 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "qs",
         "path-browserify",
         "@stomp/stompjs",
+        // 通知公告页懒加载 WangEditor，冷启动首次遇到会触发开发态重预构建整页重载
+        "@wangeditor-next/editor",
+        "@wangeditor-next/editor-for-vue",
         "element-plus/es",
         "element-plus/es/locale/lang/en",
         "element-plus/es/locale/lang/zh-cn",

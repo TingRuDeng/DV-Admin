@@ -80,4 +80,11 @@ describe("playwright local server governance", () => {
     expect(workflow).toContain("actions/upload-artifact@v4");
     expect(workflow).toContain("frontend/test-results/");
   });
+
+  it("prebundles lazily loaded rich-text editor dependencies for cold dev starts", () => {
+    const viteConfig = readProjectFile("../../../vite.config.ts");
+
+    expect(viteConfig).toContain('"@wangeditor-next/editor"');
+    expect(viteConfig).toContain('"@wangeditor-next/editor-for-vue"');
+  });
 });

@@ -184,6 +184,8 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
     const userDrawer = page.locator(".el-drawer", { hasText: "新增用户" });
     await expect(userDrawer).toBeVisible();
     await userDrawer.getByRole("button", { name: /取\s*消/ }).click();
+    // 等抽屉离场动画结束，避免 .el-overlay 遮罩拦截侧栏菜单点击
+    await expect(userDrawer).toBeHidden();
 
     const noticePageResponse = waitForApiResponse(page, "/api/v1/system/notices/page", "GET");
     await page.locator(".layout__sidebar .el-menu-item", { hasText: "通知公告" }).click();
