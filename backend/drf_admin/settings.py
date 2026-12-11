@@ -14,7 +14,6 @@ import os
 from pathlib import Path
 
 import environ
-import psutil
 
 from drf_admin.settings_helpers import (
     build_base_api,
@@ -108,8 +107,6 @@ INSTALLED_APPS = [
     "channels",
     # django_user_agents
     "django_user_agents",
-    # 定时任务
-    # 'django_apscheduler',
     # 注册apps
     "drf_admin.apps.oauth",
     "drf_admin.apps.system",
@@ -275,7 +272,6 @@ API_VERSION = env.str("API_VERSION", default="v1")
 BASE_API = build_base_api(API_VERSION)
 WHITE_LIST = build_white_list(BASE_API)  # 权限认证白名单
 REGEX_URL = "^{url}$"  # 权限匹配时,严格正则url
-PROJECT_START_TIME = psutil.Process().create_time()
 
 # Swagger配置 https://github.com/axnsan12/drf-yasg/issues/58
 SWAGGER_SETTINGS = {

@@ -265,7 +265,7 @@ class Settings(BaseSettings):
                 }
             )
         else:
-            # aiomysql 使用 minsize/maxsize。
+            # MySQL 连接池使用 minsize/maxsize。
             connection_config["credentials"].update(
                 {
                     "minsize": self.database_min_connections,

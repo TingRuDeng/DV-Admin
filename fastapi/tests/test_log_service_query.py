@@ -107,10 +107,10 @@ class TestLogServiceGetPage:
             )
 
         result1 = await log_service.get_page(page=1, page_size=10)
-        assert len(result1.results) == 10
+        assert len(result1.list) == 10
 
         result2 = await log_service.get_page(page=2, page_size=10)
-        assert len(result2.results) >= 5
+        assert len(result2.list) >= 5
 
     @pytest.mark.asyncio
     async def test_get_page_filters_by_current_user_dept_scope(self, db):

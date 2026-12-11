@@ -90,7 +90,7 @@ ai_summary:
 - 双后端可替换性同时由静态契约、各后端真实 HTTP 测试和无 API Mock 的双后端 Playwright smoke 证明；普通 Mock E2E 不能替代真实栈门禁。
 - 页面层 ProTable、RouteMeta、KeepAlive 缓存键已有治理约束，改动前先读架构文档。
 - 前端 `backdrop-filter` 只能出现在 `foundation/_glass.scss` 的 mixin 和 `skins/_popper.scss`；放在壳层宿主上会让它成为 fixed 后代的包含块。
-- 前端现代化不得顺带修改双后端菜单字段、组件路径、共享 API、JWT/Pinia/字典/WebSocket/Pro 组件协议；触发 ADR 停止条件时重新评审。
+- 前端现代化不得顺带修改双后端菜单字段、组件路径、共享 API、JWT/Pinia/WebSocket/Pro 组件协议；触发 ADR 停止条件时重新评审。
 
 ## Validation Commands
 

@@ -125,8 +125,8 @@ Login throttling needs Redis in **every** environment. There is no in-memory fal
 ## Frontend architecture
 
 - Menus and routes come from the backend (dynamic routing). Backend `meta` is normalized into `RouteMeta` in `src/utils/route-meta.ts`. KeepAlive keys come from `meta.cacheKey`, then the route name, and fall back to `fullPath` only for dynamic routes (`src/utils/view-cache.ts`, `store/modules/tags-view-store.ts`).
-- State lives in `store/modules/user-store.ts` (auth), `permission-store.ts` (routes) and `dict-store.ts` (dictionary cache). All HTTP goes through the shared request instance in `src/utils/request.ts`, called from `src/api/`.
-- Pages in `src/views` use `ProSearch` / `ProTable(request)` / `ProFormDrawer` and wire paging through `src/utils/pro-table-request.ts` (`createPageRequest` / `createListRequest`). `components/CURD` is legacy.
+- State lives in `store/modules/user-store.ts` (auth) and `permission-store.ts` (routes). All HTTP goes through the shared request instance in `src/utils/request.ts`, called from `src/api/`.
+- Pages in `src/views` use `ProSearch` / `ProTable(request)` / `ProFormDrawer` and wire paging through `src/utils/pro-table-request.ts` (`createPageRequest` / `createListRequest`).
 - Styles are layered `tokens → theme → foundation → skins → pages`. Pages compose `PageShell`, `FilterPanel` and `DataPanel`, and icons go through `components/AppIcon`.
 - ADR-0001 (`docs/ADR-0001-FRONTEND-MODERNIZATION.md`) is complete. Bulk page migration is stopped, and shell or visual work must not change backend menu fields, component paths, shared APIs, or the store and Pro-component protocols.
 

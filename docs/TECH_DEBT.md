@@ -99,7 +99,7 @@ Django 和 FastAPI 后端在数据库模型定义上存在差异，导致数据�
 - 权限菜单 `keepAlive/alwaysShow` 已显式映射到 FastAPI 的 `keep_alive/always_show`
 - 角色-权限和用户-角色关联表名已统一到 Django 命名；已有 FastAPI 数据库如果仍存在旧表 `system_roles_permissions` 或 `system_users_roles`，需要通过显式迁移切换到目标表
 - 角色-权限和用户-角色关联字段已统一到 Django 命名；已有 FastAPI 数据库如果仍存在旧字段 `user_id/role_id/permission_id`，需要通过显式迁移切换到目标字段
-- 字典项 `label/value` 长度约束已统一为 32；已有 FastAPI 数据库如果存在 33-50 字符旧值，需要在部署迁移前显式清理
+- 字典项 `label/value` 长度约束曾在字典能力存续期间统一为 32；字典能力已由后续决策整体移除，该条不再构成运行时约束（历史记录保留）
 
 **预计工作量：** 2-3 天
 
@@ -332,17 +332,16 @@ Django 和 FastAPI 后端在数据库模型定义上存在差异，导致数据�
 
 ---
 
-### 11. 前端超大组件拆分
+### 11. 前端超大组件拆分（✅ CURD 兼容层已退场）
 
-**级别：** 🟢 低
+**级别：** ✅ 已解决
 
 **描述：**
-主要业务页面和共享组件的大文件拆分主线已完成，当前仅保留少量历史兼容层文件需要冻结边界并避免新增调用。
+主要业务页面和共享组件的大文件拆分主线已完成；原 `components/CURD` 历史兼容层已整体删除，不再需要冻结边界或安排退场窗口。
 
 **具体问题：**
-- `frontend/src/components/CURD/PageContent.vue` 仍是历史兼容层，文件体量较大
-- `components/CURD` 目录仍包含历史 API 和类型定义，不适合作为新页面抽象基础
-- 兼容层文件仍会增加后续删除窗口的回归确认成本
+- `frontend/src/components/CURD/` 历史兼容层已删除，相关大文件、旧 API 和类型定义一并退场
+- 页面层由 `frontend/src/views/__tests__/page-pattern-convergence.spec.ts` 继续守护，避免回流到旧抽象
 
 **2026-06-27 复核：**
 
@@ -356,18 +355,21 @@ Django 和 FastAPI 后端在数据库模型定义上存在差异，导致数据�
 **2026-05-23 复核：**
 - `components/CURD` 兼容层外已无业务调用点，新增调用已由 ESLint 和 Vitest 守卫阻断
 - `frontend/src/types/components.d.ts` 已移除 CURD 全局组件声明，避免模板自动补全继续暴露旧抽象
-- `PageContent.vue` 仍保留为历史兼容层文件；当前更适合冻结边界而不是立即删除
+- `PageContent.vue` 当时保留为历史兼容层文件；后续已随整层删除
+
+**2026-12 清理结果：**
+- 已删除 `frontend/src/components/CURD/`、`InputTag` 及 `curd-deprecation-governance` 等专属测试
+- 已清理 ESLint 专属配置、Vite 自动注册排除项和 `components.d.ts` 中的旧全局组件声明
 
 **影响范围：**
-- 删除 `components/CURD` 前仍需确认是否存在外部二开引用
-- 继续维护旧兼容层时需要防止新页面回流到旧抽象
+- 无新增维护面；如需追溯旧兼容层边界，以本节的 2026-05-23 与 2026-06-27 复核记录为准
 
 **计划解决方案：**
-1. 保持 `components/CURD` 只作为历史兼容层，不再新增调用点
-2. 继续依赖 `curd-deprecation-governance` 和页面模式测试阻断回流
-3. 等出现明确退场窗口时，再单独删除 `frontend/src/components/CURD/`
+1. 本次删除已完成，不再保留 `components/CURD` 兼容层
+2. 继续依赖 `page-pattern-convergence` 测试阻断视图层回流
+3. 后续不再为已删除的兼容层安排退场窗口
 
-**预计工作量：** 0.5-1 天退场评估，实际删除需额外回归窗口
+**预计工作量：** ✅ 已完成，无需额外回归窗口
 
 ---
 

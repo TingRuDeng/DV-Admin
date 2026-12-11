@@ -174,7 +174,6 @@ cp .env.example .env
 4. **前端状态管理**
    - 用户状态：`frontend/src/store/modules/user-store.ts`
    - 权限路由：`frontend/src/store/modules/permission-store.ts`
-   - 字典缓存：`frontend/src/store/modules/dict-store.ts`
 
 5. **治理优先级**
    - 后续可持续性治理优先级为：契约缺口、能力漂移、安全配置、死代码、文档事实冲突、测试盲区。
@@ -206,7 +205,7 @@ uv run pytest          # 运行测试
 ```
 
 **后端测试（FastAPI）：**
-FastAPI 已提供可执行的质量门禁入口 `make quality`；当前类型检查覆盖 `app` 包。其分页响应契约已与 frontend / Django 对齐为 `list/total`，内部保留少量只读兼容访问器用于过渡。
+FastAPI 已提供可执行的质量门禁入口 `make quality`；当前类型检查覆盖 `app` 包。其分页响应契约已与 frontend / Django 对齐为 `list/total`。
 ```bash
 cd fastapi
 uv sync --group dev

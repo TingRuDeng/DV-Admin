@@ -57,14 +57,6 @@ class OperationLogPageResult(BaseSchema):
     list: List[OperationLogOut] = Field(default=[], description="数据列表")
     total: int = Field(default=0, description="总数")
 
-    @property
-    def results(self) -> List[OperationLogOut]:
-        return self.list
-
-    @property
-    def count(self) -> int:
-        return self.total
-
 
 class VisitTrendOut(BaseSchema):
     """访问趋势统计"""
