@@ -6,7 +6,7 @@
 
 - **框架**: FastAPI (异步)
 - **ORM**: Tortoise ORM (异步友好)
-- **认证**: JWT (python-jose + passlib)
+- **认证**: JWT (PyJWT) + PBKDF2-SHA256 / bcrypt
 - **数据库**: SQLite (默认) / PostgreSQL 16 (生产推荐) / MySQL 8 (兼容)
 - **缓存**: Redis (可选，支持内存缓存降级)
 - **部署**: Docker

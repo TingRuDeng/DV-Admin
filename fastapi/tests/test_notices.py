@@ -4,6 +4,7 @@
 import uuid
 from datetime import datetime
 
+import bcrypt
 import pytest
 import pytest_asyncio
 from fastapi.testclient import TestClient
@@ -48,15 +49,12 @@ async def test_published_notice_for_api(db):
 @pytest_asyncio.fixture
 async def plain_user(db):
     """创建没有任何后台权限的普通登录用户。"""
-    from passlib.context import CryptContext
-
     from app.db.models.oauth import Users
 
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
     suffix = uuid.uuid4().hex[:8]
     user = await Users.create(
         username=f"plain_{suffix}",
-        password=pwd_context.hash("admin123"),
+        password=bcrypt.hashpw(b"admin123", bcrypt.gensalt(rounds=4)).decode("ascii"),
         name="普通员工",
         is_active=1,
         email=f"plain_{suffix}@example.com",

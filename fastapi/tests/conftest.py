@@ -5,6 +5,7 @@ import sys
 import uuid
 from pathlib import Path
 
+import bcrypt
 import pytest
 import pytest_asyncio
 
@@ -106,13 +107,10 @@ async def test_dept(db):
 @pytest_asyncio.fixture(scope="function")
 async def test_user_with_role(db, test_role, test_dept):
     """创建测试用户（带角色和部门）"""
-    from passlib.context import CryptContext
-
     from app.db.models.oauth import Users
     from app.db.models.system import Roles
 
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-    hashed_password = pwd_context.hash("admin123")
+    hashed_password = bcrypt.hashpw(b"admin123", bcrypt.gensalt(rounds=4)).decode("ascii")
 
     # 使用唯一手机号
     unique_mobile = f"1380013{str(uuid.uuid4())[:4]}"
@@ -142,12 +140,9 @@ async def test_user_with_role(db, test_role, test_dept):
 @pytest_asyncio.fixture(scope="function")
 async def test_user(db) -> dict:
     """创建测试用户（每个测试使用唯一的手机号）"""
-    from passlib.context import CryptContext
-
     from app.db.models.oauth import Users
 
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-    hashed_password = pwd_context.hash("admin123")
+    hashed_password = bcrypt.hashpw(b"admin123", bcrypt.gensalt(rounds=4)).decode("ascii")
 
     # 使用唯一手机号
     unique_mobile = f"1380013{str(uuid.uuid4())[:4]}"

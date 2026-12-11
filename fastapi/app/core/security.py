@@ -4,25 +4,55 @@
 提供 JWT 认证、密码加密等安全相关功能。
 """
 
+import base64
+import hashlib
+import hmac
+import secrets
+import string
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import uuid4
 
-from jose import JWTError, jwt
-from passlib.context import CryptContext
-from passlib.exc import UnknownHashError
+import bcrypt
+import jwt
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 from app.core.exceptions import ValidationError
 from app.core.password_policy import validate_new_password
 
-# 密码加密上下文
-pwd_context = CryptContext(
-    schemes=["django_pbkdf2_sha256", "bcrypt"],
-    django_pbkdf2_sha256__default_rounds=600_000,
-    deprecated="auto",
-)
+# Django PBKDF2PasswordHasher 的兼容参数。
+PBKDF2_SHA256_ALGORITHM = "pbkdf2_sha256"
+PBKDF2_SHA256_ITERATIONS = 600_000
+PBKDF2_SHA256_MAX_ITERATIONS = 10_000_000
+PBKDF2_SHA256_SALT_LENGTH = 22
+_BCRYPT_PREFIXES = ("$2a$", "$2b$", "$2y$")
+
+
+def _verify_pbkdf2_sha256(plain_password: str, hashed_password: str) -> bool:
+    """按 Django 的存储格式校验 PBKDF2-SHA256，任何畸形输入都只返回 False。"""
+    try:
+        algorithm, iterations_text, salt, encoded_hash = hashed_password.split("$")
+        if algorithm != PBKDF2_SHA256_ALGORITHM:
+            return False
+        # isdigit() 也接受部分 Unicode 数字，先限定 ASCII 才是纯十进制轮次。
+        if not iterations_text.isascii() or not iterations_text.isdigit():
+            return False
+        iterations = int(iterations_text)
+        if not 1 <= iterations <= PBKDF2_SHA256_MAX_ITERATIONS:
+            return False
+        if not salt:
+            return False
+        expected_hash = base64.b64decode(encoded_hash, validate=True)
+        actual_hash = hashlib.pbkdf2_hmac(
+            "sha256",
+            plain_password.encode("utf-8"),
+            salt.encode("utf-8"),
+            iterations,
+        )
+        return hmac.compare_digest(actual_hash, expected_hash)
+    except (ValueError, TypeError):
+        return False
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -36,10 +66,23 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         验证结果；无法识别的哈希（如单点登录开通账号的 "!" 不可用密码）一律视为不匹配
     """
-    try:
-        return pwd_context.verify(plain_password, hashed_password)
-    except UnknownHashError:
+    if not hashed_password or hashed_password.startswith("!"):
         return False
+
+    if hashed_password.startswith(f"{PBKDF2_SHA256_ALGORITHM}$"):
+        return _verify_pbkdf2_sha256(plain_password, hashed_password)
+
+    if hashed_password.startswith(_BCRYPT_PREFIXES):
+        try:
+            return bcrypt.checkpw(
+                plain_password.encode("utf-8"),
+                hashed_password.encode("utf-8"),
+            )
+        except (ValueError, TypeError):
+            # bcrypt>=4 对超过 72 字节的输入或损坏的盐/密文抛出 ValueError。
+            return False
+
+    return False
 
 
 def get_password_hash(password: str) -> str:
@@ -50,9 +93,18 @@ def get_password_hash(password: str) -> str:
         password: 明文密码
 
     Returns:
-        哈希后的密码
+        Django 兼容的 pbkdf2_sha256 哈希
     """
-    return pwd_context.hash(password)
+    alphabet = string.ascii_letters + string.digits
+    salt = "".join(secrets.choice(alphabet) for _ in range(PBKDF2_SHA256_SALT_LENGTH))
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt.encode("utf-8"),
+        PBKDF2_SHA256_ITERATIONS,
+    )
+    encoded_hash = base64.b64encode(digest).decode("ascii")
+    return f"{PBKDF2_SHA256_ALGORITHM}${PBKDF2_SHA256_ITERATIONS}${salt}${encoded_hash}"
 
 
 async def hash_password(password: str) -> str:
@@ -172,7 +224,7 @@ def decode_token(token: str) -> dict[str, Any] | None:
             algorithms=[settings.algorithm],
         )
         return payload
-    except JWTError:
+    except jwt.PyJWTError:
         return None
 
 

@@ -6,8 +6,8 @@ Django 数据导入基础模型测试
 
 import uuid
 
+import bcrypt
 import pytest
-from passlib.context import CryptContext
 
 from app.db.models.oauth import Users
 from app.db.models.system import Departments, Roles
@@ -53,8 +53,7 @@ async def test_import_roles(db):
 @pytest.mark.asyncio
 async def test_import_users(db):
     """用户模型应可创建导入目标字段。"""
-    pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-    hashed_password = pwd_context.hash("test123")
+    hashed_password = bcrypt.hashpw(b"test123", bcrypt.gensalt(rounds=4)).decode("ascii")
 
     user = await Users.create(
         username=f"test_import_user_{uuid.uuid4().hex[:6]}",
