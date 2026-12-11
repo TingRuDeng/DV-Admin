@@ -1,5 +1,5 @@
 /* stylelint-disable no-descending-specificity */
-// 按钮只做颜色与虹彩位移，不做位移动效。EP 组件样式按需加载、可能晚于本文件，
+// 按钮只做颜色变化，不做位移动效。EP 组件样式按需加载、可能晚于本文件，
 // 所以用 html 前缀抬高优先级，颜色优先改 --el-button-* 变量，让 EP 自己的 hover / active / disabled 规则继续生效。
 .ff-button-primary,
 .ff-button-secondary,
@@ -8,7 +8,7 @@
   border-radius: var(--ff-radius-control);
 }
 
-// 主按钮：虹彩底按 220% 铺开，hover 只平移 background-position
+// 主按钮：纯色强调底，hover / focus 切到更深强调色
 html .ff-button-primary,
 html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain):not(.ff-button-soft-primary) {
   --el-button-text-color: var(--ff-on-iri);
@@ -16,8 +16,8 @@ html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain):not(.ff-butt
   --el-button-active-text-color: var(--ff-on-iri);
   --el-button-disabled-text-color: var(--ff-on-iri);
   --el-button-bg-color: var(--ff-iri-b);
-  --el-button-hover-bg-color: var(--ff-iri-b);
-  --el-button-active-bg-color: var(--ff-iri-b);
+  --el-button-hover-bg-color: var(--ff-accent-strong);
+  --el-button-active-bg-color: var(--ff-accent-strong);
   --el-button-disabled-bg-color: var(--ff-iri-b);
   --el-button-border-color: transparent;
   --el-button-hover-border-color: transparent;
@@ -26,24 +26,21 @@ html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain):not(.ff-butt
 
   font-weight: 600;
   color: var(--ff-on-iri) !important;
-  background-image: var(--ff-iri) !important;
-  background-position: 0% 50%;
-  background-size: 220% 100%;
+  background-color: var(--ff-iri-b) !important;
   border-color: transparent !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
   transition:
-    background-position var(--ff-duration-base) var(--ff-ease-out),
+    background-color var(--ff-duration-base) var(--ff-ease-out),
     box-shadow var(--ff-duration-fast) var(--ff-ease-standard),
     opacity var(--ff-duration-fast) var(--ff-ease-standard);
 
   &:not(.is-disabled):hover,
   &:not(.is-disabled):focus-visible {
-    background-position: 100% 50%;
+    background-color: var(--ff-accent-strong) !important;
     box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--ff-iri-b) 35%, transparent);
   }
 
   &:not(.is-disabled):active {
-    background-position: 60% 50%;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
   }
 

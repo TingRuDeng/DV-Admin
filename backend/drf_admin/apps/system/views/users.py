@@ -27,7 +27,10 @@ from drf_admin.apps.system.services.batch_delete import (
     preflight_batch_ids,
     success_item,
 )
-from drf_admin.apps.system.services.data_scope import apply_user_data_scope
+from drf_admin.apps.system.services.data_scope import (
+    apply_user_data_scope,
+    has_full_user_data_scope,
+)
 from drf_admin.apps.system.services.grant_boundary import GrantBoundary
 from drf_admin.apps.system.services.user_import_export import (
     build_import_template,
@@ -92,6 +95,7 @@ class UsersViewSet(AdminViewSet):
     filterset_class = UsersFilter
     search_fields = ('username', 'name', 'name_pinyin', 'name_pinyin_initials', 'mobile', 'email')
     ordering_fields = ('id',)
+    ordering = ('-is_active', 'id')
 
     def get_serializer_class(self):
         if self.action == 'partial_update':
@@ -180,33 +184,32 @@ class UsersViewSet(AdminViewSet):
         success_items = []
         failures = []
         current_user_id = getattr(request.user, "id", None)
+        full_scope = has_full_user_data_scope(request.user)
         for user_id in unique_ids:
-            user = (
-                Users.objects.filter(id=user_id).first()
-                if retry
-                else object_by_id.get(user_id)
-            )
-            if user is None:
-                failures.append(
-                    failure_item(
-                        user_id,
-                        error_code="ALREADY_DELETED" if retry else "NOT_FOUND",
-                        message="用户已不存在" if retry else "用户不存在",
-                    )
-                )
-                continue
+            if retry:
+                # 重试路径只按可见范围取对象，避免先查全表把范围外姓名带进响应。
+                user = self.get_queryset().filter(id=user_id).first()
+                if user is None and current_user_id is not None and user_id == current_user_id:
+                    # 当前登录用户即使因范围配置不可见，也维持稳定的自删保护结果。
+                    user = request.user
+            else:
+                user = object_by_id.get(user_id)
 
-            if retry and user_id != current_user_id:
-                if not self.get_queryset().filter(id=user_id).exists():
+            if user is None:
+                if retry:
                     failures.append(
                         failure_item(
                             user_id,
-                            object_name=user.name or user.username,
-                            error_code="NOT_FOUND",
-                            message="用户不存在",
+                            object_name="",
+                            error_code="ALREADY_DELETED" if full_scope else "NOT_FOUND",
+                            message="用户已不存在" if full_scope else "用户不存在",
                         )
                     )
-                    continue
+                else:
+                    failures.append(
+                        failure_item(user_id, error_code="NOT_FOUND", message="用户不存在")
+                    )
+                continue
 
             object_name = user.name or user.username
             if current_user_id is not None and user_id == current_user_id:
@@ -223,20 +226,27 @@ class UsersViewSet(AdminViewSet):
             try:
                 with transaction.atomic():
                     boundary = GrantBoundary.load(request.user, "system:users:delete")
+                    tx_actor = boundary.actor if boundary else request.user
+                    # 操作者权限可能在预检后被并发收窄，事务内必须按刷新后的
+                    # 操作者重新计算范围，不能沿用循环外的 full_scope。
+                    tx_full_scope = has_full_user_data_scope(tx_actor)
                     scoped_queryset = (
-                        self.get_queryset()
+                        apply_user_data_scope(Users.objects.all(), tx_actor)
                         .filter(id=user_id)
                         .select_related(None)
                         .prefetch_related(None)
                     )
                     locked_user = scoped_queryset.select_for_update().first()
                     if locked_user is None:
+                        # 只有“重试 + 事务内仍全量可见”才表示对象已删除；
+                        # 初次删除或范围被收窄时统一按不存在处理，避免误报 ALREADY_DELETED。
+                        already_deleted = retry and tx_full_scope
                         failures.append(
                             failure_item(
                                 user_id,
-                                object_name=object_name,
-                                error_code="ALREADY_DELETED" if retry else "NOT_FOUND",
-                                message="用户已不存在" if retry else "用户不存在",
+                                object_name="" if retry or not tx_full_scope else object_name,
+                                error_code="ALREADY_DELETED" if already_deleted else "NOT_FOUND",
+                                message="用户已不存在" if already_deleted else "用户不存在",
                             )
                         )
                     else:

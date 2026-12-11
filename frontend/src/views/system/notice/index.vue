@@ -98,14 +98,13 @@
             prop="publisherName"
             width="96"
           />
-          <el-table-column v-if="isVisible('level')" align="center" label="通知等级" width="84">
+          <el-table-column v-if="isVisible('level')" label="通知等级" width="84">
             <template #default="scope">
               <NoticeOptionTag kind="level" :value="scope.row.level" />
             </template>
           </el-table-column>
           <el-table-column
             v-if="isVisible('targetType')"
-            align="center"
             label="通告目标"
             prop="targetType"
             width="96"
@@ -114,12 +113,7 @@
               <NoticeStatusTag kind="target" :value="scope.row.targetType" />
             </template>
           </el-table-column>
-          <el-table-column
-            v-if="isVisible('publishStatus')"
-            align="center"
-            label="发布状态"
-            width="92"
-          >
+          <el-table-column v-if="isVisible('publishStatus')" label="发布状态" width="92">
             <template #default="scope">
               <NoticeStatusTag kind="publish" :value="scope.row.publishStatus" />
             </template>

@@ -99,6 +99,7 @@ async def get_users(
     search: str | None = Query(None, description="搜索关键词"),
     is_active: int | None = Query(None, description="状态"),
     dept: int | None = Query(None, description="部门ID"),
+    ordering: str | None = Query(None, description="排序字段，支持 id / -id"),
     current_user: Users = require_permissions("system:users:query"),
 ) -> ResponseModel[PageResult[UserOut]]:
     result = await user_service.get_page(
@@ -107,6 +108,7 @@ async def get_users(
         search=search,
         is_active=is_active,
         dept_id=dept,
+        ordering=ordering,
         current_user=current_user,
     )
     return ResponseModel.success(data=result)

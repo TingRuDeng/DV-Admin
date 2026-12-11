@@ -17,11 +17,6 @@
         <Fullscreen />
       </div>
 
-      <!-- 布局大小 -->
-      <div class="navbar-actions__item">
-        <SizeSelect />
-      </div>
-
       <!-- 语言选择 -->
       <div class="navbar-actions__item">
         <LangSelect />
@@ -106,7 +101,6 @@ import { useAppStore, useSettingsStore, useUserStore } from "@/store";
 import MenuSearch from "@/components/MenuSearch/index.vue";
 import Fullscreen from "@/components/Fullscreen/index.vue";
 import ThemeToggle from "./ThemeToggle.vue";
-import SizeSelect from "@/components/SizeSelect/index.vue";
 import LangSelect from "@/components/LangSelect/index.vue";
 import Notification from "@/components/Notification/index.vue";
 import AppIcon from "@/components/AppIcon/index.vue";

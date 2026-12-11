@@ -82,11 +82,10 @@ const emit = defineEmits<{
 const noticeFormRef = ref<InstanceType<typeof ProFormDrawer> | null>(null);
 const userSelectRef = ref<InstanceType<typeof ElSelect> | null>(null);
 const formLoading = ref(false);
-const userOptions = ref<UserOption[]>([]);
+// 接口返回的启用候选；编辑态历史收件人单独记录，按当前选中值动态生成占位项。
+const activeUserOptions = ref<UserOption[]>([]);
+const preservedUserIds = ref<number[]>([]);
 const userFilterQuery = ref("");
-const filteredUserOptions = computed(() =>
-  filterUserOptions(userOptions.value, userFilterQuery.value)
-);
 
 let loadSeq = 0;
 
@@ -99,6 +98,26 @@ const formData = reactive<NoticeForm>({
   level: "L",
   targetType: 1,
 });
+
+const userOptions = computed<UserOption[]>(() => {
+  const activeIds = new Set(activeUserOptions.value.map((item) => String(item.id)));
+  const selectedIds = new Set(normalizeUserIds(formData.targetUserIds).map((id) => String(id)));
+  const missingOptions = preservedUserIds.value
+    .filter((id) => selectedIds.has(String(id)) && !activeIds.has(String(id)))
+    .map((id) => ({
+      id,
+      value: id,
+      label: `用户 ${id}`,
+      username: "",
+      namePinyin: "",
+      namePinyinInitials: "",
+    }));
+  return [...activeUserOptions.value, ...missingOptions];
+});
+
+const filteredUserOptions = computed(() =>
+  filterUserOptions(userOptions.value, userFilterQuery.value)
+);
 
 const rules: FormRules = {
   title: [{ required: true, message: "请输入通知标题", trigger: "blur" }],
@@ -121,7 +140,8 @@ const rules: FormRules = {
 
 function resetFormData() {
   loadSeq += 1;
-  userOptions.value = [];
+  activeUserOptions.value = [];
+  preservedUserIds.value = [];
   userFilterQuery.value = "";
   Object.assign(formData, {
     id: undefined,
@@ -152,18 +172,8 @@ async function loadUserOptions(preservedIds: number[] = [], seq = loadSeq) {
   if (seq !== loadSeq) {
     return;
   }
-  const knownIds = new Set(options.map((item) => String(item.id)));
-  const missingOptions = preservedIds
-    .filter((id) => !knownIds.has(String(id)))
-    .map((id) => ({
-      id,
-      value: id,
-      label: `用户 ${id}`,
-      username: "",
-      namePinyin: "",
-      namePinyinInitials: "",
-    }));
-  userOptions.value = [...options, ...missingOptions];
+  activeUserOptions.value = options;
+  preservedUserIds.value = preservedIds;
 }
 
 function handleUserFilter(query: string) {

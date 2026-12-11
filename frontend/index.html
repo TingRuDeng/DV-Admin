@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-density="compact">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/favicon.ico" />
@@ -9,21 +9,6 @@
       name="keywords"
       content="vue,element-plus,typescript,vue-element-admin,vue3-element-admin"
     />
-    <script>
-      // 首屏写入 density，避免应用挂载前先按默认密度渲染再切换。
-      (function () {
-        try {
-          var density = localStorage.getItem("vea:ui:density");
-          if (!density) {
-            density = localStorage.getItem("vea:app:size") === "large" ? "comfortable" : "compact";
-          }
-          document.documentElement.dataset.density =
-            density === "comfortable" ? "comfortable" : "compact";
-        } catch {
-          document.documentElement.dataset.density = "compact";
-        }
-      })();
-    </script>
     <title>%VITE_APP_TITLE%</title>
   </head>
   <!--<script type="text/javascript"-->

@@ -117,7 +117,7 @@
               <span class="ff-management-code">{{ scope.row.perm || "—" }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" align="center" width="78">
+          <el-table-column label="状态" width="78">
             <template #default="scope">
               <el-tag
                 v-if="scope.row.visible === 1"

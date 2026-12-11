@@ -1,11 +1,4 @@
-import {
-  LayoutMode,
-  ComponentSize,
-  SidebarColor,
-  ThemeMode,
-  LanguageEnum,
-  UiDensity,
-} from "./enums";
+import { LayoutMode, ComponentSize, SidebarColor, ThemeMode, LanguageEnum } from "./enums";
 
 const { pkg } = __APP_INFO__;
 
@@ -31,8 +24,6 @@ export const defaultSettings: AppSettings = {
   theme: mediaQueryList.matches ? ThemeMode.DARK : ThemeMode.LIGHT,
   // 组件大小 default | medium | small | large，保留以兼容外部类型
   size: ComponentSize.DEFAULT,
-  // 界面信息密度：桌面端默认紧凑档
-  density: UiDensity.COMPACT,
   // 语言
   language: LanguageEnum.ZH_CN,
   // 主题颜色 - 现代办公蓝，同时驱动虹彩渐变的三个色标

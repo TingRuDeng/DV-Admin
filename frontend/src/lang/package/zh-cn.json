@@ -47,7 +47,19 @@
     "noAccount": "您没有账号？",
     "quickFill": "快速填写",
     "reg": "注 册",
-    "oidcDisabledTip": "企业账号登录未启用，请联系管理员配置 OIDC 集成"
+    "oidcDisabledTip": "企业账号登录未启用，请联系管理员配置 OIDC 集成",
+    "portal": {
+      "welcome": "欢迎登录",
+      "hero": {
+        "eyebrow": "RBAC 管理平台",
+        "description": "基于角色权限与数据范围的模块化管理台，双后端实现共享同一套接口契约。",
+        "highlights": [
+          "角色权限与数据范围控制",
+          "双后端兼容与统一接口契约",
+          "模块化管理台与审计日志"
+        ]
+      }
+    }
   },
   "navbar": {
     "dashboard": "首页",
@@ -68,17 +80,6 @@
     "settings": "系统设置",
     "themeToggle": "切换主题",
     "userCard": "当前用户"
-  },
-  "sizeSelect": {
-    "tooltip": "界面密度",
-    "compact": "紧凑",
-    "comfortable": "舒适",
-    "default": "默认",
-    "large": "大型",
-    "small": "小型",
-    "message": {
-      "success": "切换界面密度成功"
-    }
   },
   "langSelect": {
     "tooltip": "切换语言",
@@ -145,8 +146,7 @@
     "aria": "密码强度：{label}"
   },
   "table": {
-    "columnSettings": "列设置",
-    "density": "行高密度"
+    "columnSettings": "列设置"
   },
   "common": {
     "reset": "重置"

@@ -72,7 +72,7 @@
             </template>
           </el-table-column>
           <el-table-column v-if="isVisible('name')" label="角色名称" prop="name" min-width="100" />
-          <el-table-column v-if="isVisible('status')" label="状态" align="center" width="100">
+          <el-table-column v-if="isVisible('status')" label="状态" width="100">
             <template #default="scope">
               <el-tag
                 :type="scope.row.status === 1 ? 'success' : 'info'"

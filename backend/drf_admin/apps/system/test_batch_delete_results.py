@@ -9,6 +9,40 @@ from rest_framework.test import APIClient
 from drf_admin.apps.system.models import Departments, Notices, Permissions, Roles, Users
 from drf_admin.apps.system.test_helpers import create_admin_user
 from drf_admin.apps.system.views import notices as notices_views
+from drf_admin.apps.system.views import users as users_views
+
+
+def create_scoped_delete_operator():
+    """创建只可见本部门、但拥有用户删除权限的受限操作者。"""
+    visible_dept = Departments.objects.create(name="批量删除可见部门", status=1, sort=1)
+    hidden_dept = Departments.objects.create(name="批量删除隐藏部门", status=1, sort=2)
+    role = Roles.objects.create(
+        name="批量删除范围角色",
+        code="batch-delete-scope",
+        status=1,
+        data_scope=Roles.DATA_SCOPE_DEPT,
+    )
+    permission, _ = Permissions.objects.get_or_create(
+        perm="system:users:delete",
+        defaults={"name": "用户删除权限", "type": "BUTTON"},
+    )
+    role.permissions.add(permission)
+    operator = Users.objects.create_user(
+        username="batch-delete-scoped-operator",
+        password="admin123",
+        name="批量删除受限操作人",
+        dept=visible_dept,
+        is_active=1,
+    )
+    operator.roles.add(role)
+    hidden_user = Users.objects.create_user(
+        username="batch-delete-hidden-target",
+        password="admin123",
+        name="范围外真实用户",
+        dept=hidden_dept,
+        is_active=1,
+    )
+    return operator, hidden_user
 
 
 class BatchDeleteResultTestCase(TestCase):
@@ -65,7 +99,125 @@ class BatchDeleteResultTestCase(TestCase):
         self.assertEqual(retry_response.status_code, status.HTTP_200_OK)
         failure = retry_response.json()["data"]["failures"][0]
         self.assertEqual(failure["errorCode"], "ALREADY_DELETED")
+        self.assertEqual(failure["objectName"], "")
         self.assertFalse(failure["retryable"])
+
+    def test_restricted_retry_does_not_leak_scope_names_or_existence(self):
+        """受限操作者重试范围外真实 ID 与不存在 ID 时返回完全一致的失败项。"""
+        operator, hidden_user = create_scoped_delete_operator()
+        missing_id = hidden_user.id + 100000
+        self.client.force_authenticate(user=operator)
+
+        response = self.client.post(
+            "/api/v1/system/users/batch-delete/retry/",
+            {"ids": [hidden_user.id, missing_id]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        result = response.json()["data"]
+        self.assertEqual(result["failedCount"], 2)
+        failures = result["failures"]
+        self.assertEqual([item["objectId"] for item in failures], [str(hidden_user.id), str(missing_id)])
+        for failure in failures:
+            self.assertEqual(failure["errorCode"], "NOT_FOUND")
+            self.assertEqual(failure["message"], "用户不存在")
+            self.assertEqual(failure["objectName"], "")
+            self.assertFalse(failure["retryable"])
+        self.assertEqual(
+            {key: value for key, value in failures[0].items() if key != "objectId"},
+            {key: value for key, value in failures[1].items() if key != "objectId"},
+        )
+        self.assertTrue(Users.objects.filter(id=hidden_user.id).exists())
+
+    def test_restricted_retry_keeps_self_protection_when_self_out_of_scope(self):
+        """当前登录用户即使不在常规范围内，仍返回稳定的自删保护结果。"""
+        operator, _ = create_scoped_delete_operator()
+        role = operator.roles.first()
+        role.data_scope = Roles.DATA_SCOPE_CUSTOM
+        role.save(update_fields=["data_scope"])
+        self.client.force_authenticate(user=operator)
+
+        response = self.client.post(
+            "/api/v1/system/users/batch-delete/retry/",
+            {"ids": [operator.id]},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        failure = response.json()["data"]["failures"][0]
+        self.assertEqual(failure["errorCode"], "PROTECTED_OBJECT")
+        self.assertEqual(failure["message"], "不能删除当前登录用户")
+        self.assertEqual(failure["objectName"], operator.name)
+        self.assertFalse(failure["retryable"])
+        self.assertTrue(Users.objects.filter(id=operator.id).exists())
+
+    def test_retry_recomputes_scope_inside_transaction_after_permission_narrowing(self):
+        """事务内权限收窄后，范围外真实用户重试删除返回 NOT_FOUND 而非 ALREADY_DELETED。"""
+        target = Users.objects.create_user(
+            username="retry-narrowed-target",
+            password="admin123",
+            name="事务收窄目标",
+            is_active=1,
+        )
+        self.client.force_authenticate(user=self.user)
+        original_load = users_views.GrantBoundary.load
+
+        def narrow_scope_then_load(actor, permission):
+            role = actor.roles.first()
+            role.data_scope = Roles.DATA_SCOPE_CUSTOM
+            role.save(update_fields=["data_scope"])
+            return original_load(actor, permission)
+
+        with patch.object(
+            users_views.GrantBoundary,
+            "load",
+            side_effect=narrow_scope_then_load,
+        ):
+            response = self.client.post(
+                "/api/v1/system/users/batch-delete/retry/",
+                {"ids": [target.id]},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        failure = response.json()["data"]["failures"][0]
+        self.assertEqual(failure["errorCode"], "NOT_FOUND")
+        self.assertEqual(failure["message"], "用户不存在")
+        self.assertEqual(failure["objectName"], "")
+        self.assertTrue(Users.objects.filter(id=target.id).exists())
+
+    def test_initial_batch_delete_reports_not_found_when_target_disappears_after_preflight(self):
+        """初次批量删除在预检后并发消失时返回 NOT_FOUND，即使操作者全量可见。"""
+        target = Users.objects.create_user(
+            username="initial-concurrent-target",
+            password="admin123",
+            name="初次并发消失目标",
+            is_active=1,
+        )
+        self.client.force_authenticate(user=self.user)
+        original_load = users_views.GrantBoundary.load
+
+        def delete_target_then_load(actor, permission):
+            Users.objects.filter(id=target.id).delete()
+            return original_load(actor, permission)
+
+        with patch.object(
+            users_views.GrantBoundary,
+            "load",
+            side_effect=delete_target_then_load,
+        ):
+            response = self.client.delete(
+                "/api/v1/system/users/",
+                {"ids": [target.id]},
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        failure = response.json()["data"]["failures"][0]
+        self.assertEqual(failure["errorCode"], "NOT_FOUND")
+        self.assertEqual(failure["message"], "用户不存在")
+        self.assertFalse(Users.objects.filter(id=target.id).exists())
 
     def test_role_batch_delete_reports_protected_item_and_deletes_other_items(self):
         """系统角色失败不应阻塞同批普通角色。"""

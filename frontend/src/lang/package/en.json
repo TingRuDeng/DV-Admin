@@ -47,7 +47,19 @@
     "noAccount": "Don't have an account?",
     "quickFill": "Quick fill",
     "reg": "Register",
-    "oidcDisabledTip": "Enterprise login is not enabled — contact your administrator to configure OIDC"
+    "oidcDisabledTip": "Enterprise login is not enabled — contact your administrator to configure OIDC",
+    "portal": {
+      "welcome": "Welcome back",
+      "hero": {
+        "eyebrow": "RBAC ADMIN PLATFORM",
+        "description": "A modular admin console with role-based permissions, data scopes, and two interchangeable backends sharing one API contract.",
+        "highlights": [
+          "Role permissions with data-scope control",
+          "Two backend implementations, one API contract",
+          "Modular admin console with audit logs"
+        ]
+      }
+    }
   },
   "navbar": {
     "dashboard": "Dashboard",
@@ -68,17 +80,6 @@
     "settings": "System settings",
     "themeToggle": "Toggle theme",
     "userCard": "Current user"
-  },
-  "sizeSelect": {
-    "tooltip": "UI Density",
-    "compact": "Compact",
-    "comfortable": "Comfortable",
-    "default": "Default",
-    "large": "Large",
-    "small": "Small",
-    "message": {
-      "success": "UI density switched"
-    }
   },
   "langSelect": {
     "tooltip": "Change language",
@@ -142,8 +143,7 @@
     "aria": "Password strength: {label}"
   },
   "table": {
-    "columnSettings": "Column Settings",
-    "density": "Row Density"
+    "columnSettings": "Column Settings"
   },
   "common": {
     "reset": "Reset"

@@ -1,17 +1,7 @@
 <template>
   <DataPanel :title="title">
-    <template #actions>
+    <template v-if="$slots.actions" #actions>
       <slot name="actions" />
-      <el-tooltip content="切换界面密度" placement="top">
-        <button
-          type="button"
-          class="ff-table-density-btn"
-          aria-label="切换界面密度"
-          @click="toggleDensity"
-        >
-          <AppIcon :name="densityIcon" :size="15" />
-        </button>
-      </el-tooltip>
     </template>
 
     <div class="ff-table-wrap">
@@ -51,11 +41,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, useAttrs, watch } from "vue";
 import type { TableInstance } from "element-plus";
-import AppIcon from "@/components/AppIcon/index.vue";
 import DataPanel from "@/components/DataPanel/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
-import { useAppStoreHook } from "@/store/modules/app-store";
-import { UiDensity } from "@/enums/settings/density-enum";
 import type { ProTableExpose, ProTablePaginationPayload, ProTableRequestResult } from "./types";
 
 defineOptions({
@@ -102,17 +89,6 @@ const emit = defineEmits<{
   pagination: [payload: ProTablePaginationPayload];
   selectionChange: [value: unknown[]];
 }>();
-
-const appStore = useAppStoreHook();
-const densityIcon = computed(() =>
-  appStore.density === UiDensity.COMPACT ? "align-justify" : "align-center"
-);
-
-function toggleDensity() {
-  appStore.changeDensity(
-    appStore.density === UiDensity.COMPACT ? UiDensity.COMFORTABLE : UiDensity.COMPACT
-  );
-}
 
 const innerLoading = ref(false);
 const innerData = ref<unknown[]>([]);
@@ -322,35 +298,3 @@ defineExpose<ProTableExpose>({
   getTableRef: () => elTableRef.value,
 });
 </script>
-
-<style lang="scss" scoped>
-.ff-table-density-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  color: var(--ff-color-text-secondary);
-  cursor: pointer;
-  background-color: var(--ff-control-surface);
-  border: 1px solid var(--ff-line-strong);
-  border-radius: var(--ff-radius-chip);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
-  transition:
-    color var(--ff-duration-fast) ease,
-    background-color var(--ff-duration-fast) ease,
-    border-color var(--ff-duration-fast) ease;
-
-  &:hover {
-    color: var(--el-color-primary);
-    background-color: color-mix(in srgb, var(--el-color-primary) 8%, var(--ff-control-surface));
-    border-color: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--el-color-primary-light-5);
-    outline-offset: 2px;
-  }
-}
-</style>

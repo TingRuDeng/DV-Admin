@@ -85,6 +85,14 @@ async def _get_user_scope(
     return scope
 
 
+async def has_full_user_data_scope(
+    current_user: Users | None,
+    using_db: BaseDBAsyncClient | None = None,
+) -> bool:
+    """判断用户是否不受数据范围限制，供范围盲的批量操作复用。"""
+    return await _get_user_scope(current_user, using_db=using_db) is None
+
+
 async def get_visible_department_ids(
     current_user: Users | None,
     using_db: BaseDBAsyncClient | None = None,

@@ -69,7 +69,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="name" label="部门名称" min-width="200" />
-          <el-table-column prop="status" label="状态" width="120" align="center">
+          <el-table-column prop="status" label="状态" width="120">
             <template #default="scope">
               <el-tag
                 :type="scope.row.status == 1 ? 'success' : 'info'"
@@ -87,7 +87,11 @@
                   v-hasPerm="['system:departments:add']"
                   type="primary"
                   link
+                  :icon="Plus"
                   size="small"
+                  class="ff-row-action-icon"
+                  title="新增"
+                  aria-label="新增"
                   @click.stop="handleOpenDialog(scope.row.id, undefined)"
                 >
                   新增
@@ -96,7 +100,11 @@
                   v-hasPerm="['system:departments:edit']"
                   type="primary"
                   link
+                  :icon="EditPen"
                   size="small"
+                  class="ff-row-action-icon"
+                  title="编辑"
+                  aria-label="编辑"
                   @click.stop="handleOpenDialog(scope.row.parentId, scope.row.id)"
                 >
                   编辑
@@ -105,7 +113,11 @@
                   v-hasPerm="['system:departments:delete']"
                   type="danger"
                   link
+                  :icon="Delete"
                   size="small"
+                  class="ff-row-action-icon"
+                  title="删除"
+                  aria-label="删除"
                   @click.stop="handleDelete(scope.row.id)"
                 >
                   删除
@@ -144,6 +156,7 @@ defineOptions({
   inheritAttrs: false,
 });
 
+import { Delete, EditPen, Plus } from "@element-plus/icons-vue";
 import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
