@@ -3,10 +3,13 @@
 from rest_framework import serializers
 
 from drf_admin.apps.system.models import OperationLog
+from drf_admin.apps.system.serializers.request_field_permission import (
+    RequestFieldPermissionMixin,
+)
 from drf_admin.apps.system.services.field_permission import apply_log_field_permissions
 
 
-class OperationLogSerializer(serializers.ModelSerializer):
+class OperationLogSerializer(RequestFieldPermissionMixin, serializers.ModelSerializer):
     """
     操作日志序列化器
 
@@ -46,4 +49,8 @@ class OperationLogSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request is None:
             return data
-        return apply_log_field_permissions(data, request.user)
+        return apply_log_field_permissions(
+            data,
+            request.user,
+            permissions=self._get_actor_permissions(request.user),
+        )

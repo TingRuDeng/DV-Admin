@@ -11,6 +11,10 @@ from app.schemas.base import PageResult
 from app.schemas.system import UserFormOut, UserOut
 from app.schemas.system_user import UserOption
 from app.services.system.data_scope import apply_user_data_scope
+from app.services.system.field_permission import (
+    USER_FIELD_PLAIN_PERMISSION,
+    can_view_plain_fields,
+)
 from app.services.system.user_services.serializers import UserSerializerMixin
 
 SEARCH_TOKEN_SEPARATOR = re.compile(r"[\s,，]+")
@@ -79,10 +83,23 @@ class UserQueryMixin(UserSerializerMixin):
         if dept_ids:
             depts = {d.id: d.name for d in await Departments.filter(id__in=dept_ids).all()}
 
+        # 同一批序列化只读取一次操作者字段权限，空页不触发权限查询。
+        can_view_plain = None
+        if users:
+            can_view_plain = await can_view_plain_fields(
+                current_user,
+                USER_FIELD_PLAIN_PERMISSION,
+            )
+
         # 序列化结果
         user_list = []
         for user in users:
-            user_data = await self._serialize_user_optimized(user, depts, current_user)
+            user_data = await self._serialize_user_optimized(
+                user,
+                depts,
+                current_user,
+                can_view_plain=can_view_plain,
+            )
             user_list.append(user_data)
 
         return PageResult.create(

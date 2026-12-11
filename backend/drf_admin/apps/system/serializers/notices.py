@@ -3,6 +3,9 @@
 from rest_framework import serializers
 
 from drf_admin.apps.system.models import Notices
+from drf_admin.apps.system.serializers.request_field_permission import (
+    RequestFieldPermissionMixin,
+)
 from drf_admin.apps.system.services.field_permission import (
     apply_notice_field_permissions,
     can_write_notice_target_fields,
@@ -10,7 +13,7 @@ from drf_admin.apps.system.services.field_permission import (
 )
 
 
-class NoticesSerializer(serializers.ModelSerializer):
+class NoticesSerializer(RequestFieldPermissionMixin, serializers.ModelSerializer):
     """
     通知公告序列化器
     """
@@ -46,6 +49,7 @@ class NoticesSerializer(serializers.ModelSerializer):
             data,
             request.user,
             mask_content=bool(self.context.get("mask_notice_content")),
+            permissions=self._get_actor_permissions(request.user),
         )
 
 

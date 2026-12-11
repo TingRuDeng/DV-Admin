@@ -69,6 +69,7 @@ ai_summary:
 **生产配置约束：**
 - Django 生产模式由进程环境变量提供 `DATABASE_URL`、`SECRET_KEY`、`ALLOWED_HOSTS`、`REDIS_HOST`、`REDIS_PORT`；缺项或 `DATABASE_URL` 指向 SQLite 时拒绝启动。
 - Django 非 SQLite 连接默认 `CONN_MAX_AGE=60`，可通过 `DB_CONN_MAX_AGE` 覆写；SQLite 固定为 `0`。
+- Django Gunicorn 生产部署默认 `GUNICORN_WORKERS=2`、`GUNICORN_THREADS=4`（不按宿主机核数自动放大）；因 `CONN_MAX_AGE>0` 时每线程独占 1 条持久数据库连接，调大并发前需确保 `GUNICORN_WORKERS × GUNICORN_THREADS` 低于数据库 `max_connections` 上限。
 - FastAPI 接受 `postgres://`、`postgresql://`、`postgresql+asyncpg://`，内部归一为 `postgres://` 后交给 `asyncpg`，连接池键为 `min_size/max_size`；MySQL 使用 `minsize/maxsize`。
 - `init_data.json` 含显式主键，PostgreSQL 导入后必须通过 `bootstrap_seed` 重排序列，避免后续新增记录主键冲突。
 
