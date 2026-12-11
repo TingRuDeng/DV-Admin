@@ -1,6 +1,32 @@
 /* stylelint-disable no-descending-specificity */
+// Element Plus 基础抽屉规则：头部、内容与底部的盒模型先声明。
+// 下方 .ff-* 业务抽屉规则在此基础上覆盖材质、尺寸与进出场动画。
+.el-drawer {
+  .el-drawer__header {
+    padding: 20px 24px;
+    background: linear-gradient(135deg, var(--ff-glass-strong) 0%, transparent 100%);
+    border-bottom: 1px solid var(--ff-line);
+
+    .el-drawer__title {
+      font-size: 18px;
+      font-weight: 500;
+      color: var(--ff-color-text-primary);
+    }
+  }
+
+  .el-drawer__body {
+    padding: 24px;
+  }
+
+  .el-drawer__footer {
+    padding: 16px 24px;
+    background: transparent;
+    border-top: 1px solid var(--ff-line);
+  }
+}
+
 // 抽屉是不透明浮层：底色用 bg-sheet，顶部叠一层高光。
-// 容器规则放在最前，表头 / 表尾只改描边，底色交给 element-plus-custom/_dialog.scss 的全局渐变。
+// 业务容器规则在后，表头 / 表尾只覆盖皮肤需要的间距与描边。
 .ff-drawer,
 .ff-drawer.el-drawer {
   overflow: hidden;

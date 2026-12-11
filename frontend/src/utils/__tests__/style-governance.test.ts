@@ -12,6 +12,32 @@ describe("style governance entrypoint", () => {
     expect(css).toContain("linear-gradient(135deg");
   });
 
+  it("keeps absorbed Element Plus base rules in the active layered graph", () => {
+    const entrySource = readFileSync(resolve(process.cwd(), "src/styles/index.scss"), "utf8");
+    const entryLayers = [...entrySource.matchAll(/@use\s+"\.\/([^"]+)";/g)].map(
+      (match) => match[1]
+    );
+    const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
+
+    expect(entryLayers).toEqual([
+      "tokens",
+      "theme",
+      "element-plus",
+      "foundation",
+      "skins",
+      "pages",
+      "responsive",
+      "minimal-saas",
+    ]);
+    expect(entrySource).not.toContain("design-system");
+    expect(entrySource).not.toContain("element-plus-custom");
+    expect(css).toContain(".el-dialog");
+    expect(css).toContain("@keyframes ff-dialog-in");
+    expect(css).toContain("--el-table-row-hover-bg-color:");
+    expect(css).toContain(".el-message-box");
+    expect(css).toMatch(/html\.dark\s+\.el-message-box/);
+  });
+
   it("keeps the four-tier button hierarchy and row-action transparency exemption", () => {
     const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
 
@@ -163,9 +189,9 @@ describe("style governance entrypoint", () => {
     expect(css).not.toContain(".glass-panel");
   });
 
-  it("keeps element-plus custom table overrides free of legacy minimal selectors", () => {
+  it("keeps table skin overrides free of legacy minimal selectors", () => {
     const tableSkinSource = readFileSync(
-      resolve(process.cwd(), "src/styles/element-plus-custom/_table.scss"),
+      resolve(process.cwd(), "src/styles/skins/_table.scss"),
       "utf8"
     );
 
@@ -258,15 +284,14 @@ describe("liquid chrome visual system governance", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps legacy element-plus overrides free of indigo literals and hover lifts", () => {
-    const legacyFiles = [
-      "src/styles/element-plus.scss",
-      ...readdirSync(resolve(process.cwd(), "src/styles/element-plus-custom")).map(
-        (file) => `src/styles/element-plus-custom/${file}`
-      ),
-    ];
+  it("keeps element-plus and skin overrides free of indigo literals and hover lifts", () => {
+    const skinFiles = readdirSync(resolve(process.cwd(), "src/styles/skins"))
+      .filter((file) => file.endsWith(".scss"))
+      .sort()
+      .map((file) => `src/styles/skins/${file}`);
+    const styleFiles = ["src/styles/element-plus.scss", ...skinFiles];
 
-    for (const file of legacyFiles) {
+    for (const file of styleFiles) {
       const source = readFileSync(resolve(process.cwd(), file), "utf8");
 
       expect(source, file).not.toMatch(/#6366f1|#4f46e5|#818cf8|99,\s*102,\s*241/i);
