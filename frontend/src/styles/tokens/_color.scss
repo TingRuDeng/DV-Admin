@@ -28,6 +28,10 @@
   --ff-danger: #c62828;
   --ff-ok: #1e7a52;
   --ff-warn: #a15c00;
+  --ff-dot-ok: #16a34a;
+  --ff-dot-warn: #f59e0b;
+  --ff-dot-danger: #dc2626;
+  --ff-dot-muted: #b4b4bd;
 
   --ff-color-bg-page: var(--ff-canvas);
   --ff-color-bg-panel: #ffffff;
@@ -75,6 +79,10 @@ html.dark {
   --ff-danger: #ff6b6b;
   --ff-ok: #9ee6c4;
   --ff-warn: #ffc978;
+  --ff-dot-ok: #4ade80;
+  --ff-dot-warn: #fbbf24;
+  --ff-dot-danger: #f87171;
+  --ff-dot-muted: rgba(255, 255, 255, 0.32);
 
   --ff-color-bg-panel: #14161d;
   --ff-color-bg-panel-strong: #14161d;

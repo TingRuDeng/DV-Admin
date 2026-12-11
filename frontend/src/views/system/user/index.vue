@@ -116,13 +116,7 @@
                   <span>{{ scope.row.email || "—" }}</span>
                 </template>
               </el-table-column>
-              <el-table-column
-                v-if="isVisible('isActive')"
-                label="状态"
-                align="center"
-                prop="isActive"
-                width="80"
-              >
+              <el-table-column v-if="isVisible('isActive')" label="状态" prop="isActive" width="80">
                 <template #default="scope">
                   <UserStatusTag :value="scope.row.isActive" />
                 </template>

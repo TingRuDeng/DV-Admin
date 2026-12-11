@@ -23,6 +23,7 @@ from app.services.system.batch_delete import build_batch_delete_result, normaliz
 from app.services.system.data_scope import (
     apply_user_data_scope,
     can_manage_user_department,
+    has_full_user_data_scope,
 )
 from app.services.system.field_permission import (
     can_write_sensitive_user_fields,
@@ -330,28 +331,22 @@ class UserMutationMixin(UserCacheMixin, UserSerializerMixin):
         unique_ids = normalize_batch_ids(ids, resource_name="用户")
         success_items: list[BatchDeleteSuccessItem] = []
         failures: list[BatchDeleteFailure] = []
+        full_scope = await has_full_user_data_scope(current_user)
 
         for user_id in unique_ids:
-            unrestricted_user = await Users.get_or_none(id=user_id)
-            if unrestricted_user is None:
-                failures.append(
-                    BatchDeleteFailure(
-                        object_id=str(user_id),
-                        error_code="ALREADY_DELETED",
-                        message="用户已不存在",
-                        retryable=False,
-                    )
-                )
-                continue
-
+            # 重试路径只按可见范围取对象，避免先查全表把范围外姓名带进响应。
             scoped_query = await apply_user_data_scope(Users.all(), current_user)
             visible = await scoped_query.filter(id=user_id).first()
+            if visible is None and current_user is not None and user_id == current_user.id:
+                # 当前登录用户即使因范围配置不可见，也维持稳定的自删保护结果。
+                visible = current_user
             if visible is None:
                 failures.append(
                     BatchDeleteFailure(
                         object_id=str(user_id),
-                        error_code="NOT_FOUND",
-                        message="用户不存在",
+                        object_name="",
+                        error_code="ALREADY_DELETED" if full_scope else "NOT_FOUND",
+                        message="用户已不存在" if full_scope else "用户不存在",
                         retryable=False,
                     )
                 )
@@ -371,17 +366,29 @@ class UserMutationMixin(UserCacheMixin, UserSerializerMixin):
                 continue
 
             try:
+                tx_full_scope = full_scope
                 async with in_transaction() as connection:
                     boundary = await GrantBoundary.load(current_user, "system:users:delete")
+                    tx_actor = boundary.actor if boundary else current_user
+                    # 操作者权限可能在预检后被并发收窄，事务内必须按刷新后的
+                    # 操作者重新计算范围，不能沿用循环外的 full_scope。
+                    tx_full_scope = await has_full_user_data_scope(
+                        tx_actor,
+                        using_db=connection,
+                    )
                     scoped_query = await apply_user_data_scope(
                         Users.all().using_db(connection),
-                        boundary.actor if boundary else current_user,
+                        tx_actor,
                     )
                     locked_user = await (
                         scoped_query.filter(id=user_id).select_for_update().first()
                     )
                     if locked_user is None:
-                        raise NotFound("用户不存在")
+                        # 只有“重试 + 事务内仍全量可见”才表示对象已删除；
+                        # 范围被收窄时统一按不存在处理，避免误报 ALREADY_DELETED。
+                        raise NotFound(
+                            "用户已不存在" if tx_full_scope else "用户不存在",
+                        )
                     if boundary:
                         await boundary.user(locked_user)
                     await locked_user.delete(using_db=connection)
@@ -392,9 +399,9 @@ class UserMutationMixin(UserCacheMixin, UserSerializerMixin):
                 failures.append(
                     BatchDeleteFailure(
                         object_id=str(user_id),
-                        object_name=object_name,
-                        error_code="ALREADY_DELETED",
-                        message="用户已不存在",
+                        object_name="",
+                        error_code="ALREADY_DELETED" if tx_full_scope else "NOT_FOUND",
+                        message="用户已不存在" if tx_full_scope else "用户不存在",
                         retryable=False,
                     )
                 )

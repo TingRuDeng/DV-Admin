@@ -40,25 +40,19 @@ describe("style governance entrypoint", () => {
     expect(codeLinkRule).toContain("border-color: transparent !important");
   });
 
-  it("drives column and density control surfaces from theme tokens", () => {
+  it("drives column control surfaces from theme tokens", () => {
     const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
     const columnSource = readFileSync(
       resolve(process.cwd(), "src/components/ColumnSelector/index.vue"),
-      "utf8"
-    );
-    const densitySource = readFileSync(
-      resolve(process.cwd(), "src/components/ProTable/index.vue"),
       "utf8"
     );
 
     expect(css).toContain("--ff-control-surface: #ffffff");
     expect(css).toContain("--ff-control-surface: #1c202a");
 
-    for (const source of [columnSource, densitySource]) {
-      expect(source).toContain("background-color: var(--ff-control-surface)");
-      expect(source).not.toContain(":global(html.dark)");
-      expect(source).not.toContain("background-color: #ffffff");
-    }
+    expect(columnSource).toContain("background-color: var(--ff-control-surface)");
+    expect(columnSource).not.toContain(":global(html.dark)");
+    expect(columnSource).not.toContain("background-color: #ffffff");
   });
 
   it("keeps _minimal-saas.scss as a compatibility shim instead of the primary rule dump", () => {
@@ -178,13 +172,13 @@ describe("style governance entrypoint", () => {
     expect(tableSkinSource).not.toContain(".minimal-table");
   });
 
-  it("drives the ff-status-tag primary state from the accent semantic tone", () => {
+  it("drives the ff-status-tag primary dot from the accent semantic tone", () => {
     const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
     const primaryRule =
       css.match(/\.ff-status-tag\.primary,\s*\.ff-status-tag\.el-tag--primary\s*\{[^}]*\}/)?.[0] ??
       "";
 
-    expect(primaryRule).toContain("--ff-status-tone: var(--ff-accent)");
+    expect(primaryRule).toContain("--ff-status-dot: var(--ff-accent)");
   });
 
   it("keeps the sticky horizontal scrollbar scoped, tokenized, and keyboard accessible", () => {

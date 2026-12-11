@@ -119,7 +119,7 @@
   border-radius: 0 0 var(--ff-radius-panel) var(--ff-radius-panel);
 }
 
-// 标题与面包屑重复时隐藏，表头压缩为右对齐的列设置/密度工具行
+// 标题与面包屑重复时隐藏，表头压缩为右对齐的列设置工具行
 .ff-management-data .ff-data-panel__title {
   display: none;
 }
@@ -128,6 +128,16 @@
   justify-content: flex-end;
   padding: 6px 0;
   margin-bottom: 0;
+}
+
+// 调用方未传 #actions 时表头没有任何动作可放，整行收起，避免工具栏与表格之间多出一条空白
+.ff-management-data .ff-data-panel__header:not(:has(.ff-data-panel__actions)) {
+  display: none;
+}
+
+// 表头收起后由卡片自身补足顶部留白，避免表格紧贴工具栏底线
+.ff-management-data .ff-data-panel:not(:has(.ff-data-panel__actions)) {
+  padding-top: 12px;
 }
 
 .ff-management-data .ff-data-panel__actions {
@@ -199,25 +209,133 @@
   align-items: center;
 }
 
-.ff-management-status::before {
-  width: 6px;
-  height: 6px;
-  content: "";
-  background: currentColor;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 16%, transparent);
-}
-
 .ff-management-row-actions {
   display: flex;
   flex-wrap: nowrap;
-  gap: 6px;
+  gap: 2px;
   align-items: center;
   justify-content: flex-end;
 }
 
 .ff-management-row-actions .el-button {
   margin-left: 0 !important;
+}
+
+// 行操作：默认灰字轻按钮，主业务动作带描边，危险动作保留危险色。
+.ff-management-row-actions .el-button.is-link {
+  --el-button-text-color: var(--ff-color-text-secondary);
+  --el-button-hover-text-color: var(--el-color-primary);
+  --el-button-active-text-color: var(--el-color-primary);
+  --el-button-bg-color: transparent;
+  --el-button-hover-bg-color: var(--ff-hover);
+  --el-button-active-bg-color: var(--ff-hover);
+  --el-button-border-color: transparent;
+  --el-button-hover-border-color: transparent;
+  --el-button-active-border-color: transparent;
+
+  height: 26px !important;
+  padding: 0 6px !important;
+  font-weight: 500;
+  border-radius: 6px;
+}
+
+.ff-management-row-actions .el-button.is-link:not(.is-disabled) {
+  color: var(--ff-color-text-secondary) !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+
+.ff-management-row-actions .el-button.is-link:not(.is-disabled):hover,
+.ff-management-row-actions .el-button.is-link:not(.is-disabled):focus-visible {
+  color: var(--el-color-primary) !important;
+  background-color: var(--ff-hover) !important;
+}
+
+// 仅图标方格与主动作按钮展示图标，其余行操作保持纯文字对齐。
+.ff-management-row-actions
+  .el-button.is-link:not(.ff-row-action-icon):not(.el-button--success):not(.el-button--warning)
+  > .el-icon {
+  display: none;
+}
+
+.ff-management-row-actions
+  .el-button.is-link:not(.ff-row-action-icon):not(.el-button--success):not(.el-button--warning)
+  > .el-icon
+  + span {
+  margin-left: 0;
+}
+
+.ff-management-row-actions .el-button.is-link.ff-row-action-icon {
+  position: relative;
+  gap: 0;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0 !important;
+  border-radius: 6px;
+}
+
+.ff-management-row-actions .el-button.is-link.ff-row-action-icon > .el-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 !important;
+  font-size: 15px;
+}
+
+.ff-management-row-actions .el-button.is-link.ff-row-action-icon > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px !important;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
+
+.ff-management-row-actions .el-button--success.is-link:not(.is-disabled),
+.ff-management-row-actions .el-button--warning.is-link:not(.is-disabled) {
+  gap: 4px;
+  height: 26px !important;
+  padding: 0 8px !important;
+  margin-left: 4px !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--el-color-primary) !important;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
+}
+
+.ff-management-row-actions .el-button--success.is-link > .el-icon,
+.ff-management-row-actions .el-button--warning.is-link > .el-icon {
+  display: inline-flex;
+  font-size: 12px;
+}
+
+.ff-management-row-actions .el-button--success.is-link > .el-icon + span,
+.ff-management-row-actions .el-button--warning.is-link > .el-icon + span {
+  margin-left: 0;
+}
+
+.ff-management-row-actions .el-button--success.is-link:not(.is-disabled):hover,
+.ff-management-row-actions .el-button--success.is-link:not(.is-disabled):focus-visible,
+.ff-management-row-actions .el-button--warning.is-link:not(.is-disabled):hover,
+.ff-management-row-actions .el-button--warning.is-link:not(.is-disabled):focus-visible {
+  color: var(--el-color-primary) !important;
+  background-color: color-mix(in srgb, var(--el-color-primary) 8%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 50%, transparent);
+}
+
+.ff-management-row-actions .el-button--danger.is-link:not(.is-disabled) {
+  color: var(--ff-danger) !important;
+}
+
+.ff-management-row-actions .el-button--danger.is-link:not(.is-disabled):hover,
+.ff-management-row-actions .el-button--danger.is-link:not(.is-disabled):focus-visible {
+  color: var(--ff-danger) !important;
+  background-color: color-mix(in srgb, var(--ff-danger) 10%, transparent) !important;
 }
 
 @media (max-width: 900px) {

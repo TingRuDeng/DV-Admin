@@ -55,6 +55,11 @@ def _get_user_scope(user: Users) -> Q | None:
     return scope
 
 
+def has_full_user_data_scope(user: Users) -> bool:
+    """判断用户是否不受数据范围限制，供范围盲的批量操作复用。"""
+    return _get_user_scope(user) is None
+
+
 def get_visible_department_ids(user: Users) -> set[int] | None:
     """计算当前用户可管理的部门 ID；返回 None 表示不受部门范围限制。"""
     if user.is_superuser:

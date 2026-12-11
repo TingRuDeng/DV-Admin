@@ -259,6 +259,48 @@ describe("NoticeFormDrawer user selector", () => {
     expect(optionLabels(select)).not.toContain("用户 0");
   });
 
+  it("hides a removed historical recipient and saves without it", async () => {
+    const wrapper = mountDrawer();
+    await wrapper.vm.openEdit("5");
+    await nextTick();
+
+    const select = userSelect(wrapper);
+    expect(optionLabels(select)).toEqual(["张三", "李四", "用户 99"]);
+
+    select.vm.$emit("update:modelValue", [17]);
+    await nextTick();
+
+    expect(optionLabels(select)).toEqual(["张三", "李四"]);
+    expect(optionLabels(select)).not.toContain("用户 99");
+
+    let submittedPayload: Record<string, unknown> | undefined;
+    updateNotice.mockImplementation(async (_id: string, payload: Record<string, unknown>) => {
+      submittedPayload = { ...payload, targetUserIds: [...(payload.targetUserIds as number[])] };
+    });
+    wrapper.findComponent(ProFormDrawerStub).vm.$emit("submit");
+    await vi.waitFor(() => expect(submittedPayload).toBeDefined());
+    expect(submittedPayload).toEqual(expect.objectContaining({ targetUserIds: [17] }));
+  });
+
+  it("restores the placeholder only while the historical id is selected again", async () => {
+    const wrapper = mountDrawer();
+    await wrapper.vm.openEdit("5");
+    await nextTick();
+
+    const select = userSelect(wrapper);
+    select.vm.$emit("update:modelValue", [17]);
+    await nextTick();
+    expect(optionLabels(select)).toEqual(["张三", "李四"]);
+
+    select.vm.$emit("update:modelValue", [17, 99]);
+    await nextTick();
+    expect(optionLabels(select)).toEqual(["张三", "李四", "用户 99"]);
+
+    select.vm.$emit("update:modelValue", [99]);
+    await nextTick();
+    expect(optionLabels(select)).toEqual(["张三", "李四", "用户 99"]);
+  });
+
   it("drops stale edit options after closing and opening create", async () => {
     const editOptions = deferred<UserOption[]>();
     const createOptions = deferred<UserOption[]>();

@@ -39,7 +39,7 @@
           </template>
         </el-table-column>
         <el-table-column align="left" label="发布人" prop="publisherName" width="100" />
-        <el-table-column align="center" label="通知等级" width="100">
+        <el-table-column label="通知等级" width="100">
           <template #default="scope">
             <NoticeOptionTag kind="level" :value="scope.row.level" />
           </template>
@@ -49,7 +49,7 @@
             <span class="ff-management-code">{{ scope.row.publishTime || "—" }}</span>
           </template>
         </el-table-column>
-        <el-table-column align="center" label="状态" width="100">
+        <el-table-column label="状态" width="100">
           <template #default="scope">
             <el-tag
               v-if="scope.row.isRead == 1"

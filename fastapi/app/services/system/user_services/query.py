@@ -29,6 +29,7 @@ class UserQueryMixin(UserSerializerMixin):
         search: str | None = None,
         is_active: int | None = None,
         dept_id: int | None = None,
+        ordering: str | None = None,
         current_user: Users | None = None,
     ) -> PageResult[UserOut]:
         """
@@ -55,6 +56,15 @@ class UserQueryMixin(UserSerializerMixin):
 
         if dept_id:
             query = query.filter(dept_id=dept_id)
+
+        # 与 DRF OrderingFilter 白名单一致：默认启用账号在前、禁用账号沉底，
+        # 显式 id / -id 才覆盖默认排序。
+        if ordering == "id":
+            query = query.order_by("id")
+        elif ordering == "-id":
+            query = query.order_by("-id")
+        else:
+            query = query.order_by("-is_active", "id")
 
         # 计算总数
         total = await query.count()

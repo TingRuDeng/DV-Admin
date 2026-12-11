@@ -58,10 +58,10 @@ describe("menu icon coverage", () => {
     expect(resolveAppIcon("wrench")).toBe(PhWrench);
     expect(hasAppIcon("el-icon-User")).toBe(true);
     expect(resolveAppIcon("el-icon-User")).toBe(resolveAppIcon("user"));
-    for (const name of ["align-center", "align-justify", "clock", "rotate-ccw"]) {
+    for (const name of ["clock", "rotate-ccw"]) {
       expect(hasAppIcon(name), name).toBe(true);
     }
-    for (const name of ["palette", "density", "columns"]) {
+    for (const name of ["palette", "columns"]) {
       expect(hasAppIcon(name), name).toBe(true);
     }
   });

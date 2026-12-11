@@ -160,13 +160,7 @@
             <span class="ff-management-code">{{ row.objectId || "—" }}</span>
           </template>
         </el-table-column>
-        <el-table-column
-          v-if="isVisible('status')"
-          label="执行状态"
-          prop="status"
-          width="88"
-          align="center"
-        >
+        <el-table-column v-if="isVisible('status')" label="执行状态" prop="status" width="88">
           <template #default="{ row }">
             <el-tag
               :type="row.status === 1 ? 'success' : 'danger'"

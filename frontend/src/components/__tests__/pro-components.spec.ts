@@ -150,17 +150,33 @@ describe("pro components", () => {
     expect(wrapper.emitted("pagination")).toHaveLength(1);
   });
 
-  it("renders ProTable without a title while keeping the compact tool header", () => {
-    const wrapper = mount(ProTable, {
+  it("renders ProTable without a density toggle and collapses the header without actions", () => {
+    const withoutActions = mount(ProTable, {
       props: {
         data: [],
       },
       global: testGlobal,
     });
 
-    expect(wrapper.find(".ff-data-panel__title").exists()).toBe(false);
-    expect(wrapper.find(".ff-data-panel__header").exists()).toBe(true);
-    expect(wrapper.find(".ff-table-density-btn").exists()).toBe(true);
+    expect(withoutActions.find(".ff-data-panel__title").exists()).toBe(false);
+    expect(withoutActions.find(".ff-data-panel__header").exists()).toBe(false);
+    expect(withoutActions.find(".ff-data-panel__actions").exists()).toBe(false);
+    expect(withoutActions.find(".ff-table-density-btn").exists()).toBe(false);
+
+    const withActions = mount(ProTable, {
+      props: {
+        data: [],
+      },
+      slots: {
+        actions: "<button class='create-btn'>新增</button>",
+      },
+      global: testGlobal,
+    });
+
+    expect(withActions.find(".ff-data-panel__header").exists()).toBe(true);
+    expect(withActions.find(".ff-data-panel__actions").exists()).toBe(true);
+    expect(withActions.find(".create-btn").exists()).toBe(true);
+    expect(withActions.find(".ff-table-density-btn").exists()).toBe(false);
   });
 
   it("supports request-driven mode and reload", async () => {
