@@ -27,4 +27,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=10s --timeout=6s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=5)" || exit 1
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
-CMD ["gunicorn", "drf_admin.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-", "--error-logfile", "-"]
+CMD ["gunicorn", "drf_admin.wsgi:application", "--config", "python:drf_admin.gunicorn_conf", "--bind", "0.0.0.0:8000", "--access-logfile", "-", "--error-logfile", "-"]

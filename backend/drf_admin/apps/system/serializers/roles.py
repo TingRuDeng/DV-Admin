@@ -52,7 +52,7 @@ class RolesSerializer(serializers.ModelSerializer):
         }
 
     def get_deptIds(self, obj):
-        return list(obj.data_depts.values_list("id", flat=True))
+        return [dept.id for dept in obj.data_depts.all()]
 
 
 class RolesPartialSerializer(serializers.ModelSerializer):

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """字段读取权限与脱敏规则。"""
 
+from collections.abc import Collection
 from typing import Any
 
 from drf_admin.utils.permissions import RBACPermission
@@ -17,12 +18,28 @@ _LOG_CONTEXT_VALUE_KEYS = ("body", "query", "pathParams", "path_params")
 _SAFE_LOG_CONTEXT_HEADERS = frozenset({"content-type", "accept", "user-agent", "x-request-id"})
 
 
-def can_view_plain_fields(user, permission_code: str) -> bool:
+def resolve_fresh_user_permissions(user) -> frozenset[str]:
+    """读取一次操作者最新权限快照，供同批序列化复用。"""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return frozenset()
+    if getattr(user, "is_superuser", False):
+        return frozenset()
+    return frozenset(RBACPermission.get_user_permissions(user, fresh=True))
+
+
+def can_view_plain_fields(
+    user,
+    permission_code: str,
+    *,
+    permissions: Collection[str] | None = None,
+) -> bool:
     """判断当前用户是否可以查看指定资源的敏感字段原文。"""
     if user is None or not getattr(user, "is_authenticated", False):
         return False
     if getattr(user, "is_superuser", False):
         return True
+    if permissions is not None:
+        return permission_code in permissions
     return permission_code in RBACPermission.get_user_permissions(user, fresh=True)
 
 
@@ -89,18 +106,36 @@ def mask_payload(value: str | None) -> str | None:
     return MASKED_TEXT if value else value
 
 
-def apply_user_field_permissions(data: dict[str, Any], user) -> dict[str, Any]:
+def apply_user_field_permissions(
+    data: dict[str, Any],
+    user,
+    *,
+    permissions: Collection[str] | None = None,
+) -> dict[str, Any]:
     """按用户字段读取权限处理用户输出数据。"""
-    if can_view_plain_fields(user, USER_FIELD_PLAIN_PERMISSION):
+    if can_view_plain_fields(
+        user,
+        USER_FIELD_PLAIN_PERMISSION,
+        permissions=permissions,
+    ):
         return data
     data["mobile"] = mask_mobile(data.get("mobile"))
     data["email"] = mask_email(data.get("email"))
     return data
 
 
-def apply_log_field_permissions(data: dict[str, Any], user) -> dict[str, Any]:
+def apply_log_field_permissions(
+    data: dict[str, Any],
+    user,
+    *,
+    permissions: Collection[str] | None = None,
+) -> dict[str, Any]:
     """按日志字段读取权限处理操作日志输出数据。"""
-    if can_view_plain_fields(user, LOG_FIELD_PLAIN_PERMISSION):
+    if can_view_plain_fields(
+        user,
+        LOG_FIELD_PLAIN_PERMISSION,
+        permissions=permissions,
+    ):
         return data
     data["request_body"] = mask_payload(data.get("request_body"))
     data["response_body"] = mask_payload(data.get("response_body"))
@@ -131,13 +166,26 @@ def apply_notice_field_permissions(
     data: dict[str, Any],
     user,
     mask_content: bool = False,
+    *,
+    permissions: Collection[str] | None = None,
 ) -> dict[str, Any]:
     """按通知字段读取权限处理通知输出数据。"""
-    if can_view_plain_fields(user, NOTICE_TARGET_PLAIN_PERMISSION):
+    # 需要同时判断目标与正文两个权限码时，先取一次快照复用。
+    if permissions is None and mask_content:
+        permissions = resolve_fresh_user_permissions(user)
+    if can_view_plain_fields(
+        user,
+        NOTICE_TARGET_PLAIN_PERMISSION,
+        permissions=permissions,
+    ):
         target_user_ids = data.get("target_user_ids", [])
     else:
         target_user_ids = []
     data["target_user_ids"] = target_user_ids
-    if mask_content and not can_view_plain_fields(user, NOTICE_CONTENT_PLAIN_PERMISSION):
+    if mask_content and not can_view_plain_fields(
+        user,
+        NOTICE_CONTENT_PLAIN_PERMISSION,
+        permissions=permissions,
+    ):
         data["content"] = MASKED_TEXT if data.get("content") else data.get("content")
     return data

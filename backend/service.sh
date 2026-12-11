@@ -25,8 +25,9 @@ PID_FILE="${PROJECT_DIR}/gunicorn.pid"
 LOG_DIR="${PROJECT_DIR}/logs/gunicorn"
 # 7. 绑定地址
 BIND_ADDR="127.0.0.1:8769"
-# 8. 工作进程数（测试环境 2-4 个足够）
-WORKERS=4
+# 8. 工作进程数/线程数（环境变量可调，默认 2×4，不按宿主机核数自动放大）
+WORKERS="${GUNICORN_WORKERS:-2}"
+THREADS="${GUNICORN_THREADS:-4}"
 
 ##############################################################################
 # 脚本核心函数
@@ -93,6 +94,7 @@ start() {
             --pid "${PID_FILE}" \
             --bind "${BIND_ADDR}" \
             --workers "${WORKERS}" \
+            --threads "${THREADS}" \
             --access-logfile "${LOG_DIR}/access.log" \
             --error-logfile "${LOG_DIR}/error.log" \
             "drf_admin.wsgi:application"
@@ -102,6 +104,7 @@ start() {
             --pid "${PID_FILE}" \
             --bind "${BIND_ADDR}" \
             --workers "${WORKERS}" \
+            --threads "${THREADS}" \
             --access-logfile "${LOG_DIR}/access.log" \
             --error-logfile "${LOG_DIR}/error.log" \
             "drf_admin.wsgi:application"

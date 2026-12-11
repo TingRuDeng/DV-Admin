@@ -63,6 +63,8 @@ class UserSerializerMixin:
         user: Users,
         depts: dict[int, str],
         current_user: Users | None = None,
+        *,
+        can_view_plain: bool | None = None,
     ) -> UserOut:
         """
         序列化用户对象（优化版本，避免 N+1 查询）
@@ -70,6 +72,7 @@ class UserSerializerMixin:
         Args:
             user: 用户对象
             depts: 预加载的部门字典 {dept_id: dept_name}
+            can_view_plain: 批次内复用的字段读取权限；None 时按单条语义读取
         """
         # 从预加载的部门字典获取部门名称
         dept_name = depts.get(user.dept_id) if user.dept_id else None
@@ -82,6 +85,7 @@ class UserSerializerMixin:
             email=user.email,
             mobile=user.mobile,
             current_user=current_user,
+            can_view_plain=can_view_plain,
         )
 
         return UserOut(
@@ -112,7 +116,7 @@ class UserSerializerMixin:
         """
         base = await self._serialize_user(user, current_user)
 
-        await user.fetch_related("roles")
+        # `_serialize_user` 已预取并填充 roles，直接复用避免重复查询。
         role_ids = [role.id for role in user.roles]
 
         base_data = base.model_dump()
@@ -124,12 +128,15 @@ class UserSerializerMixin:
         email: str | None,
         mobile: str | None,
         current_user: Users | None,
+        *,
+        can_view_plain: bool | None = None,
     ) -> tuple[str | None, str | None]:
         """根据当前读取者权限返回用户联系方式。"""
-        can_view_plain = await can_view_plain_fields(
-            current_user,
-            USER_FIELD_PLAIN_PERMISSION,
-        )
+        if can_view_plain is None:
+            can_view_plain = await can_view_plain_fields(
+                current_user,
+                USER_FIELD_PLAIN_PERMISSION,
+            )
         if can_view_plain:
             return email, mobile
         return mask_email(email), mask_mobile(mobile)

@@ -6,6 +6,9 @@ from django.conf import settings
 from rest_framework import serializers
 
 from drf_admin.apps.system.models import Users
+from drf_admin.apps.system.serializers.request_field_permission import (
+    RequestFieldPermissionMixin,
+)
 from drf_admin.apps.system.services.data_scope import can_manage_user_department
 from drf_admin.apps.system.services.field_permission import (
     apply_user_field_permissions,
@@ -16,7 +19,7 @@ from drf_admin.utils.password_validation import validate_password
 from drf_admin.utils.views import OptionsSerializer
 
 
-class UsersSerializer(serializers.ModelSerializer):
+class UsersSerializer(RequestFieldPermissionMixin, serializers.ModelSerializer):
     """
     用户增删改查序列化器
     """
@@ -69,7 +72,11 @@ class UsersSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         if request is None:
             return data
-        return apply_user_field_permissions(data, request.user)
+        return apply_user_field_permissions(
+            data,
+            request.user,
+            permissions=self._get_actor_permissions(request.user),
+        )
 
     def create(self, validated_data):
         password = validate_password(settings.DEFAULT_PWD)

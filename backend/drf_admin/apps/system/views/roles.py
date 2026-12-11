@@ -75,7 +75,7 @@ class RolesViewSet(AdminViewSet):
 
     角色列表信息, status: 200(成功), return: 角色信息列表
     """
-    queryset = Roles.objects.all()
+    queryset = Roles.objects.all().prefetch_related("permissions", "data_depts")
     serializer_class = RolesSerializer
     filter_backends = (SearchFilter, OrderingFilter)
     search_fields = ('name', 'desc')

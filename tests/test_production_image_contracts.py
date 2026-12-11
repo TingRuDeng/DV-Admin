@@ -16,6 +16,30 @@ class ProductionImageContracts(unittest.TestCase):
         self.assertIn('"websocket": AuthMiddlewareStack(URLRouter([]))', routing)
         self.assertIn("from drf_admin.routing import application", asgi)
 
+    def test_django_gunicorn_concurrency_uses_configurable_bounded_defaults(self):
+        """Django 生产镜像从配置模块读取有界并发，编排层允许环境变量覆盖。"""
+        dockerfile = (ROOT / "backend/docker/Dockerfile").read_text()
+        self.assertIn("--config", dockerfile)
+        self.assertIn("python:drf_admin.gunicorn_conf", dockerfile)
+        self.assertNotIn('"--workers"', dockerfile)
+        self.assertIn(
+            'CMD ["gunicorn", "drf_admin.wsgi:application", "--config", '
+            '"python:drf_admin.gunicorn_conf", "--bind", "0.0.0.0:8000", '
+            '"--access-logfile", "-", "--error-logfile", "-"]',
+            dockerfile,
+        )
+
+        compose = (ROOT / "deploy/compose.django.yml").read_text()
+        env_example = (ROOT / "deploy/.env.example").read_text()
+        for content, label in ((compose, "compose"), (env_example, ".env.example")):
+            with self.subTest(file=label):
+                self.assertIn("GUNICORN_WORKERS", content)
+                self.assertIn("GUNICORN_THREADS", content)
+        self.assertIn("GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}", compose)
+        self.assertIn("GUNICORN_THREADS: ${GUNICORN_THREADS:-4}", compose)
+        self.assertIn("GUNICORN_WORKERS=2", env_example)
+        self.assertIn("GUNICORN_THREADS=4", env_example)
+
     def test_images_install_the_same_frozen_noneditable_runtime(self):
         versions = json.loads((ROOT / "deploy/runtime-versions.json").read_text())
         workflow = (ROOT / ".github/workflows/quality-gates.yml").read_text()
