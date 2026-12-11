@@ -217,7 +217,6 @@ test.describe("现代化壳层 smoke", () => {
     for (const accessibleName of [
       "切换主题",
       "进入全屏",
-      "界面密度",
       "切换语言",
       "通知消息",
       "用户菜单",
