@@ -25,7 +25,9 @@
         <el-table-column label="失败原因" min-width="240">
           <template #default="scope">
             <span>{{ scope.row.message }}</span>
-            <span class="ml-2 text-xs text-slate-400">{{ scope.row.errorCode }}</span>
+            <span class="ml-2 text-xs text-[var(--ff-color-text-secondary)]">
+              {{ scope.row.errorCode }}
+            </span>
           </template>
         </el-table-column>
         <el-table-column label="处理" width="110" align="center">

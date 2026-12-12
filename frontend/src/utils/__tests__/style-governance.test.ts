@@ -27,8 +27,9 @@ describe("style governance entrypoint", () => {
       "skins",
       "pages",
       "responsive",
-      "minimal-saas",
     ]);
+    expect(entrySource).not.toContain("minimal-saas");
+    expect(existsSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"))).toBe(false);
     expect(entrySource).not.toContain("design-system");
     expect(entrySource).not.toContain("element-plus-custom");
     expect(css).toContain(".el-dialog");
@@ -81,68 +82,6 @@ describe("style governance entrypoint", () => {
     expect(columnSource).not.toContain("background-color: #ffffff");
   });
 
-  it("keeps _minimal-saas.scss as a compatibility shim instead of the primary rule dump", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
-
-    expect(source).toContain("Temporary compatibility layer");
-    expect(source).not.toContain(".minimal-btn {");
-  });
-
-  it("keeps layout chrome selectors out of the compatibility shim", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
-
-    expect(source).not.toContain(".navbar,\n.layout-header");
-    expect(source).not.toContain(".sidebar-logo-link");
-    expect(source).not.toContain(".layout__sidebar");
-    expect(source).not.toContain(".navbar-actions__item");
-    expect(source).not.toContain(".user-profile__avatar");
-  });
-
-  it("moves active dialog, tag, and panel aliases out of the compatibility shim", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
-
-    expect(source).not.toContain(".minimal-dialog");
-    expect(source).not.toContain(".minimal-tag");
-    expect(source).not.toContain(".minimal-search-container");
-    expect(source).not.toContain(".minimal-data-container");
-  });
-
-  it("keeps legacy form, pagination, and glass aliases out of the compatibility shim", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
-
-    expect(source).not.toContain(".minimal-form");
-    expect(source).not.toContain(".minimal-pagination");
-    expect(source).not.toContain(".glass-panel");
-  });
-
-  it("moves minimal button, input, and table aliases into the skin layer", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
-
-    expect(source).not.toContain(".minimal-btn");
-    expect(source).not.toContain(".minimal-input");
-    expect(source).not.toContain(".minimal-table");
-  });
-
-  it("moves active menu and tree skins out of the compatibility shim", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
-
-    expect(source).not.toContain(".transparent-tree");
-    expect(source).not.toContain(".el-menu {\n");
-    expect(source).not.toContain(".el-menu-item,\n.el-sub-menu__title");
-    expect(source).not.toContain(".el-menu-item:hover i");
-  });
-
-  it("keeps component-level dark fallbacks out of the compatibility shim", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/styles/_minimal-saas.scss"), "utf8");
-
-    expect(source).not.toContain(".el-select__wrapper");
-    expect(source).not.toContain(".el-radio__label");
-    expect(source).not.toContain(".el-input__wrapper");
-    expect(source).not.toContain(".el-pagination button");
-    expect(source).not.toContain(".el-popper.is-light");
-    expect(source).not.toContain(".el-dropdown-menu__item");
-  });
-
   it("documents the new style layers and page shell usage", () => {
     const source = readFileSync(resolve(process.cwd(), "src/styles/README.md"), "utf8");
 
@@ -150,20 +89,6 @@ describe("style governance entrypoint", () => {
     expect(source).toContain("PageShell");
     expect(source).toContain("FilterPanel");
     expect(source).toContain("DataPanel");
-  });
-
-  it("freezes the compatibility shim behind an explicit legacy whitelist", () => {
-    const shimSource = readFileSync(
-      resolve(process.cwd(), "src/styles/_minimal-saas.scss"),
-      "utf8"
-    );
-    const readmeSource = readFileSync(resolve(process.cwd(), "src/styles/README.md"), "utf8");
-
-    expect(shimSource).toContain("Legacy shim whitelist");
-    expect(readmeSource).toContain("frozen legacy shim");
-    expect(readmeSource).toContain("text-fill fallback");
-    expect(readmeSource).toContain("brand gradient preservation");
-    expect(readmeSource).toContain("utility-class dark fallbacks");
   });
 
   it("drops dead legacy search and table helpers from the active stylesheet graph", () => {

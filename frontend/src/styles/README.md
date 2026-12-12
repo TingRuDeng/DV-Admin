@@ -5,7 +5,7 @@ The frontend style system is organized in this order:
 `tokens -> theme -> foundation -> skins -> pages`
 
 The compiled entry (`styles/index.scss`) resolves the full order:
-`tokens -> theme -> element-plus -> foundation -> skins -> pages -> responsive -> minimal-saas`.
+`tokens -> theme -> element-plus -> foundation -> skins -> pages -> responsive`.
 Element Plus base rules live in `element-plus.scss` and the top of the matching `skins/*` modules, so the skin and page layers remain authoritative.
 
 ## Layer responsibilities
@@ -55,15 +55,9 @@ System management pages use one standard composition:
 
 ## Compatibility rule
 
-`_minimal-saas.scss` is now a compatibility layer for non-migrated pages. Do not add new `glass-panel` or `minimal-*` usages in new code.
+The legacy `_minimal-saas.scss` shim has been fully retired. The entry no longer imports it, and the old `minimal-*` / `glass-panel` aliases are not part of the active stylesheet graph.
 
-Treat `_minimal-saas.scss` as a frozen legacy shim. The only allowed responsibilities are:
-
-- text-fill fallback for dark layout containers
-- brand gradient preservation for logo/title text
-- utility-class dark fallbacks under `.app-container`
-
-Legacy `minimal-*` and `glass-panel` aliases are no longer part of the active stylesheet graph.
+The only surviving dark-mode fallback is the WebKit text-fill reset for layout containers (`.layout-wrapper`, `.layout`, `.ff-page-shell`, `.app-container` and their descendants), which now lives in `theme/_dark.scss`. Templates must use `--ff-color-text-*` semantic tokens instead of light-only utility classes such as `text-slate-*`, `bg-slate-50`, `border-slate-100`, `bg-white`, or `bg-[#f8fafc]`; `theme-dark-utilities.test.ts` guards against reintroduction.
 
 ## Override rule
 

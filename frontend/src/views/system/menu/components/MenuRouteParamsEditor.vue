@@ -14,7 +14,7 @@
     <div v-for="(item, index) in params" :key="index" class="flex items-center gap-2 mb-2">
       <el-input v-model="item.key" placeholder="参数名" style="width: 100px" />
 
-      <span class="text-slate-400">=</span>
+      <span class="text-[var(--ff-color-text-secondary)]">=</span>
 
       <el-input v-model="item.value" placeholder="参数值" style="width: 100px" />
 

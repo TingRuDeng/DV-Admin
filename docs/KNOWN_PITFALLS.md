@@ -470,13 +470,13 @@ scoped 编译会给每条选择器的最后一段追加 `[data-v-xxx]`。子组�
 用 `-webkit-text-fill-color: transparent` 加 `background-clip: text` 写的渐变文字，在深色模式下显示成普通纯色。
 
 **原因：**
-`_minimal-saas.scss` 的深色兜底对 `.ff-page-shell *` 等布局容器写了 `-webkit-text-fill-color: currentColor !important`，把 text-fill 强制回填。
+`theme/_dark.scss` 的深色兜底对 `.ff-page-shell *` 等布局容器写了 `-webkit-text-fill-color: currentColor !important`，把 text-fill 强制回填；原 `_minimal-saas.scss` 兼容垫片已全部退场，该兜底是其唯一保留的职责。
 
 **解决方案：**
 渐变文字改用 `color: transparent`，再配合 `-webkit-background-clip: text; background-clip: text`，不依赖 text-fill。
 
 **相关代码：**
-- `frontend/src/styles/_minimal-saas.scss`
+- `frontend/src/styles/theme/_dark.scss`
 - `frontend/src/styles/pages/_dashboard.scss`
 
 ---
