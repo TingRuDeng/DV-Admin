@@ -121,19 +121,19 @@
           <el-table-column v-if="isVisible('time')" label="操作时间" width="210">
             <template #default="scope">
               <div class="flex items-center gap-1 text-sm">
-                <span class="text-slate-400">创建：</span>
+                <span class="text-[var(--ff-color-text-secondary)]">创建：</span>
                 <span class="ff-management-code">{{ scope.row.createTime || "—" }}</span>
               </div>
 
               <div v-if="scope.row.publishStatus === 1" class="flex items-center gap-1 text-sm">
-                <span class="text-slate-400">发布：</span>
+                <span class="text-[var(--ff-color-text-secondary)]">发布：</span>
                 <span class="ff-management-code">{{ scope.row.publishTime || "—" }}</span>
               </div>
               <div
                 v-else-if="scope.row.publishStatus === -1"
                 class="flex items-center gap-1 text-sm"
               >
-                <span class="text-slate-400">撤回：</span>
+                <span class="text-[var(--ff-color-text-secondary)]">撤回：</span>
                 <span class="ff-management-code">{{ scope.row.revokeTime || "—" }}</span>
               </div>
             </template>

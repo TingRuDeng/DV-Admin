@@ -1,7 +1,20 @@
 /* stylelint-disable no-descending-specificity */
 // 深色模式下 EP 组件与弹层的可读性兜底；颜色全部来自 tokens。
 html.dark {
+  color: var(--ff-color-text-regular);
   color-scheme: dark;
+
+  // Chrome/WebKit 深色模式文本填充兜底，避免布局容器内文字被透明 text-fill 吃掉
+  .layout-wrapper,
+  .layout-wrapper *,
+  .layout,
+  .layout *,
+  .ff-page-shell,
+  .ff-page-shell *,
+  .app-container,
+  .app-container * {
+    -webkit-text-fill-color: currentColor !important;
+  }
 
   .el-form-item__label {
     color: var(--ff-color-text-regular) !important;

@@ -124,7 +124,7 @@ ai_summary:
 - 表格固定列、粘性表头和 `.el-menu--popup` 保留元素自身的近不透明底色，防止滚动内容透出。
 - 使用 mixin 的文件必须显式 `@use "../foundation/glass" as *;`，因为样式测试用的 `sass.compile` 不带 additionalData。
 - 不新增 `.glass-panel` 类名。
-- 渐变文字用 `color: transparent` 加 `background-clip: text`，不用 `-webkit-text-fill-color`：`_minimal-saas.scss` 的深色兜底会把 `.ff-page-shell` 内的 text-fill 强制回填为 `currentColor`。
+- 渐变文字用 `color: transparent` 加 `background-clip: text`，不用 `-webkit-text-fill-color`：历史兼容垫片 `_minimal-saas.scss` 已全部退场，其唯一保留的深色兜底现位于 `theme/_dark.scss`，仍会把 `.ff-page-shell` 内的 text-fill 强制回填为 `currentColor`。
 
 ### 5. 性能边界
 

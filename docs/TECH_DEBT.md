@@ -383,7 +383,7 @@ Django 和 FastAPI 后端在数据库模型定义上存在差异，导致数据�
 **具体问题：**
 - `tokens/_color.scss` 里旧的 `--ff-accent*`、`--ff-shell-*` 名称保留为新值的别名，约 18 个样式文件仍在引用
 - `variables.scss` 的 Element Plus 主色与圆角仍是独立 Sass 定义，需要和 `--ff-*` token 同步维护
-- `element-plus.scss` 与 `_minimal-saas.scss` 仍是冻结的历史兼容层，改视觉时要同时确认两处没有回流旧色值
+- `element-plus.scss` 仍是冻结的历史兼容层，改视觉时要确认没有回流旧色值；原 `_minimal-saas.scss` 已全部退场，深色 WebKit 文字填充兜底现位于 `theme/_dark.scss`
 
 **影响范围：**
 - 新增视觉值时容易写进旧来源，造成深浅模式或预设色切换时不同步
