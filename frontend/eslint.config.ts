@@ -209,6 +209,15 @@ export default [
     },
   },
 
+  // 单元测试允许在单文件内声明多个局部组件桩，对齐 .vue 文件关闭默认 prop 告警
+  {
+    files: ["**/__tests__/**/*.{ts,tsx}", "**/*.{spec,test}.{ts,tsx}"],
+    rules: {
+      "vue/one-component-per-file": "off",
+      "vue/require-default-prop": "off",
+    },
+  },
+
   // Prettier 集成（必须放在最后）
   {
     plugins: {
