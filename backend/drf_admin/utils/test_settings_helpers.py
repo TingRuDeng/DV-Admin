@@ -21,6 +21,26 @@ from drf_admin.settings_helpers import (
     validate_production_backends,
     validate_production_configuration,
 )
+from drf_admin.utils.password_policy import validate_new_password
+
+STRONG_SECRET_KEY = (
+    "django-production-secret-key-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+)
+VALID_DEFAULT_PASSWORD = "Django production default passphrase 2026"
+
+
+def production_configuration(**overrides):
+    values = {
+        "debug": False,
+        "secret_key": STRONG_SECRET_KEY,
+        "allowed_hosts": ["example.com"],
+        "database_url": "postgresql://user:pass@db:5432/app",
+        "redis_host": "redis",
+        "redis_port": 6379,
+        "default_pwd": VALID_DEFAULT_PASSWORD,
+    }
+    values.update(overrides)
+    return values
 
 
 def test_build_rest_framework_config_keeps_auth_and_camel_case_boundaries():
@@ -143,8 +163,13 @@ def test_build_logging_config_keeps_rotating_file_handlers(tmp_path: Path):
 def test_production_environment_aliases():
     """生产别名都应触发失败关闭校验。"""
     assert all(is_production_environment(name) for name in ("pro", "prod", "production"))
+    assert all(
+        is_production_environment(name)
+        for name in (" PRO ", "Prod", " Production ")
+    )
     assert not is_production_environment("dev")
     assert not is_production_environment("test")
+    assert not is_production_environment(" staging ")
 
 
 def test_sqlite_database_url_detection():
@@ -158,19 +183,19 @@ def test_sqlite_database_url_detection():
 
 def test_validate_production_configuration_accepts_complete_values():
     """完整生产配置通过校验。"""
-    validate_production_configuration(
-        secret_key="secret",
-        allowed_hosts=["example.com"],
-        database_url="postgresql://user:pass@db:5432/app",
-        redis_host="redis",
-        redis_port=6379,
-    )
+    validate_production_configuration(**production_configuration())
 
 
 @pytest.mark.parametrize(
     ("overrides", "expected"),
     [
         ({"secret_key": " "}, "SECRET_KEY"),
+        ({"secret_key": "short-secret"}, "SECRET_KEY"),
+        ({"secret_key": "a" * 40}, "SECRET_KEY"),
+        ({"secret_key": "replace-with-a-generated-secret-key"}, "SECRET_KEY"),
+        ({"secret_key": "change-me-use-a-generated-secret-key"}, "SECRET_KEY"),
+        ({"secret_key": "compose-dev-change-me"}, "SECRET_KEY"),
+        ({"debug": True}, "DEBUG"),
         ({"allowed_hosts": []}, "ALLOWED_HOSTS"),
         ({"allowed_hosts": ["  "]}, "ALLOWED_HOSTS"),
         ({"database_url": ""}, "DATABASE_URL"),
@@ -178,23 +203,36 @@ def test_validate_production_configuration_accepts_complete_values():
         ({"redis_host": ""}, "REDIS_HOST"),
         ({"redis_port": None}, "REDIS_PORT"),
         ({"redis_port": 0}, "REDIS_PORT"),
+        ({"default_pwd": "short"}, "DEFAULT_PWD"),
+        (
+            {"default_pwd": "Replace-with-a-compliant-default-password"},
+            "DEFAULT_PWD",
+        ),
     ],
 )
 def test_validate_production_configuration_rejects_missing_or_local_values(
     overrides, expected
 ):
     """生产模式缺少关键配置或回落 SQLite 时必须拒绝启动。"""
-    values = {
-        "secret_key": "secret",
-        "allowed_hosts": ["example.com"],
-        "database_url": "postgresql://user:pass@db:5432/app",
-        "redis_host": "redis",
-        "redis_port": 6379,
-    }
-    values.update(overrides)
-
     with pytest.raises(ImproperlyConfigured, match=expected):
-        validate_production_configuration(**values)
+        validate_production_configuration(**production_configuration(**overrides))
+
+
+def test_django_compose_default_password_meets_password_policy():
+    """本地 Compose 模板的默认密码必须符合共享新密码策略。"""
+    compose_env = (
+        Path(__file__).resolve().parents[3] / "deploy/env/django.compose.env"
+    )
+    values = {}
+    for line in compose_env.read_text(encoding="utf-8").splitlines():
+        if line and not line.lstrip().startswith("#") and "=" in line:
+            key, value = line.split("=", 1)
+            values[key] = value
+
+    minimum = int(values["PASSWORD_MIN_LENGTH"])
+    maximum = int(values["PASSWORD_MAX_LENGTH"])
+    assert 15 <= minimum <= maximum <= 128
+    assert validate_new_password(values["DEFAULT_PWD"], minimum, maximum) == values["DEFAULT_PWD"]
 
 
 def test_resolve_db_conn_max_age_keeps_sqlite_at_zero():

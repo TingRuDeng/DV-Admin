@@ -38,7 +38,7 @@ env = environ.Env()
 BASE_DIR = Path(__file__).resolve().parent
 # sys.path.insert(0, str(BASE_DIR / 'apps'))
 # 确定当前环境，默认为开发环境
-environment = os.environ.get("ENVIRONMENT", "dev")
+environment = os.environ.get("ENVIRONMENT", "dev").strip().lower() or "dev"
 ENVIRONMENT = environment
 IS_PRODUCTION = is_production_environment(environment)
 # 根据环境读取对应的 .env 文件；生产环境允许纯环境变量运行
@@ -71,13 +71,24 @@ DATABASE_URL = env.str("DATABASE_URL", default="")
 REDIS_HOST = env.str("REDIS_HOST", default="")
 REDIS_PORT = env.int("REDIS_PORT", default=None)
 
+# 新增用户默认密码与共享密码策略边界必须先于生产校验完成。
+DEFAULT_PWD = env.str("DEFAULT_PWD")
+PASSWORD_MIN_LENGTH = env.int("PASSWORD_MIN_LENGTH", default=15)
+PASSWORD_MAX_LENGTH = env.int("PASSWORD_MAX_LENGTH", default=128)
+if not 15 <= PASSWORD_MIN_LENGTH <= PASSWORD_MAX_LENGTH <= 128:
+    raise ValueError("Password bounds must satisfy 15 <= min <= max <= 128")
+
 if IS_PRODUCTION:
     validate_production_configuration(
+        debug=DEBUG,
         secret_key=SECRET_KEY,
         allowed_hosts=ALLOWED_HOSTS,
         database_url=DATABASE_URL,
         redis_host=REDIS_HOST,
         redis_port=REDIS_PORT,
+        default_pwd=DEFAULT_PWD,
+        password_min_length=PASSWORD_MIN_LENGTH,
+        password_max_length=PASSWORD_MAX_LENGTH,
     )
 else:
     if not SECRET_KEY:
@@ -257,13 +268,6 @@ OIDC_ALLOWED_EMAIL_DOMAINS = env.str("OIDC_ALLOWED_EMAIL_DOMAINS", default="")
 validate_oidc_startup(
     OIDC_ENABLED, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_REDIRECT_URI, ENVIRONMENT
 )
-
-# 新增用户默认密码
-DEFAULT_PWD = env.str("DEFAULT_PWD")
-PASSWORD_MIN_LENGTH = env.int("PASSWORD_MIN_LENGTH", default=15)
-PASSWORD_MAX_LENGTH = env.int("PASSWORD_MAX_LENGTH", default=128)
-if not 15 <= PASSWORD_MIN_LENGTH <= PASSWORD_MAX_LENGTH <= 128:
-    raise ValueError("Password bounds must satisfy 15 <= min <= max <= 128")
 
 # API版本
 API_VERSION = env.str("API_VERSION", default="v1")

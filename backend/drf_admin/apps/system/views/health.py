@@ -5,6 +5,7 @@ from django.db import connection
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 
+from drf_admin.settings_helpers import is_production_environment
 from drf_admin.utils.request_id import get_request_id
 
 STATUS_OK = 200
@@ -40,7 +41,7 @@ def readiness_check(request):
         payload["checks"] = {"database": "error"}
         return JsonResponse(payload, status=STATUS_UNAVAILABLE)
 
-    if settings.ENVIRONMENT in {"pro", "prod", "production"}:
+    if is_production_environment(settings.ENVIRONMENT):
         from django_redis import get_redis_connection
 
         try:

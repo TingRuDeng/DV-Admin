@@ -54,15 +54,15 @@ HTTPS 在外层反向代理终止时，`TRUSTED_PROXY_CIDRS` 用于前端 Nginx 
 
 ```bash
 # Django（主用），先检查解析后配置；不要公开含凭据的 config 输出
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.django.yml config --quiet
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.django.yml up -d --build
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.django.yml config --quiet
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.django.yml up -d --build
 
 # 空业务库初始化 Django 种子；已有数据时不要重复执行
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.django.yml --profile ops run --rm init-data
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.django.yml --profile ops run --rm init-data
 
 # 或者 FastAPI（备用）
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.fastapi.yml config --quiet
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.fastapi.yml up -d --build
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.fastapi.yml config --quiet
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.fastapi.yml up -d --build
 ```
 
 保持 Compose project name 稳定，避免误创建另一套空卷；默认媒体卷为 `dv-admin_media`。

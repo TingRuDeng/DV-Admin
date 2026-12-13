@@ -7,9 +7,17 @@ import warnings
 import pytest
 
 from app.core.security_validator import (
+    ALLOWED_ENVIRONMENTS,
+    PRODUCTION_ENVIRONMENTS,
     SecurityValidationError,
     SecurityValidator,
+    normalize_app_env,
 )
+
+STRONG_SECRET_KEY = (
+    "fastapi-production-secret-key-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+)
+VALID_DEFAULT_PASSWORD = "FastAPI production default passphrase 2026"
 
 
 class TestSecurityValidator:
@@ -85,6 +93,20 @@ class TestValidateSecretKey:
             with pytest.raises(SecurityValidationError):
                 SecurityValidator.validate_secret_key(weak_key, is_production=True)
 
+    @pytest.mark.parametrize(
+        "weak_key",
+        [
+            "replace-with-a-generated-secret-key",
+            "change-me-use-a-generated-secret-key",
+            "compose-dev-change-me-0123456789abcdef",
+            "your-secret-key-but-long-enough-0123456789",
+            "your-generated-secret-key-0123456789abcdef",
+        ],
+    )
+    def test_production_template_secret_keys_are_rejected(self, weak_key):
+        with pytest.raises(SecurityValidationError, match="SECRET_KEY"):
+            SecurityValidator.validate_secret_key(weak_key, is_production=True)
+
     def test_development_weak_key_pattern(self):
         """测试开发环境弱密钥模式"""
         warnings_list = SecurityValidator.validate_secret_key("test-key", is_production=False)
@@ -147,27 +169,53 @@ class TestValidateProductionSettings:
 
     def test_production_with_debug(self):
         """测试生产环境启用调试模式"""
-        # 使用一个足够复杂的密钥
-        complex_key = "aB1!cD2@eF3#gH4$iJ5%kL6^mN7&oP8*qR9(sT0)uV1-wX2_yZ3=aB1!cD2@eF3#"
-        warnings_list = SecurityValidator.validate_production_settings(
-            app_env="production",
-            debug=True,
-            secret_key=complex_key,
-            default_password="Admin@123456",
-        )
-        assert any("DEBUG 模式" in w for w in warnings_list)
+        with pytest.raises(SecurityValidationError, match="DEBUG"):
+            SecurityValidator.validate_production_settings(
+                app_env="production",
+                debug=True,
+                secret_key=STRONG_SECRET_KEY,
+                default_password=VALID_DEFAULT_PASSWORD,
+            )
 
     def test_production_without_debug(self):
         """测试生产环境不启用调试模式"""
-        # 使用一个足够复杂的密钥
-        complex_key = "aB1!cD2@eF3#gH4$iJ5%kL6^mN7&oP8*qR9(sT0)uV1-wX2_yZ3=aB1!cD2@eF3#"
         warnings_list = SecurityValidator.validate_production_settings(
             app_env="production",
             debug=False,
-            secret_key=complex_key,
-            default_password="Admin@123456",
+            secret_key=STRONG_SECRET_KEY,
+            default_password=VALID_DEFAULT_PASSWORD,
         )
-        assert not any("DEBUG 模式" in w for w in warnings_list)
+        assert not any("DEBUG" in warning for warning in warnings_list)
+
+    @pytest.mark.parametrize("app_env", ["pro", "prod", "production", " PRO "])
+    def test_production_aliases_use_strict_validation(self, app_env):
+        with pytest.raises(SecurityValidationError, match="DEBUG"):
+            SecurityValidator.validate_production_settings(
+                app_env=app_env,
+                debug=True,
+                secret_key=STRONG_SECRET_KEY,
+                default_password=VALID_DEFAULT_PASSWORD,
+            )
+
+    @pytest.mark.parametrize(
+        "default_password",
+        [
+            "short",
+            "replace-with-a-compliant-default-password",
+            "ChangeMe!2026",
+            "compose-dev-local-passphrase",
+        ],
+    )
+    def test_production_rejects_invalid_or_placeholder_default_password(
+        self, default_password
+    ):
+        with pytest.raises(SecurityValidationError, match="DEFAULT_PASSWORD"):
+            SecurityValidator.validate_production_settings(
+                app_env="production",
+                debug=False,
+                secret_key=STRONG_SECRET_KEY,
+                default_password=default_password,
+            )
 
     def test_development_environment(self):
         """测试开发环境"""
@@ -175,7 +223,7 @@ class TestValidateProductionSettings:
             app_env="development",
             debug=True,
             secret_key=None,
-            default_password="Admin@123456",
+            default_password=VALID_DEFAULT_PASSWORD,
         )
         # 开发环境应该有警告
         assert len(warnings_list) > 0
@@ -187,8 +235,45 @@ class TestValidateProductionSettings:
                 app_env="production",
                 debug=False,
                 secret_key=None,
-                default_password="Admin@123456",
+                default_password=VALID_DEFAULT_PASSWORD,
             )
+
+    def test_unknown_environment_is_rejected(self):
+        with pytest.raises(SecurityValidationError, match="APP_ENV"):
+            SecurityValidator.validate_production_settings(
+                app_env="staging",
+                debug=False,
+                secret_key=STRONG_SECRET_KEY,
+                default_password=VALID_DEFAULT_PASSWORD,
+            )
+
+
+class TestNormalizeAppEnv:
+    """环境名称白名单与别名归一化。"""
+
+    @pytest.mark.parametrize(
+        ("raw_environment", "expected"),
+        [
+            ("pro", "production"),
+            (" PROD ", "production"),
+            ("Production", "production"),
+            ("dev", "development"),
+            (" DEVELOPMENT ", "development"),
+            ("test", "test"),
+            ("testing", "testing"),
+        ],
+    )
+    def test_allowed_environment_names_are_normalized(self, raw_environment, expected):
+        assert normalize_app_env(raw_environment) == expected
+
+    @pytest.mark.parametrize("raw_environment", ["staging", "prodction", " ", ""])
+    def test_unknown_environment_names_are_rejected(self, raw_environment):
+        with pytest.raises(ValueError, match="APP_ENV"):
+            normalize_app_env(raw_environment)
+
+    def test_environment_sets_cover_the_expected_aliases(self):
+        assert {"pro", "prod", "production"} == PRODUCTION_ENVIRONMENTS
+        assert PRODUCTION_ENVIRONMENTS <= ALLOWED_ENVIRONMENTS
 
 
 class TestGenerateSecureKey:

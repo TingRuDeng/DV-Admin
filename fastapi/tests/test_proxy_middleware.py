@@ -13,6 +13,12 @@ from app.middleware.proxy import (
     TrustedHostMiddleware,
 )
 
+PRODUCTION_SECRET_KEY = (
+    "proxy-production-secret-key-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+)
+VALID_DEFAULT_PASSWORD = "Proxy production default passphrase 2026"
+PRODUCTION_DATABASE_URL = "postgresql://user:pass@postgres:5432/dv_admin"
+
 
 def _host_client(monkeypatch, allowed_hosts: str) -> TestClient:
     monkeypatch.setattr(settings, "allowed_hosts_str", allowed_hosts)
@@ -51,8 +57,8 @@ class TestAllowedHostsConfiguration:
         configured = Settings(
             _env_file=None,
             APP_ENV="testing",
-            SECRET_KEY="x" * 32,
-            DEFAULT_PASSWORD="ChangeMe!2026",
+            SECRET_KEY=PRODUCTION_SECRET_KEY,
+            DEFAULT_PASSWORD=VALID_DEFAULT_PASSWORD,
         )
 
         assert configured.allowed_hosts == ["localhost", "127.0.0.1", "testserver"]
@@ -61,8 +67,8 @@ class TestAllowedHostsConfiguration:
         configured = Settings(
             _env_file=None,
             APP_ENV="testing",
-            SECRET_KEY="x" * 32,
-            DEFAULT_PASSWORD="ChangeMe!2026",
+            SECRET_KEY=PRODUCTION_SECRET_KEY,
+            DEFAULT_PASSWORD=VALID_DEFAULT_PASSWORD,
             ALLOWED_HOSTS="API.Example.com, [::1]",
         )
 
@@ -73,8 +79,10 @@ class TestAllowedHostsConfiguration:
             Settings(
                 _env_file=None,
                 APP_ENV="production",
-                SECRET_KEY="x" * 32,
-                DEFAULT_PASSWORD="ChangeMe!2026",
+                DEBUG=False,
+                SECRET_KEY=PRODUCTION_SECRET_KEY,
+                DEFAULT_PASSWORD=VALID_DEFAULT_PASSWORD,
+                DATABASE_URL=PRODUCTION_DATABASE_URL,
                 ALLOWED_HOSTS=" , ",
             )
 

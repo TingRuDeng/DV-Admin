@@ -278,7 +278,9 @@ def test_identity_is_removed_with_its_user(client, db, fake_idp, run):
 def build_settings(**values) -> Settings:
     base = {
         "_env_file": None,
-        "DEFAULT_PASSWORD": "ChangeMe!2026-strong-default",
+        "DEBUG": False,
+        "DATABASE_URL": "postgresql://user:pass@postgres:5432/dv_admin",
+        "DEFAULT_PASSWORD": "OIDC production default passphrase 2026",
         "SECRET_KEY": "oidc-settings-Test-key-0123456789-abcdefghijklmnopqrstuvwxyz-ABCDEFGH",
     }
     base.update(values)

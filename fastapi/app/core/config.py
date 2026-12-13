@@ -4,19 +4,89 @@
 使用 Pydantic Settings 管理应用配置，支持环境变量和 .env 文件。
 """
 
+import os
 import secrets
 import warnings
+from collections.abc import Callable
 from functools import lru_cache
+from pathlib import Path
+from typing import Any
 
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from dotenv import dotenv_values
+from pydantic import Field, field_validator
+from pydantic.fields import FieldInfo
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 from tortoise.backends.base.config_generator import expand_db_url
 
 from app.core.oidc_policy import DEFAULT_SCOPES, settings_errors
 from app.core.password_policy import validate_bounds
-from app.core.security_validator import SecurityValidator
+from app.core.security_validator import (
+    DEVELOPMENT_ENVIRONMENTS,
+    PRODUCTION_ENVIRONMENTS,
+    SecurityValidator,
+    normalize_app_env,
+)
 
 DEFAULT_ALLOWED_HOSTS = "localhost,127.0.0.1"
+
+
+def _environment_has_empty_app_env() -> bool:
+    return any(
+        key.casefold() == "app_env" and value == ""
+        for key, value in os.environ.items()
+    )
+
+
+def _dotenv_has_empty_app_env(source: DotEnvSettingsSource) -> bool:
+    env_files = source.env_file
+    if env_files is None:
+        return False
+    if isinstance(env_files, (str, os.PathLike)):
+        env_files = [env_files]
+    for env_file in env_files:
+        env_path = Path(env_file).expanduser()
+        if not env_path.is_file():
+            continue
+        values = dotenv_values(env_path, encoding=source.env_file_encoding or "utf-8")
+        if any(
+            key.casefold() == "app_env" and value == ""
+            for key, value in values.items()
+        ):
+            return True
+    return False
+
+
+class _PreserveEmptyAppEnvSource(PydanticBaseSettingsSource):
+    """仅在原始源忽略空 APP_ENV 时补回空值，供白名单校验拒绝。"""
+
+    def __init__(
+        self,
+        source: PydanticBaseSettingsSource,
+        has_empty_app_env: Callable[[], bool],
+    ) -> None:
+        super().__init__(source.settings_cls)
+        self._source = source
+        self._has_empty_app_env = has_empty_app_env
+        alias = source.settings_cls.model_fields["app_env"].alias
+        self._app_env_key = alias if isinstance(alias, str) else "app_env"
+
+    def get_field_value(
+        self, field: FieldInfo, field_name: str
+    ) -> tuple[Any, str, bool]:
+        return None, field_name, False
+
+    def __call__(self) -> dict[str, Any]:
+        data = self._source()
+        app_env_key = self._app_env_key.casefold()
+        if not any(str(key).casefold() == app_env_key for key in data):
+            if self._has_empty_app_env():
+                data[self._app_env_key] = ""
+        return data
 
 
 class Settings(BaseSettings):
@@ -116,11 +186,48 @@ class Settings(BaseSettings):
     )
     oidc_allowed_email_domains: str = Field(default="", alias="OIDC_ALLOWED_EMAIL_DOMAINS")
 
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        return (
+            init_settings,
+            _PreserveEmptyAppEnvSource(
+                env_settings, _environment_has_empty_app_env
+            ),
+            _PreserveEmptyAppEnvSource(
+                dotenv_settings,
+                lambda: (
+                    _dotenv_has_empty_app_env(dotenv_settings)
+                    if isinstance(dotenv_settings, DotEnvSettingsSource)
+                    else False
+                ),
+            ),
+            file_secret_settings,
+        )
+
+    @field_validator("app_env")
+    @classmethod
+    def validate_app_env(cls, value: str) -> str:
+        return normalize_app_env(value)
+
     def model_post_init(self, __context) -> None:
         """模型初始化后的验证"""
         validate_bounds(self.password_min_length, self.password_max_length)
         if self.is_production and not self.allowed_hosts:
             raise ValueError("生产环境必须设置非空的 ALLOWED_HOSTS")
+        if self.is_production:
+            if self.is_sqlite:
+                raise ValueError("生产环境 DATABASE_URL 不能指向 SQLite")
+            if not (self.is_postgres or self.is_mysql):
+                raise ValueError(
+                    "生产环境 DATABASE_URL 必须配置 PostgreSQL 或 MySQL"
+                )
         oidc_errors = self.oidc_config_errors
         if oidc_errors and self.is_production:
             # 生产环境启用单点登录但配置不完整时拒绝启动，而不是只打印警告。
@@ -153,6 +260,8 @@ class Settings(BaseSettings):
             debug=self.debug,
             secret_key=self.secret_key,
             default_password=self.default_password,
+            password_min_length=self.password_min_length,
+            password_max_length=self.password_max_length,
         )
 
         # 打印安全警告
@@ -205,12 +314,14 @@ class Settings(BaseSettings):
     @property
     def is_sqlite(self) -> bool:
         """是否使用 SQLite 数据库"""
-        return self.database_url.startswith("sqlite://")
+        return self.database_url.strip().lower().startswith(("sqlite:", "sqlite3:"))
 
     @property
     def is_mysql(self) -> bool:
         """是否使用 MySQL 数据库"""
-        return self.database_url.startswith(("mysql://", "mysql+aiomysql://"))
+        return self.database_url.strip().lower().startswith(
+            ("mysql://", "mysql+aiomysql://", "mysql+asyncmy://")
+        )
 
     @property
     def is_postgres(self) -> bool:
@@ -291,12 +402,12 @@ class Settings(BaseSettings):
     @property
     def is_development(self) -> bool:
         """是否为开发环境"""
-        return self.app_env.lower() == "development"
+        return self.app_env.strip().lower() in DEVELOPMENT_ENVIRONMENTS
 
     @property
     def is_production(self) -> bool:
         """是否为生产环境"""
-        return self.app_env.lower() == "production"
+        return self.app_env.strip().lower() in PRODUCTION_ENVIRONMENTS
 
 
 @lru_cache
