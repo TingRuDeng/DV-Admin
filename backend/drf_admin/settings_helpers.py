@@ -1,3 +1,4 @@
+import re
 from collections.abc import Sequence
 from datetime import timedelta
 from pathlib import Path
@@ -6,8 +7,39 @@ from typing import Any
 from django.core.exceptions import ImproperlyConfigured
 
 from drf_admin.apps.oauth.oidc_policy import settings_errors
+from drf_admin.utils.password_policy import validate_new_password
 
 PRODUCTION_ENVIRONMENTS = frozenset({"pro", "prod", "production"})
+MIN_SECRET_KEY_LENGTH = 32
+MIN_SECRET_KEY_UNIQUE_CHARS = 8
+WEAK_SECRET_KEY_FRAGMENTS = (
+    "replace-with",
+    "replace_with",
+    "change-me",
+    "change_me",
+    "changeme",
+    "compose-dev-",
+    "change-in-production",
+    "your-secret-key",
+    "your-generated-secret-key",
+)
+WEAK_SECRET_KEY_PATTERNS = (
+    r"^secret$",
+    r"^key$",
+    r"^test",
+    r"^dev",
+    r"^development",
+    r"^\{+$",
+    r"^\[+$",
+)
+DEFAULT_PWD_PLACEHOLDERS = (
+    "replace-with",
+    "replace_with",
+    "change-me",
+    "change_me",
+    "changeme",
+    "compose-dev-",
+)
 DEFAULT_DB_CONN_MAX_AGE = 60
 CACHE_ALIASES = {
     "default": 0,
@@ -86,7 +118,7 @@ def build_white_list(base_api: str) -> list[str]:
 
 
 def is_production_environment(environment: str) -> bool:
-    return environment in PRODUCTION_ENVIRONMENTS
+    return environment.strip().lower() in PRODUCTION_ENVIRONMENTS
 
 
 def is_sqlite_database_url(database_url: str) -> bool:
@@ -97,16 +129,21 @@ def is_sqlite_database_url(database_url: str) -> bool:
 
 def validate_production_configuration(
     *,
+    debug: bool = False,
     secret_key: str,
     allowed_hosts: Sequence[str],
     database_url: str,
     redis_host: str,
     redis_port: int | None,
+    default_pwd: str,
+    password_min_length: int = 15,
+    password_max_length: int = 128,
 ) -> None:
     """生产环境缺少关键配置时拒绝启动，避免静默回落到本地开发依赖。"""
     errors: list[str] = []
-    if not secret_key.strip():
-        errors.append("SECRET_KEY 必须显式配置")
+    if debug:
+        errors.append("生产环境 DEBUG 必须为 false")
+    errors.extend(_secret_key_errors(secret_key))
     if not [host for host in allowed_hosts if str(host).strip()]:
         errors.append("ALLOWED_HOSTS 必须显式配置")
     if not database_url.strip():
@@ -117,8 +154,55 @@ def validate_production_configuration(
         errors.append("REDIS_HOST 必须显式配置")
     if redis_port is None or redis_port <= 0:
         errors.append("REDIS_PORT 必须显式配置")
+    errors.extend(
+        _default_pwd_errors(
+            default_pwd,
+            password_min_length=password_min_length,
+            password_max_length=password_max_length,
+        )
+    )
     if errors:
         raise ImproperlyConfigured("生产环境配置无效：" + "；".join(errors))
+
+
+def _secret_key_errors(secret_key: str) -> list[str]:
+    candidate = secret_key.strip()
+    if not candidate:
+        return ["SECRET_KEY 必须显式配置"]
+
+    errors: list[str] = []
+    if len(candidate) < MIN_SECRET_KEY_LENGTH:
+        errors.append(
+            f"SECRET_KEY 长度必须至少 {MIN_SECRET_KEY_LENGTH} 个字符"
+        )
+    normalized = candidate.lower()
+    if any(fragment in normalized for fragment in WEAK_SECRET_KEY_FRAGMENTS) or any(
+        re.match(pattern, candidate, re.IGNORECASE)
+        for pattern in WEAK_SECRET_KEY_PATTERNS
+    ):
+        errors.append("SECRET_KEY 不能使用模板或弱密钥")
+    if len(set(candidate)) < MIN_SECRET_KEY_UNIQUE_CHARS:
+        errors.append(
+            f"SECRET_KEY 至少需要 {MIN_SECRET_KEY_UNIQUE_CHARS} 种不同字符"
+        )
+    return errors
+
+
+def _default_pwd_errors(
+    default_pwd: str, *, password_min_length: int, password_max_length: int
+) -> list[str]:
+    normalized = default_pwd.strip().lower()
+    if any(placeholder in normalized for placeholder in DEFAULT_PWD_PLACEHOLDERS):
+        return ["DEFAULT_PWD 不能使用模板占位值"]
+    try:
+        validate_new_password(
+            default_pwd,
+            min_length=password_min_length,
+            max_length=password_max_length,
+        )
+    except ValueError as exc:
+        return [f"DEFAULT_PWD 不符合密码策略：{exc}"]
+    return []
 
 
 def validate_production_backends(

@@ -83,6 +83,29 @@ class MenusDetailTestCase(TestCase):
         
         self.assertIn(response.status_code, [status.HTTP_200_OK, status.HTTP_403_FORBIDDEN])
 
+    def test_update_self_child_or_grandchild_as_parent(self):
+        """测试将自身、直接子菜单或孙菜单设为父菜单"""
+        child = Permissions.objects.create(
+            name="子菜单",
+            type="MENU",
+            parent=self.menu,
+        )
+        grandchild = Permissions.objects.create(
+            name="孙菜单",
+            type="BUTTON",
+            parent=child,
+        )
+
+        for parent_id in (self.menu.id, child.id, grandchild.id):
+            with self.subTest(parent_id=parent_id):
+                response = self.client.put(
+                    f"/api/v1/system/menus/{self.menu.id}/",
+                    {"parentId": parent_id},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_delete_menu(self):
         """测试删除菜单"""
         menu_to_delete = Permissions.objects.create(

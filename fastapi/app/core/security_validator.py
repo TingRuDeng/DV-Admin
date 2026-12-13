@@ -10,6 +10,25 @@ import warnings
 
 from app.core.password_policy import validate_new_password
 
+DEVELOPMENT_ENVIRONMENTS = frozenset({"development", "dev"})
+TEST_ENVIRONMENTS = frozenset({"test", "testing"})
+PRODUCTION_ENVIRONMENTS = frozenset({"pro", "prod", "production"})
+ALLOWED_ENVIRONMENTS = (
+    DEVELOPMENT_ENVIRONMENTS | TEST_ENVIRONMENTS | PRODUCTION_ENVIRONMENTS
+)
+
+
+def normalize_app_env(app_env: str) -> str:
+    """校验 APP_ENV 白名单并归一化生产、开发别名。"""
+    normalized = app_env.strip().lower()
+    if normalized not in ALLOWED_ENVIRONMENTS:
+        raise ValueError("APP_ENV 必须是 development、test 或 production 之一")
+    if normalized in PRODUCTION_ENVIRONMENTS:
+        return "production"
+    if normalized in DEVELOPMENT_ENVIRONMENTS:
+        return "development"
+    return normalized
+
 
 class SecurityValidationError(Exception):
     """安全验证错误"""
@@ -45,6 +64,37 @@ class SecurityValidator:
     # 推荐密钥长度
     RECOMMENDED_SECRET_KEY_LENGTH = 64
 
+    WEAK_SECRET_KEY_FRAGMENTS = (
+        "replace-with",
+        "replace_with",
+        "change-me",
+        "change_me",
+        "changeme",
+        "compose-dev-",
+        "change-in-production",
+        "your-secret-key",
+        "your-generated-secret-key",
+    )
+
+    WEAK_SECRET_KEY_PATTERNS = (
+        r"^secret$",
+        r"^key$",
+        r"^test",
+        r"^dev",
+        r"^development",
+        r"^\{+$",
+        r"^\[+$",
+    )
+
+    DEFAULT_PASSWORD_PLACEHOLDERS = (
+        "replace-with",
+        "replace_with",
+        "change-me",
+        "change_me",
+        "changeme",
+        "compose-dev-",
+    )
+
     @classmethod
     def validate_secret_key(cls, secret_key: str | None, is_production: bool) -> list[str]:
         """
@@ -60,7 +110,7 @@ class SecurityValidator:
         warnings_list = []
 
         # 生产环境必须设置 SECRET_KEY
-        if is_production and not secret_key:
+        if is_production and (not secret_key or not secret_key.strip()):
             raise SecurityValidationError(
                 "生产环境必须设置 SECRET_KEY 环境变量！"
                 "请生成一个安全的密钥并设置到环境变量中。"
@@ -73,58 +123,50 @@ class SecurityValidator:
                 "这会导致应用重启后所有 JWT token 失效。"
             )
             return warnings_list
+        candidate = secret_key.strip()
 
         # 检查密钥长度
-        if len(secret_key) < cls.MIN_SECRET_KEY_LENGTH:
+        if len(candidate) < cls.MIN_SECRET_KEY_LENGTH:
             if is_production:
                 raise SecurityValidationError(
                     f"生产环境 SECRET_KEY 长度必须至少 {cls.MIN_SECRET_KEY_LENGTH} 字符！"
-                    f"当前长度: {len(secret_key)} 字符。"
+                    f"当前长度: {len(candidate)} 字符。"
                 )
             else:
                 warnings_list.append(
-                    f"WARNING: SECRET_KEY 长度过短（{len(secret_key)} 字符），"
+                    f"WARNING: SECRET_KEY 长度过短（{len(candidate)} 字符），"
                     f"建议至少 {cls.MIN_SECRET_KEY_LENGTH} 字符。"
                 )
 
         # 检查密钥强度
-        if len(secret_key) < cls.RECOMMENDED_SECRET_KEY_LENGTH:
+        if len(candidate) < cls.RECOMMENDED_SECRET_KEY_LENGTH:
             warnings_list.append(
-                f"WARNING: SECRET_KEY 长度 {len(secret_key)} 字符，"
+                f"WARNING: SECRET_KEY 长度 {len(candidate)} 字符，"
                 f"推荐使用 {cls.RECOMMENDED_SECRET_KEY_LENGTH} 字符以上的密钥。"
             )
 
         # 检查密钥是否为常见弱密钥
-        weak_key_patterns = [
-            r"^your-secret-key$",
-            r"^your-secret-key.*change-in-production$",
-            r"^your-generated-secret-key-here$",
-            r"^secret$",
-            r"^key$",
-            r"^changeme$",
-            r"^test",
-            r"^dev",
-            r"^development",
-            r"^{+$",
-            r"^\[+$",
-        ]
-
-        for pattern in weak_key_patterns:
-            if re.match(pattern, secret_key, re.IGNORECASE):
-                if is_production:
-                    raise SecurityValidationError(
-                        "生产环境 SECRET_KEY 不能使用默认或弱密钥！"
-                        "请使用安全的随机密钥。"
-                    )
-                else:
-                    warnings_list.append(
-                        "WARNING: SECRET_KEY 使用了默认或弱密钥模式，"
-                        "生产环境请务必更换为安全的随机密钥。"
-                    )
-                break
+        normalized_key = candidate.lower()
+        is_weak = any(
+            fragment in normalized_key
+            for fragment in cls.WEAK_SECRET_KEY_FRAGMENTS
+        ) or any(
+            re.match(pattern, candidate, re.IGNORECASE)
+            for pattern in cls.WEAK_SECRET_KEY_PATTERNS
+        )
+        if is_weak:
+            if is_production:
+                raise SecurityValidationError(
+                    "生产环境 SECRET_KEY 不能使用默认或弱密钥！"
+                    "请使用安全的随机密钥。"
+                )
+            warnings_list.append(
+                "WARNING: SECRET_KEY 使用了默认或弱密钥模式，"
+                "生产环境请务必更换为安全的随机密钥。"
+            )
 
         # 检查密钥熵值（简单检查字符多样性）
-        unique_chars = len(set(secret_key))
+        unique_chars = len(set(candidate))
         if unique_chars < 8:
             if is_production:
                 raise SecurityValidationError(
@@ -157,12 +199,41 @@ class SecurityValidator:
         return []
 
     @classmethod
+    def validate_default_password(
+        cls,
+        password: str,
+        password_min_length: int = 15,
+        password_max_length: int = 128,
+    ) -> None:
+        """生产默认密码必须符合共享密码策略且不能是模板占位值。"""
+        normalized = password.strip().lower()
+        if any(
+            placeholder in normalized
+            for placeholder in cls.DEFAULT_PASSWORD_PLACEHOLDERS
+        ):
+            raise SecurityValidationError(
+                "生产环境 DEFAULT_PASSWORD 不能使用模板占位值！"
+            )
+        try:
+            validate_new_password(
+                password,
+                min_length=password_min_length,
+                max_length=password_max_length,
+            )
+        except ValueError as exc:
+            raise SecurityValidationError(
+                f"生产环境 DEFAULT_PASSWORD 不符合密码策略：{exc}"
+            ) from exc
+
+    @classmethod
     def validate_production_settings(
         cls,
         app_env: str,
         debug: bool,
         secret_key: str | None,
         default_password: str,
+        password_min_length: int = 15,
+        password_max_length: int = 128,
     ) -> list[str]:
         """
         验证生产环境设置
@@ -172,19 +243,26 @@ class SecurityValidator:
             debug: 调试模式
             secret_key: 密钥
             default_password: 默认密码
+            password_min_length: 默认密码最小长度
+            password_max_length: 默认密码最大长度
 
         Returns:
             警告消息列表
         """
+        try:
+            normalized_env = normalize_app_env(app_env)
+        except ValueError as exc:
+            raise SecurityValidationError(f"APP_ENV 配置无效：{exc}") from exc
+
         warnings_list = []
-        is_production = app_env.lower() == "production"
+        is_production = normalized_env == "production"
 
         # 生产环境检查
         if is_production:
             # 检查调试模式
             if debug:
-                warnings_list.append(
-                    "WARNING: 生产环境不应启用 DEBUG 模式！"
+                raise SecurityValidationError(
+                    "生产环境不能启用 DEBUG 模式！"
                     "请设置 DEBUG=false。"
                 )
 
@@ -193,8 +271,11 @@ class SecurityValidator:
             warnings_list.extend(key_warnings)
 
             # 验证默认密码
-            password_warnings = cls.validate_password_strength(default_password)
-            warnings_list.extend(password_warnings)
+            cls.validate_default_password(
+                default_password,
+                password_min_length=password_min_length,
+                password_max_length=password_max_length,
+            )
 
         else:
             # 开发环境警告

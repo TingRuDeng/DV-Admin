@@ -54,21 +54,22 @@ HTTPS 在外层反向代理终止时，`TRUSTED_PROXY_CIDRS` 用于前端 Nginx 
 
 ```bash
 # Django（主用），先检查解析后配置；不要公开含凭据的 config 输出
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.django.yml config --quiet
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.django.yml up -d --build
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.django.yml config --quiet
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.django.yml up -d --build
 
 # 空业务库初始化 Django 种子；已有数据时不要重复执行
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.django.yml --profile ops run --rm init-data
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.django.yml --profile ops run --rm init-data
 
 # 或者 FastAPI（备用）
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.fastapi.yml config --quiet
-docker compose --env-file deploy/.env.example -f deploy/compose.production.yml -f deploy/compose.fastapi.yml up -d --build
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.fastapi.yml config --quiet
+docker compose --env-file deploy/.env -f deploy/compose.production.yml -f deploy/compose.fastapi.yml up -d --build
 ```
 
 保持 Compose project name 稳定，避免误创建另一套空卷；默认媒体卷为 `dv-admin_media`。
 默认 HTTP 仅绑定宿主机 `127.0.0.1:8080`，由上层 TLS 入口接入；需要其他绑定时显式配置 `HTTP_BIND/HTTP_PORT`。
 前端 Nginx 使用 `deploy/frontend/Dockerfile` 构建，SPA 直接请求 `/api/v1/...`，`/api/` 原样透传到 `http://api:8000`。
 API 替换后应重启或重新加载 Nginx，使静态 upstream 名称重新解析到新容器 IP。
+`NGINX_CLIENT_MAX_BODY_SIZE` 控制 Nginx 请求体上限（默认 `10m`）；调大后端 `MAX_UPLOAD_SIZE` 时须同步调大该值，并为 multipart 编码开销预留余量。
 旧的 `fastapi/docker/docker-compose.yml` 仅保留 MySQL 本地模板，不再作为生产部署入口。
 
 ## 旧文件迁移

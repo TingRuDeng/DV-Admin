@@ -275,7 +275,7 @@ POST /api/v1/oauth/oidc/login/
 }
 ```
 
-后端原子取出并删除 state 记录，比对 `flowSecret` 哈希，然后用授权码和 verifier 换取 ID Token，校验签名（仅 RS256/ES256/PS256）、`iss`、`aud`、`azp`、`exp`、`iat` 和 `nonce`，最后解析或开通本地账号。成功响应与密码登录相同：`accessToken`、`refreshToken`、`tokenType`、`expiresIn`，之后的刷新、登出和 RBAC 完全复用本地令牌。
+后端原子取出并删除 state 记录，比对 `flowSecret` 哈希，然后用授权码和 verifier 换取 ID Token，校验签名（仅 RS256/ES256/PS256）、`iss`、`aud`、`azp`、`exp`、`iat` 和 `nonce`，最后解析或开通本地账号。成功响应与密码登录相同：`accessToken`、`refreshToken`、`tokenType`、`expiresIn`、`refreshExpiresIn`，之后的刷新、登出和 RBAC 完全复用本地令牌。
 
 失败统一返回 40000，文案包括「登录状态无效或已过期，请重新发起单点登录」「身份提供方校验失败」「该账号未开通，请联系管理员」「该邮箱对应多个本地账号，请联系管理员」「用户已被禁用，请联系管理员」。Django 的具体文案在 `errors` 字段，FastAPI 在 `message` 字段。
 
@@ -327,7 +327,8 @@ POST /api/v1/oauth/refresh-token/
     "accessToken": "eyJ...",
     "refreshToken": "eyJ...",
     "tokenType": "bearer",
-    "expiresIn": 1800
+    "expiresIn": 1800,
+    "refreshExpiresIn": 604800
   }
 }
 ```

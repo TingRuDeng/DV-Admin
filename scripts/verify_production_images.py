@@ -118,7 +118,7 @@ def compose_environment() -> dict[str, str]:
     environment = {key: value for key, value in os.environ.items() if key not in ignored}
     environment.update(
         {
-            "SECRET_KEY": "isolated-config-check-key",
+            "SECRET_KEY": "isolated-compose-config-check-key-0123456789abcdef",
             "DEFAULT_PWD": "Isolated config passphrase",
             "DEFAULT_PASSWORD": "Isolated config passphrase",
             "POSTGRES_PASSWORD": "isolated-config-check-password",
@@ -277,6 +277,80 @@ def image_environment(backend: str, database_url: str, redis_container: str) -> 
     return common
 
 
+def verify_fail_closed_startup(backend: str, image: str) -> None:
+    """Prove an image rejects unsafe production configuration before serving."""
+    base_environment = image_environment(
+        backend,
+        "postgresql://user:pass@postgres:5432/dv_admin",
+        "redis",
+    )
+    cases = [
+        ("DEBUG=True", {"DEBUG": "True"}, "DEBUG"),
+        (
+            "placeholder SECRET_KEY",
+            {"SECRET_KEY": "replace-with-a-generated-secret-key"},
+            "SECRET_KEY",
+        ),
+    ]
+    if backend == "fastapi":
+        cases.extend(
+            [
+                (
+                    "APP_ENV=prod with DEBUG=True",
+                    {"APP_ENV": "prod", "DEBUG": "True"},
+                    "DEBUG",
+                ),
+                (
+                    "SQLite DATABASE_URL",
+                    {"DATABASE_URL": "sqlite:///tmp/prod.db"},
+                    "SQLite",
+                ),
+            ]
+        )
+
+    if backend == "fastapi":
+        probe_code = "from app.core.config import Settings; Settings(_env_file=None)"
+    else:
+        probe_code = "from drf_admin.settings import ENVIRONMENT; print(ENVIRONMENT)"
+
+    for label, overrides, expected_output in cases:
+        environment = {**base_environment, **overrides}
+        container_name = (
+            f"{image.split(':', 1)[0]}-fail-closed-{uuid.uuid4().hex[:12]}"
+        )
+        arguments = [
+            "docker",
+            "run",
+            "--rm",
+            "--name",
+            container_name,
+            "--entrypoint",
+            "python",
+        ]
+        for key, value in environment.items():
+            arguments.extend(["-e", f"{key}={value}"])
+        arguments.extend([image, "-c", probe_code])
+        try:
+            result = subprocess.run(
+                arguments,
+                text=True,
+                capture_output=True,
+                timeout=90,
+            )
+        finally:
+            docker("rm", "-f", container_name, check=False)
+        combined_output = result.stderr + result.stdout
+        assert result.returncode != 0, (
+            f"{backend}: {label} unexpectedly started; "
+            f"returncode={result.returncode} output={combined_output[-1000:]}"
+        )
+        assert expected_output in combined_output, (
+            f"{backend}: {label} did not reject with {expected_output!r}; "
+            f"returncode={result.returncode} output={combined_output[-1000:]}"
+        )
+        print(f"{backend}: {label} fail-closed startup: OK", flush=True)
+
+
 def run_arguments(
     network: str,
     media_volume: str,
@@ -375,6 +449,7 @@ def verify(backend: str, build: bool) -> None:
     verify_compose_configuration(backend)
 
     inspect = inspect_image(backend, image, build)
+    verify_fail_closed_startup(backend, image)
     if build:
         print(f"Building {FRONTEND_IMAGE}", flush=True)
         docker(

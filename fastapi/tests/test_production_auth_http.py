@@ -9,24 +9,29 @@ from contextlib import ExitStack, contextmanager
 import httpx
 import pytest
 from redis import Redis
-from test_live_http_contract import (
-    build_server_env,
-    reserve_tcp_port,
-    seed_http_database,
-    wait_for_server,
-)
 
-from scripts.redis_test_server import RedisTestServer
+from app.core.config import settings
+from app.main import create_app
+
+
+def build_production_auth_test_app():
+    """测试专用工厂：以测试配置完成初始化后，切换到生产行为。"""
+    settings.app_env = "production"
+    return create_app()
 
 
 @contextmanager
 def api_process(root, env, name):
+    from test_live_http_contract import reserve_tcp_port, wait_for_server
+
     port = reserve_tcp_port()
     log_path = root / f"{name}.log"
     with log_path.open("w") as output:
         process = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
-             "--port", str(port), "--no-proxy-headers"], env=env, stdout=output, stderr=subprocess.STDOUT,
+            [sys.executable, "-m", "uvicorn",
+             "tests.test_production_auth_http:build_production_auth_test_app",
+             "--factory", "--host", "127.0.0.1", "--port", str(port),
+             "--no-proxy-headers"], env=env, stdout=output, stderr=subprocess.STDOUT,
         )
         try:
             base_url = f"http://127.0.0.1:{port}"
@@ -43,11 +48,15 @@ def api_process(root, env, name):
 
 @pytest.mark.integration
 def test_production_revocation_rotation_outage_and_startup_recovery(tmp_path):
+    from test_live_http_contract import build_server_env, seed_http_database
+
+    from scripts.redis_test_server import RedisTestServer
+
     with RedisTestServer() as redis:
         env = build_server_env(tmp_path)
-        env.update(APP_ENV="production", DEBUG="false", SECRET_KEY=secrets.token_urlsafe(64),
+        env.update(APP_ENV="testing", DEBUG="false", SECRET_KEY=secrets.token_urlsafe(64),
                    REDIS_URL=redis.url)
-        # Migration must work without contacting Redis, even in production mode.
+        # 迁移和种子以 testing 配置运行；factory 启动后再切换生产行为。
         redis.stop()
         migration = subprocess.run(
             [sys.executable, "-m", "tortoise", "-c", "app.db.migration_config.TORTOISE_ORM", "migrate"],

@@ -50,12 +50,23 @@ class DepartmentsCreateTestCase(TestCase):
         
         response = self.client.post("/api/v1/system/departments/", {
             "name": "子部门",
-            "parent": parent.id,
+            "parentId": parent.id,
             "sort": 1,
             "status": 1
         }, format="json")
         
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+
+    def test_create_with_nonexistent_parent(self):
+        """测试创建部门时父部门不存在"""
+        response = self.client.post("/api/v1/system/departments/", {
+            "name": "子部门",
+            "parentId": 99999,
+            "sort": 1,
+            "status": 1
+        }, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
 
 class DepartmentsDetailTestCase(TestCase):
@@ -84,6 +95,65 @@ class DepartmentsDetailTestCase(TestCase):
         }, format="json")
         
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_update_with_nonexistent_parent(self):
+        """测试更新部门时父部门不存在"""
+        response = self.client.put(f"/api/v1/system/departments/{self.dept.id}/", {
+            "parentId": 99999
+        }, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_update_self_as_parent(self):
+        """测试将部门自身设为父部门"""
+        response = self.client.put(f"/api/v1/system/departments/{self.dept.id}/", {
+            "parentId": self.dept.id
+        }, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_update_descendant_as_parent(self):
+        """测试将后代部门设为父部门"""
+        child = Departments.objects.create(name="子部门", parent=self.dept, status=1)
+        grandchild = Departments.objects.create(name="孙部门", parent=child, status=1)
+
+        for parent_id in (child.id, grandchild.id):
+            with self.subTest(parent_id=parent_id):
+                response = self.client.put(
+                    f"/api/v1/system/departments/{self.dept.id}/",
+                    {"parentId": parent_id},
+                    format="json",
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_update_with_explicit_null_parent_moves_to_root(self):
+        """显式传入 parentId=None 时移回顶级部门"""
+        child = Departments.objects.create(name="子部门", parent=self.dept, status=1)
+
+        response = self.client.patch(
+            f"/api/v1/system/departments/{child.id}/",
+            {"parentId": None},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        child.refresh_from_db()
+        self.assertIsNone(child.parent_id)
+
+    def test_update_without_parent_keeps_existing_parent(self):
+        """未传 parentId 时保留原有父部门"""
+        child = Departments.objects.create(name="子部门", parent=self.dept, status=1)
+
+        response = self.client.patch(
+            f"/api/v1/system/departments/{child.id}/",
+            {"name": "改名后的子部门"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        child.refresh_from_db()
+        self.assertEqual(child.parent_id, self.dept.id)
 
     def test_delete_department(self):
         """测试删除部门"""

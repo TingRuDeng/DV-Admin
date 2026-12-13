@@ -46,6 +46,14 @@ class HealthEndpointTests(TestCase):
         self.assertEqual(response.json()["checks"]["redis"], "error")
         self.assertEqual(live.status_code, 200)
 
+    @override_settings(ENVIRONMENT=" Production ", REDIS_HOST="redis", REDIS_PORT=6379)
+    def test_production_environment_name_is_case_and_whitespace_tolerant(self):
+        with patch("django_redis.get_redis_connection", side_effect=ConnectionError("unavailable")):
+            response = self.client.get("/health/ready")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(response.json()["checks"]["redis"], "error")
+
     @override_settings(ENVIRONMENT="production", REDIS_HOST="", REDIS_PORT=None)
     def test_production_missing_redis_is_not_ready(self):
         self.assertEqual(self.client.get("/health/ready").status_code, 503)

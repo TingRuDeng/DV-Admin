@@ -11,7 +11,7 @@ CREATE_USER_DESCRIPTION = """
 
 ### 请求参数
 - `username` (必填): 用户名，长度 3-50 字符，唯一
-- `password` (可选): 密码，长度 6-20 字符，不填则使用显式配置的 `DEFAULT_PASSWORD`
+- `password` (可选): 密码，长度 15-128 字符，不填则使用显式配置的 `DEFAULT_PASSWORD`
 - `name` (可选): 真实姓名
 - `email` (可选): 邮箱地址
 - `mobile` (可选): 手机号

@@ -12,7 +12,7 @@ TEMPLATE = ROOT / "deploy/nginx/nginx.conf.template"
 RENDERER = ROOT / "deploy/nginx/render-nginx-conf.sh"
 
 
-def render(trusted_proxy_cidrs: str) -> subprocess.CompletedProcess[str]:
+def render(trusted_proxy_cidrs: str, max_body_size: str | None = None) -> subprocess.CompletedProcess[str]:
     with tempfile.TemporaryDirectory(prefix="dv-nginx-render-") as directory:
         output = Path(directory) / "default.conf"
         environment = {
@@ -22,6 +22,10 @@ def render(trusted_proxy_cidrs: str) -> subprocess.CompletedProcess[str]:
             "NGINX_VALIDATE": "0",
             "TRUSTED_PROXY_CIDRS": trusted_proxy_cidrs,
         }
+        if max_body_size is not None:
+            environment["NGINX_CLIENT_MAX_BODY_SIZE"] = max_body_size
+        else:
+            environment.pop("NGINX_CLIENT_MAX_BODY_SIZE", None)
         result = subprocess.run(
             [shutil.which("sh") or "sh", str(RENDERER)],
             env=environment,
@@ -78,6 +82,30 @@ class NginxRenderTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("非法字符", result.stderr)
         self.assertEqual(result.stdout, "")
+
+    def test_default_client_max_body_size(self):
+        result = render("")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("client_max_body_size 10m;", result.stdout)
+        self.assertNotIn("__CLIENT_MAX_BODY_SIZE__", result.stdout)
+
+    def test_custom_valid_client_max_body_size(self):
+        for value in ("25m", "10485760"):
+            with self.subTest(value=value):
+                result = render("", max_body_size=value)
+
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"client_max_body_size {value};", result.stdout)
+
+    def test_invalid_or_injected_client_max_body_size_is_rejected(self):
+        for value in ("10m;include", "0m", "abc"):
+            with self.subTest(value=value):
+                result = render("", max_body_size=value)
+
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("NGINX_CLIENT_MAX_BODY_SIZE", result.stderr)
+                self.assertEqual(result.stdout, "")
 
 
 if __name__ == "__main__":

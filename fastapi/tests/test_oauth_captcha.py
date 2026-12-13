@@ -5,6 +5,8 @@ import asyncio
 
 from fastapi.testclient import TestClient
 
+from app.api.deps import oauth2_scheme
+from app.main import create_app
 from app.services.captcha_service import get_captcha_service
 
 
@@ -43,6 +45,24 @@ class TestOAuthCaptcha:
         assert captcha_base64.startswith("data:image/png;base64,")
         base64_content = captcha_base64.replace("data:image/png;base64,", "")
         assert len(base64_content) > 0
+
+
+class TestOAuthOpenApiContract:
+    """OAuth2 文档入口与密码文案必须与路由和策略一致。"""
+
+    def test_oauth2_password_flow_token_url(self):
+        """OAuth2 密码流指向真实的表单登录端点。"""
+        assert oauth2_scheme.model.flows.password.tokenUrl == "/api/v1/oauth/token/"
+
+    def test_openapi_password_descriptions_do_not_advertise_legacy_length(self):
+        """OpenAPI 描述不得残留已废弃的 6-20 字符密码长度。"""
+        openapi = create_app().openapi()
+        login = openapi["paths"]["/api/v1/oauth/login/"]["post"]
+        create_user = openapi["paths"]["/api/v1/system/users/"]["post"]
+
+        assert "6-20" not in login["description"]
+        assert "6-20" not in create_user["description"]
+        assert "15-128" in create_user["description"]
 
 
 class TestOAuthLoginWithCaptcha:

@@ -461,7 +461,7 @@ python3 scripts/validate_django_migrations.py .
 uv run python manage.py bootstrap_seed --env dev
 
 # 生产 Compose 的一次性初始化服务
-docker compose --env-file deploy/.env.example \
+docker compose --env-file deploy/.env \
   -f deploy/compose.production.yml -f deploy/compose.django.yml \
   --profile ops run --rm init-data
 ```

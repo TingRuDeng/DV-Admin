@@ -24,17 +24,24 @@ class DepartmentsSerializer(serializers.ModelSerializer):
             'update_time',
         ]
 
+    def validate_parent_id(self, value):
+        if value is not None and not Departments.objects.filter(id=value).exists():
+            raise serializers.ValidationError('父部门不存在')
+        return value
+
     def update(self, instance, validated_data):
-        # 验证父部门不能为其本身或其子部门
-        departments_id = get_child_ids(instance.id, Departments)
-        parent_id = validated_data.get('parent_id', None)
-        if parent_id is not None and parent_id in departments_id:
-            raise serializers.ValidationError('父部门不能为其本身或其子部门')
         instance.name = validated_data.get('name', instance.name)
         instance.status = validated_data.get('status', instance.status)
         instance.sort = validated_data.get('sort', instance.sort)
-        if parent_id is not None:
-            instance.parent_id = parent_id
+        if 'parent_id' in validated_data:
+            parent_id = validated_data['parent_id']
+            # 显式传 None 表示移回顶级部门
+            if parent_id is None:
+                instance.parent_id = None
+            elif parent_id in get_child_ids(instance.id, Departments):
+                raise serializers.ValidationError('父部门不能为其本身或其子部门')
+            else:
+                instance.parent_id = parent_id
         instance.save()
         return instance
 

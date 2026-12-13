@@ -116,10 +116,18 @@ class OidcLoginFlowTests(OidcFlowTestCase):
     def test_full_login_issues_local_tokens_usable_for_info_and_refresh(self):
         data = self.assert_login_ok(self.sso_login())
 
-        self.assertEqual(set(data), {"accessToken", "refreshToken", "tokenType", "expiresIn"})
+        self.assertEqual(
+            set(data),
+            {"accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"},
+        )
         self.assertEqual(data["tokenType"], "bearer")
         self.assertEqual(data["expiresIn"], int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds()))
         self.assertIsInstance(data["expiresIn"], int)
+        self.assertEqual(
+            data["refreshExpiresIn"],
+            int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+        )
+        self.assertIsInstance(data["refreshExpiresIn"], int)
         identity = OidcIdentity.objects.select_related("user").get()
         self.assertEqual((identity.issuer, identity.subject), (ISSUER, SUBJECT))
         self.assertEqual(identity.email, "alice@example.com")

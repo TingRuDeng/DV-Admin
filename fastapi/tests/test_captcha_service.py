@@ -2,8 +2,12 @@
 验证码服务测试
 测试 CaptchaService 的所有方法
 """
-import pytest
+import asyncio
 
+import pytest
+from redis.asyncio import Redis
+
+from app.services.captcha_cache import RedisCaptchaCache
 from app.services.captcha_service import CaptchaService, MemoryCaptchaCache, get_captcha_service
 
 
@@ -85,3 +89,38 @@ class TestCaptchaService:
 
         assert await cache.get("expired-key") is None
         assert "expired-key" not in cache._cache
+
+    @pytest.mark.asyncio
+    async def test_memory_cache_concurrent_consume_only_succeeds_once(self):
+        """并发消费同一验证码时严格只有一次返回 True。"""
+        cache = MemoryCaptchaCache()
+        service = CaptchaService(cache)
+        await cache.set("concurrent-key", "1234", 60)
+
+        results = await asyncio.gather(
+            *(service.verify("concurrent-key", "1234") for _ in range(10))
+        )
+
+        assert results.count(True) == 1
+        assert results.count(False) == 9
+
+    @pytest.mark.asyncio
+    async def test_redis_cache_concurrent_consume_only_succeeds_once(self, login_redis_server):
+        """真实 Redis 下 Lua 原子消费同样只允许一次成功。"""
+        cache = RedisCaptchaCache(login_redis_server.url)
+        service = CaptchaService(cache)
+        await cache.set("redis-concurrent-key", "5678", 60)
+
+        results = await asyncio.gather(
+            *(service.verify("redis-concurrent-key", "5678") for _ in range(10))
+        )
+
+        assert results.count(True) == 1
+        assert results.count(False) == 9
+
+        client = Redis.from_url(login_redis_server.url, decode_responses=True)
+        try:
+            assert await client.get("captcha:redis-concurrent-key") is None
+        finally:
+            await client.aclose()
+            await cache._redis.aclose()

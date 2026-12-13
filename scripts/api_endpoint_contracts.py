@@ -77,7 +77,7 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         path="/api/v1/oauth/login/",
         auth_required=False,
         request_fields=("username", "password"),
-        response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn"),
+        response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"),
         evidence=(
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("login/",)),
             ContractEvidence("fastapi/app/api/v1/oauth/routes/login.py", ("/login/", "UserLogin")),
@@ -102,7 +102,7 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         path="/api/v1/oauth/oidc/login/",
         auth_required=False,
         request_fields=("authorizationCode", "state", "flowSecret"),
-        response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn"),
+        response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"),
         evidence=(
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("oidc/login/",)),
             ContractEvidence("fastapi/app/api/v1/oauth/routes/oidc.py", ("/oidc/login/", "OidcLogin")),

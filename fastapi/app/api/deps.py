@@ -19,7 +19,7 @@ from app.db.models.oauth import Users
 from app.services.token_blacklist import token_blacklist_service
 
 # OAuth2 密码模式
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/oauth/token", auto_error=False)
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/oauth/token/", auto_error=False)
 
 
 async def get_current_user(
