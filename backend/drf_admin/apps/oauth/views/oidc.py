@@ -11,6 +11,7 @@ from drf_admin.apps.oauth.oidc_policy import OidcError, end_session_url
 from drf_admin.apps.oauth.services import oidc as oidc_service
 from drf_admin.apps.oauth.services.oidc import get_discovery, load_config
 from drf_admin.apps.oauth.utils import get_request_ip
+from drf_admin.apps.oauth.views.oauth import build_token_payload
 
 
 class OidcAuthorizeView(APIView):
@@ -70,12 +71,7 @@ class OidcLoginView(APIView):
         except OidcError as error:
             raise ValidationError(error.message) from None
         refresh = RefreshToken.for_user(user)
-        data = {
-            "accessToken": str(refresh.access_token),
-            "refreshToken": str(refresh),
-            "tokenType": "bearer",
-            "expiresIn": int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds()),
-        }
+        data = build_token_payload(str(refresh.access_token), str(refresh))
         return Response(data)
 
 

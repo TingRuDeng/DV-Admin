@@ -84,20 +84,17 @@ class CaptchaService:
         if not captcha_key or not captcha_code:
             return False
 
-        # 从缓存获取验证码
-        stored_code = await self._cache.get(captcha_key)
+        # 默认一次性消费验证码，避免并发请求重复使用同一验证码
+        if delete:
+            stored_code = await self._cache.consume(captcha_key)
+        else:
+            stored_code = await self._cache.get(captcha_key)
 
         if not stored_code:
             return False
 
         # 验证码不区分大小写
-        is_valid = stored_code.lower() == captcha_code.lower()
-
-        # 验证后删除验证码（一次性使用）
-        if delete:
-            await self._cache.delete(captcha_key)
-
-        return is_valid
+        return stored_code.lower() == captcha_code.lower()
 
 
 # 全局验证码服务实例

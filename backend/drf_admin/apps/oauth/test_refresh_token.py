@@ -3,6 +3,7 @@
 OAuth 刷新 Token 接口测试
 """
 
+from django.conf import settings
 from django.core.cache import cache
 from django.test import TestCase
 from rest_framework import status
@@ -37,10 +38,22 @@ class OAuthRefreshTokenAPITestCase(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["code"], 20000)
-        self.assertIn("accessToken", response.data["data"])
-        self.assertIn("refreshToken", response.data["data"])
-        self.assertIn("tokenType", response.data["data"])
-        self.assertEqual(response.data["data"]["tokenType"], "bearer")
+        data = response.data["data"]
+        self.assertEqual(
+            set(data),
+            {"accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"},
+        )
+        self.assertEqual(data["tokenType"], "bearer")
+        self.assertIsInstance(data["expiresIn"], int)
+        self.assertIsInstance(data["refreshExpiresIn"], int)
+        self.assertEqual(
+            data["expiresIn"],
+            int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds()),
+        )
+        self.assertEqual(
+            data["refreshExpiresIn"],
+            int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+        )
 
     def test_refresh_token_with_body(self):
         """测试使用 body 刷新 Token"""

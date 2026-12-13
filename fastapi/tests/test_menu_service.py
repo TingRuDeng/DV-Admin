@@ -8,7 +8,7 @@ import pytest
 import pytest_asyncio
 
 from app.core.cache import CacheKeys, cache_service
-from app.core.exceptions import NotFound
+from app.core.exceptions import NotFound, ValidationError
 from app.db.models.oauth import Users
 from app.db.models.system import Permissions, Roles
 from app.schemas.system import MenuCreate, MenuUpdate
@@ -182,6 +182,17 @@ class TestMenuServiceCreate:
         result = await menu_service.create(menu_in)
         assert result.type == "BUTTON"
 
+    @pytest.mark.asyncio
+    async def test_create_rejects_zero_parent(self, db):
+        """parent_id=0 也必须走父菜单存在性校验。"""
+        menu_in = MenuCreate(
+            name=f"零父菜单_{uuid.uuid4().hex[:6]}",
+            parent_id=0,
+        )
+
+        with pytest.raises(ValidationError, match="父菜单不存在"):
+            await menu_service.create(menu_in)
+
 
 class TestMenuServiceUpdate:
     """测试更新菜单"""
@@ -212,6 +223,67 @@ class TestMenuServiceUpdate:
         menu_in = MenuUpdate(name="更新菜单")
         with pytest.raises(NotFound):
             await menu_service.update(99999, menu_in)
+
+    @pytest.mark.asyncio
+    async def test_update_rejects_nonexistent_parent(self, db, test_menus_for_service):
+        """测试更新菜单时父菜单不存在"""
+        menu = test_menus_for_service["menu"]
+
+        with pytest.raises(ValidationError, match="父菜单不存在"):
+            await menu_service.update(menu.id, MenuUpdate(parent_id=99999))
+
+    @pytest.mark.asyncio
+    async def test_update_rejects_self_child_or_grandchild_as_parent(
+        self, db, test_menus_for_service
+    ):
+        """测试将自身、子菜单或孙菜单设为父菜单"""
+        catalog = test_menus_for_service["catalog"]
+        menu = test_menus_for_service["menu"]
+        button = test_menus_for_service["button"]
+
+        with pytest.raises(ValidationError, match="不能将自己设为父菜单"):
+            await menu_service.update(catalog.id, MenuUpdate(parent_id=catalog.id))
+
+        for descendant_id in (menu.id, button.id):
+            with pytest.raises(ValidationError, match="不能将子菜单设为父菜单"):
+                await menu_service.update(catalog.id, MenuUpdate(parent_id=descendant_id))
+
+    @pytest.mark.asyncio
+    async def test_update_with_explicit_null_parent_moves_to_root(self, db, test_menus_for_service):
+        """显式传 parent_id=None 时移回顶级菜单"""
+        menu = test_menus_for_service["menu"]
+
+        result = await menu_service.update(menu.id, MenuUpdate(parent_id=None))
+
+        self_result = await Permissions.filter(id=menu.id).first()
+        assert self_result is not None
+        assert result.parent_id is None
+        assert self_result.parent_id is None
+
+    @pytest.mark.asyncio
+    async def test_update_without_parent_keeps_existing_parent(self, db, test_menus_for_service):
+        """未传 parent_id 时保留原有父菜单"""
+        catalog = test_menus_for_service["catalog"]
+        menu = test_menus_for_service["menu"]
+
+        result = await menu_service.update(menu.id, MenuUpdate(name="改名后的菜单"))
+
+        self_result = await Permissions.filter(id=menu.id).first()
+        assert self_result is not None
+        assert result.name == "改名后的菜单"
+        assert self_result.parent_id == catalog.id
+
+    @pytest.mark.asyncio
+    async def test_update_rejects_existing_parent_cycle(self, db):
+        """存量父子环必须显式报错，而不是静默接受"""
+        menu_a = await Permissions.create(name=f"菜单A_{uuid.uuid4().hex[:6]}", type="MENU")
+        menu_b = await Permissions.create(name=f"菜单B_{uuid.uuid4().hex[:6]}", type="MENU")
+        menu_c = await Permissions.create(name=f"菜单C_{uuid.uuid4().hex[:6]}", type="MENU")
+        await Permissions.filter(id=menu_b.id).update(parent_id=menu_c.id)
+        await Permissions.filter(id=menu_c.id).update(parent_id=menu_b.id)
+
+        with pytest.raises(ValidationError, match="父菜单层级存在循环引用"):
+            await menu_service.update(menu_a.id, MenuUpdate(parent_id=menu_b.id))
 
 
 class TestMenuServiceDelete:

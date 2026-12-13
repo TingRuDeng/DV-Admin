@@ -3,6 +3,8 @@
 """
 from typing import Any
 
+from tortoise.transactions import in_transaction
+
 from app.core.exceptions import BusinessError, NotFound, ValidationError
 from app.db.models.system import Departments
 from app.schemas.system import DeptCreate, DeptOut, DeptTree, DeptUpdate
@@ -46,7 +48,7 @@ class DeptService:
         创建部门
         """
         # 检查父部门是否存在
-        if dept_data.parent_id:
+        if dept_data.parent_id is not None:
             parent = await Departments.get_or_none(id=dept_data.parent_id)
             if not parent:
                 raise ValidationError("父部门不存在")
@@ -76,9 +78,24 @@ class DeptService:
         if not dept:
             raise NotFound("部门不存在")
 
-        # 检查不能将自己设为父部门
-        if dept_data.parent_id == dept_id:
-            raise ValidationError("不能将自己设为父部门")
+        if dept_data.parent_id is not None:
+            # 检查不能将自己设为父部门
+            if dept_data.parent_id == dept_id:
+                raise ValidationError("不能将自己设为父部门")
+
+            # 沿祖先链向上遍历，阻止把后代部门设为父部门
+            visited: set[int] = set()
+            ancestor_id: int | None = dept_data.parent_id
+            while ancestor_id is not None:
+                if ancestor_id in visited:
+                    raise ValidationError("父部门层级存在循环引用")
+                visited.add(ancestor_id)
+                ancestor = await Departments.get_or_none(id=ancestor_id)
+                if not ancestor:
+                    raise ValidationError("父部门不存在")
+                if ancestor.id == dept_id:
+                    raise ValidationError("不能将子部门设为父部门")
+                ancestor_id = ancestor.parent_id
 
         update_fields: dict[str, Any] = {}
         if dept_data.name is not None:
@@ -87,7 +104,7 @@ class DeptService:
             update_fields["status"] = dept_data.status
         if dept_data.sort is not None:
             update_fields["sort"] = dept_data.sort
-        if dept_data.parent_id is not None:
+        if "parent_id" in dept_data.model_fields_set:
             update_fields["parent_id"] = dept_data.parent_id
 
         if update_fields:
@@ -123,8 +140,33 @@ class DeptService:
         """
         批量删除部门
         """
-        for dept_id in ids:
-            await self.delete(dept_id)
+        if not ids:
+            return
+
+        unique_ids = list(dict.fromkeys(ids))
+        async with in_transaction() as connection:
+            locked_depts = await (
+                Departments.filter(id__in=unique_ids)
+                .using_db(connection)
+                .order_by("id")
+                .select_for_update()
+                .all()
+            )
+            if len(locked_depts) != len(unique_ids):
+                raise NotFound("部门不存在")
+
+            has_children = await (
+                Departments.filter(parent_id__in=unique_ids)
+                .exclude(id__in=unique_ids)
+                .using_db(connection)
+                .exists()
+            )
+            if has_children:
+                raise BusinessError("该部门下存在子部门，无法删除")
+
+            # 先解绑本批内部父子外键，避免删除顺序影响结果
+            await Departments.filter(id__in=unique_ids).using_db(connection).update(parent_id=None)
+            await Departments.filter(id__in=unique_ids).using_db(connection).delete()
 
     async def get_options(self) -> list[dict[str, Any]]:
         """

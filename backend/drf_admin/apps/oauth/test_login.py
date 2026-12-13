@@ -3,6 +3,7 @@
 OAuth 登录接口测试
 """
 
+from django.conf import settings
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -27,7 +28,22 @@ class OAuthLoginTestCase(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["code"], 20000)
-        self.assertIn("accessToken", response.data["data"])
+        data = response.data["data"]
+        self.assertEqual(
+            set(data),
+            {"accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"},
+        )
+        self.assertEqual(data["tokenType"], "bearer")
+        self.assertIsInstance(data["expiresIn"], int)
+        self.assertIsInstance(data["refreshExpiresIn"], int)
+        self.assertEqual(
+            data["expiresIn"],
+            int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds()),
+        )
+        self.assertEqual(
+            data["refreshExpiresIn"],
+            int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+        )
 
     def test_login_invalid_password(self):
         """测试登录失败 - 错误密码"""

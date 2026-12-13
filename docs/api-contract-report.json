@@ -23,7 +23,8 @@
         "accessToken",
         "refreshToken",
         "tokenType",
-        "expiresIn"
+        "expiresIn",
+        "refreshExpiresIn"
       ]
     },
     {
@@ -68,7 +69,8 @@
         "accessToken",
         "refreshToken",
         "tokenType",
-        "expiresIn"
+        "expiresIn",
+        "refreshExpiresIn"
       ]
     },
     {

@@ -56,7 +56,7 @@ class MenuService:
         创建菜单
         """
         # 检查父菜单是否存在
-        if menu_data.parent_id:
+        if menu_data.parent_id is not None:
             parent = await Permissions.get_or_none(id=menu_data.parent_id)
             if not parent:
                 raise ValidationError("父菜单不存在")
@@ -110,13 +110,28 @@ class MenuService:
 
         assigned_user_ids = await get_permission_user_ids(menu_id)
 
-        # 检查不能将自己设为父菜单
-        if menu_data.parent_id == menu_id:
-            raise ValidationError("不能将自己设为父菜单")
+        if menu_data.parent_id is not None:
+            # 检查不能将自己设为父菜单
+            if menu_data.parent_id == menu_id:
+                raise ValidationError("不能将自己设为父菜单")
+
+            # 沿祖先链向上遍历，阻止把后代菜单设为父菜单
+            visited: set[int] = set()
+            ancestor_id: int | None = menu_data.parent_id
+            while ancestor_id is not None:
+                if ancestor_id in visited:
+                    raise ValidationError("父菜单层级存在循环引用")
+                visited.add(ancestor_id)
+                ancestor = await Permissions.get_or_none(id=ancestor_id)
+                if not ancestor:
+                    raise ValidationError("父菜单不存在")
+                if ancestor.id == menu_id:
+                    raise ValidationError("不能将子菜单设为父菜单")
+                ancestor_id = ancestor.parent_id
 
         update_fields: dict[str, Any] = {}
         for field, value in menu_data.model_dump(exclude_unset=True).items():
-            if value is not None:
+            if field == "parent_id" or value is not None:
                 update_fields[field] = value
 
         if update_fields:

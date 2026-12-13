@@ -23,6 +23,10 @@ class CaptchaCache:
         """设置验证码。"""
         raise NotImplementedError
 
+    async def consume(self, key: str) -> str | None:
+        """原子取出并删除验证码，返回读取到的值。"""
+        raise NotImplementedError
+
     async def delete(self, key: str) -> None:
         """删除验证码。"""
         raise NotImplementedError
@@ -61,6 +65,17 @@ class MemoryCaptchaCache(CaptchaCache):
         """按 TTL 写入验证码。"""
         expire_time = time.time() + ttl
         self._cache[key] = (value, expire_time)
+
+    async def consume(self, key: str) -> str | None:
+        """在同一次同步执行内取出并删除验证码，避免读写之间被并发消费。"""
+        entry = self._cache.pop(key, None)
+        if entry is None:
+            return None
+
+        value, expire_time = entry
+        if time.time() > expire_time:
+            return None
+        return value
 
     async def delete(self, key: str) -> None:
         """删除验证码，缺失时保持幂等。"""
@@ -115,6 +130,16 @@ class RedisCaptchaCache(CaptchaCache):
         """按 TTL 将验证码写入 Redis。"""
         redis = await self._get_redis()
         await redis.setex(f"captcha:{key}", ttl, value)
+
+    async def consume(self, key: str) -> str | None:
+        """用 Lua 脚本原子执行 GET 和 DEL。"""
+        redis = await self._get_redis()
+        script = (
+            "local v = redis.call('GET', KEYS[1]); "
+            "if v then redis.call('DEL', KEYS[1]); end; "
+            "return v"
+        )
+        return await redis.eval(script, 1, f"captcha:{key}")
 
     async def delete(self, key: str) -> None:
         """从 Redis 删除验证码。"""

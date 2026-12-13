@@ -25,6 +25,17 @@ from drf_admin.apps.system.models import Users
 logger = logging.getLogger("info")
 
 
+def build_token_payload(access_token: str, refresh_token: str) -> dict:
+    """构建两端共享的令牌响应字段。"""
+    return {
+        "accessToken": access_token,
+        "refreshToken": refresh_token,
+        "tokenType": "bearer",
+        "expiresIn": int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds()),
+        "refreshExpiresIn": int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+    }
+
+
 class UserLoginView(TokenObtainPairView):
     """
     post:
@@ -48,10 +59,7 @@ class UserLoginView(TokenObtainPairView):
             raise
         enforce_login_limit("success", username, client_ip)
         if response.status_code == 200:
-            data = {
-                "accessToken": response.data["access"],
-                "refreshToken": response.data["refresh"],  # 可选
-            }
+            data = build_token_payload(response.data["access"], response.data["refresh"])
             # 检查Redis配置是否存在
             if (
                 hasattr(settings, "REDIS_HOST")
@@ -208,12 +216,7 @@ class RefreshTokenAPIView(APIView):
             token_data = serializer.validated_data
 
             # 复用 SimpleJWT 的轮换与拉黑策略，并映射为双后端共享字段。
-            data = {
-                "accessToken": token_data["access"],
-                "refreshToken": token_data["refresh"],
-                "tokenType": "bearer",
-                "expiresIn": settings.SIMPLE_JWT.get("ACCESS_TOKEN_LIFETIME", 300).total_seconds(),
-            }
+            data = build_token_payload(token_data["access"], token_data["refresh"])
             return Response(data, status=status.HTTP_200_OK)
 
         except Exception as e:

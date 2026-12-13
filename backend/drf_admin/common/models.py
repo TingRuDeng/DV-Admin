@@ -14,6 +14,8 @@ def get_child_ids(pid, models, myself=True, ids: set = None) -> set:
         ids = set()
     queryset = models.objects.filter(parent=pid)
     for instance in queryset:
+        if instance.id in ids:
+            continue
         ids.add(instance.id)
         get_child_ids(instance.id, models, myself, ids)
     if myself:

@@ -146,7 +146,7 @@ async def login_access_token(
 
 ### 请求参数
 - `username` (必填): 用户名，长度 3-50 字符
-- `password` (必填): 密码，长度 6-20 字符
+- `password` (必填): 用户密码（兼容历史密码）
 - `captchaKey` (可选): 验证码缓存 key，由 `/captcha/` 接口返回
 - `captchaCode` (可选): 用户输入的验证码
 
