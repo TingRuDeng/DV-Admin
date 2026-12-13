@@ -28,9 +28,6 @@ export function useColumnVisibility(
       visibleColumns.value.splice(idx, 1);
     } else {
       // 按 allColumns 的顺序插入，保持列序稳定
-      const insertAt = allColumns.reduce((pos, c, i) => {
-        return visibleColumns.value.includes(c) || c === col ? pos : i;
-      }, visibleColumns.value.length);
       const ordered = allColumns.filter((c) => visibleColumns.value.includes(c) || c === col);
       visibleColumns.value = ordered;
     }

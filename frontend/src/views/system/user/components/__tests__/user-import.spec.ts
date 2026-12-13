@@ -12,7 +12,6 @@ vi.mock("element-plus", () => ({
 vi.mock("@/utils/logger", () => ({ createLogger: () => ({ error: vi.fn() }) }));
 
 const file = new File(["test workbook"], "users.xlsx");
-/* eslint-disable vue/one-component-per-file -- Local UI stubs keep the component behavior test self-contained. */
 const Drawer = defineComponent({
   props: { modelValue: Boolean, loading: Boolean },
   emits: ["submit", "close"],
@@ -63,8 +62,6 @@ const Table = defineComponent({
       props.data.map((message: string) => h("li", message))
     ),
 });
-/* eslint-enable vue/one-component-per-file */
-
 function renderImport(deptId: string | number = "42") {
   return mount(UserImport, {
     props: { modelValue: true, deptId },

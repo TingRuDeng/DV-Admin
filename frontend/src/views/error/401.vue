@@ -30,6 +30,5 @@ const { t } = useI18n();
 </script>
 
 <style lang="scss" scoped>
-@use "@/styles/variables.scss" as vars;
-@import "./error-page";
+@use "./error-page";
 </style>
