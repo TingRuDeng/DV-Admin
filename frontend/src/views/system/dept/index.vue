@@ -12,16 +12,21 @@
           class="ff-management-toolbar__keyword"
           placeholder="输入部门名称"
           @keyup.enter="handleQuery"
-        />
+        >
+          <template #prefix><AppIcon name="search" :size="15" /></template>
+        </el-input>
       </el-form-item>
 
       <el-form-item label="部门状态" prop="status" class="mb-0">
         <el-select
           v-model="queryParams.status"
           class="ff-management-toolbar__select"
-          placeholder="全部"
+          placeholder="状态"
           clearable
         >
+          <template v-if="hasFilterValue(queryParams.status)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">状态</span>
+          </template>
           <el-option :value="1" label="正常" />
           <el-option :value="0" label="禁用" />
         </el-select>
@@ -161,6 +166,7 @@ import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createListRequest } from "@/utils/pro-table-request";
+import { hasFilterValue } from "@/utils/filter-value";
 import DeptAPI, { DeptForm, DeptQuery, DeptVO } from "@/api/system/dept-api";
 import DeptFormDrawer from "./components/DeptFormDrawer.vue";
 

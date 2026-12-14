@@ -67,6 +67,29 @@ describe("style governance entrypoint", () => {
     expect(codeLinkRule).toContain("border-color: transparent !important");
   });
 
+  it("keeps management toolbar filters inline-prefix ready and accessible", () => {
+    const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
+    const labelRule =
+      css.match(/\.ff-management-toolbar\s+\.el-form-item__label\s*\{[^}]*\}/)?.[0] ?? "";
+    const selectRule =
+      css.match(
+        /\.ff-management-toolbar\s+\.ff-toolbar\s+\.ff-management-toolbar__select\s*\{[^}]*\}/
+      )?.[0] ?? "";
+    const prefixRule = css.match(/\.ff-management-toolbar__filter-prefix\s*\{[^}]*\}/)?.[0] ?? "";
+
+    expect(labelRule).toContain("position: absolute");
+    expect(labelRule).toContain("width: 1px");
+    expect(labelRule).toContain("height: 1px");
+    expect(labelRule).toContain("clip-path: inset(50%)");
+    expect(selectRule).toContain("--el-select-width: 140px");
+    expect(selectRule).toContain("width: 140px");
+    expect(prefixRule).toContain("flex: none");
+    expect(prefixRule).toContain("margin-right: 6px");
+    expect(prefixRule).toContain("font-size: 12px");
+    expect(prefixRule).toContain("color: var(--ff-color-text-secondary)");
+    expect(css).not.toContain(".ff-office-assets-filter__prefix");
+  });
+
   it("drives column control surfaces from theme tokens", () => {
     const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
     const columnSource = readFileSync(

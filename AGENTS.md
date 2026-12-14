@@ -312,6 +312,14 @@ make quality           # 聚合质量检查 (ruff + mypy + migration-check + pyt
 
 ---
 
+## 架构决策笔记（write-notes-like-deepseek）
+
+- 非平凡改动（架构、跨后端/前后端契约、行为变更、流程工具链、测试策略、落盘/配置格式或重大方案取舍）按 `~/.agents/skills/write-notes-like-deepseek/SKILL.md` 在 `.agents/notes/` 新建或就地更新笔记；纯样式、格式化、常规 CRUD 或局部显式修复不建笔记。
+- `.agents/notes/` 随代码改动同批提交（`.gitignore` 已放行）；若启用 `.trellis/`，`.trellis/tasks/` 管单次任务进度，`.agents/notes/` 只记跨任务长期决策与被否备选方案。
+- 写/改笔记后用 Node 24 直跑校验（免 `npx tsx`）：`node ~/.agents/skills/write-notes-like-deepseek/scripts/verify-agent-note-tree.ts`、`node ~/.agents/skills/write-notes-like-deepseek/scripts/verify-agent-note-format.ts`、`node ~/.agents/skills/write-notes-like-deepseek/scripts/verify-archived-agent-notes.ts`。
+
+---
+
 ## 紧急情况处理
 
 ### 数据库迁移失败

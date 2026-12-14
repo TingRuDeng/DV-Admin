@@ -151,6 +151,8 @@ export interface LoginResult {
   tokenType: string;
   /** 过期时间(秒) */
   expiresIn: number;
+  /** 刷新令牌过期时间(秒)，双后端 5 字段响应提供 */
+  refreshExpiresIn?: number;
 }
 
 /** 单点登录发起结果 */

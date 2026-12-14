@@ -9,14 +9,14 @@ const authLogger = createLogger("auth");
 // 负责本地凭证与偏好的读写
 export const AuthStorage = {
   getAccessToken(): string {
-    const isRememberMe = Storage.get<boolean>(AUTH_KEYS.REMEMBER_ME, false);
+    const isRememberMe = Storage.get<boolean>(AUTH_KEYS.REMEMBER_ME, true);
     return isRememberMe
       ? Storage.get(AUTH_KEYS.ACCESS_TOKEN, "")
       : Storage.sessionGet(AUTH_KEYS.ACCESS_TOKEN, "");
   },
 
   getRefreshToken(): string {
-    const isRememberMe = Storage.get<boolean>(AUTH_KEYS.REMEMBER_ME, false);
+    const isRememberMe = Storage.get<boolean>(AUTH_KEYS.REMEMBER_ME, true);
     return isRememberMe
       ? Storage.get(AUTH_KEYS.REFRESH_TOKEN, "")
       : Storage.sessionGet(AUTH_KEYS.REFRESH_TOKEN, "");
@@ -27,6 +27,8 @@ export const AuthStorage = {
     if (rememberMe) {
       Storage.set(AUTH_KEYS.ACCESS_TOKEN, accessToken);
       Storage.set(AUTH_KEYS.REFRESH_TOKEN, refreshToken);
+      Storage.sessionRemove(AUTH_KEYS.ACCESS_TOKEN);
+      Storage.sessionRemove(AUTH_KEYS.REFRESH_TOKEN);
     } else {
       Storage.sessionSet(AUTH_KEYS.ACCESS_TOKEN, accessToken);
       Storage.sessionSet(AUTH_KEYS.REFRESH_TOKEN, refreshToken);
@@ -43,7 +45,7 @@ export const AuthStorage = {
   },
 
   getRememberMe(): boolean {
-    return Storage.get<boolean>(AUTH_KEYS.REMEMBER_ME, false);
+    return Storage.get<boolean>(AUTH_KEYS.REMEMBER_ME, true);
   },
 };
 

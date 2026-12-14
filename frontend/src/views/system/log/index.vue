@@ -12,7 +12,9 @@
           placeholder="日志内容"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template #prefix><AppIcon name="search" :size="15" /></template>
+        </el-input>
       </el-form-item>
 
       <el-form-item prop="username" label="操作人" class="mb-0">
@@ -21,7 +23,11 @@
           placeholder="用户名"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template v-if="hasFilterValue(queryParams.username)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">操作人</span>
+          </template>
+        </el-input>
       </el-form-item>
 
       <el-form-item prop="requestId" label="请求 ID" class="mb-0">
@@ -31,11 +37,23 @@
           maxlength="64"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template v-if="hasFilterValue(queryParams.requestId)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">请求 ID</span>
+          </template>
+        </el-input>
       </el-form-item>
 
       <el-form-item prop="status" label="执行状态" class="mb-0">
-        <el-select v-model="queryParams.status" placeholder="全部" clearable style="width: 120px">
+        <el-select
+          v-model="queryParams.status"
+          class="ff-management-toolbar__select"
+          placeholder="执行状态"
+          clearable
+        >
+          <template v-if="hasFilterValue(queryParams.status)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">状态</span>
+          </template>
           <el-option label="成功" :value="1" />
           <el-option label="失败" :value="0" />
         </el-select>
@@ -53,7 +71,11 @@
           maxlength="100"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template v-if="hasFilterValue(queryParams.objectType)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">对象类型</span>
+          </template>
+        </el-input>
       </el-form-item>
 
       <el-form-item v-show="advancedFiltersExpanded" prop="objectId" label="对象 ID" class="mb-0">
@@ -63,11 +85,23 @@
           maxlength="255"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template v-if="hasFilterValue(queryParams.objectId)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">对象 ID</span>
+          </template>
+        </el-input>
       </el-form-item>
 
       <el-form-item v-show="advancedFiltersExpanded" prop="method" label="请求方法" class="mb-0">
-        <el-select v-model="queryParams.method" placeholder="全部" clearable style="width: 120px">
+        <el-select
+          v-model="queryParams.method"
+          class="ff-management-toolbar__select"
+          placeholder="请求方法"
+          clearable
+        >
+          <template v-if="hasFilterValue(queryParams.method)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">方法</span>
+          </template>
           <el-option v-for="method in HTTP_METHODS" :key="method" :label="method" :value="method" />
         </el-select>
       </el-form-item>
@@ -253,6 +287,7 @@ import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { useColumnVisibility } from "@/composables/useColumnVisibility";
 import { createPageRequest } from "@/utils/pro-table-request";
+import { hasFilterValue } from "@/utils/filter-value";
 import LogDetailDialog from "./components/LogDetailDialog.vue";
 import { formatLogOperation, formatLogTimestamp } from "./log-detail-utils";
 

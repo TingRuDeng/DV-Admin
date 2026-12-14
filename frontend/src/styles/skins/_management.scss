@@ -23,8 +23,21 @@
 }
 
 .ff-management-toolbar .ff-toolbar .el-form-item {
+  position: relative;
   margin-right: 0 !important;
   margin-bottom: 0;
+}
+
+.ff-management-toolbar .el-form-item__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
 }
 
 // 搜索/重置紧跟筛选项，不参与右对齐
@@ -76,13 +89,22 @@
 }
 
 .ff-management-toolbar .ff-toolbar .ff-management-toolbar__select {
-  --el-select-width: 124px;
+  --el-select-width: 140px;
 
-  width: 124px;
+  width: 140px;
 }
 
 .ff-management-toolbar .ff-toolbar .ff-management-toolbar__select .el-input {
   width: 100%;
+}
+
+.ff-management-toolbar__filter-prefix {
+  flex: none;
+  margin-right: 6px;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ff-color-text-secondary);
+  white-space: nowrap;
 }
 
 .ff-management-overflow-popper .el-dropdown-menu__item {

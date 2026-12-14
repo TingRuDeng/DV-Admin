@@ -107,10 +107,11 @@ export const useUserStore = defineStore("user", () => {
   /**
    * 重置所有系统状态
    * 统一处理所有清理工作，包括用户凭证、路由、缓存等
+   * clearStorage=false 时只清理当前标签页内存状态，不删除共享 localStorage 令牌
    */
-  function resetAllState() {
+  function resetAllState({ clearStorage = true }: { clearStorage?: boolean } = {}) {
     // 1. 重置用户状态
-    resetUserState();
+    resetUserState({ clearStorage });
 
     // 2. 重置其他模块状态
     // 重置路由
@@ -128,9 +129,11 @@ export const useUserStore = defineStore("user", () => {
    * 重置用户状态
    * 仅处理用户模块内的状态
    */
-  function resetUserState() {
-    // 清除用户凭证
-    AuthStorage.clearAuth();
+  function resetUserState({ clearStorage = true }: { clearStorage?: boolean } = {}) {
+    if (clearStorage) {
+      // 清除用户凭证
+      AuthStorage.clearAuth();
+    }
     // 重置用户信息
     userInfo.value = createEmptyUserInfo();
   }
