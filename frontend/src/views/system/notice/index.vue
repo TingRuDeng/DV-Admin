@@ -10,10 +10,12 @@
         <el-input
           v-model="queryParams.title"
           class="ff-management-toolbar__keyword"
-          placeholder="标题"
+          placeholder="通知标题"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template #prefix><AppIcon name="search" :size="15" /></template>
+        </el-input>
       </el-form-item>
 
       <el-form-item label="发布状态" prop="publishStatus" class="mb-0">
@@ -21,8 +23,11 @@
           v-model="queryParams.publishStatus"
           class="ff-management-toolbar__select"
           clearable
-          placeholder="全部"
+          placeholder="发布状态"
         >
+          <template v-if="hasFilterValue(queryParams.publishStatus)" #prefix>
+            <span class="ff-management-toolbar__filter-prefix">状态</span>
+          </template>
           <el-option :value="0" label="未发布" />
           <el-option :value="1" label="已发布" />
           <el-option :value="-1" label="已撤回" />
@@ -222,6 +227,7 @@ import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import NoticeOptionTag from "./components/NoticeOptionTag.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createPageRequest } from "@/utils/pro-table-request";
+import { hasFilterValue } from "@/utils/filter-value";
 import { runExclusive } from "@/utils/exclusive-action";
 import { createLogger } from "@/utils/logger";
 import type { BatchDeleteResult } from "@/api/system/batch-delete";

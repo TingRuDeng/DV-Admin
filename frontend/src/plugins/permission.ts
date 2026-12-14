@@ -4,11 +4,42 @@ import router from "@/router";
 import { usePermissionStore, useUserStore } from "@/store";
 import { hasRouteAccess } from "@/utils/route-access";
 import { createLogger } from "@/utils/logger";
+import { AUTH_KEYS } from "@/constants";
 
 const permissionLogger = createLogger("permission");
 
+const whiteList = ["/login", "/oidc/callback", "/401", "/403", "/404"];
+
+let authStorageSyncBound = false;
+
+/**
+ * 同步其他标签页的登出行为，避免本标签页继续使用已失效的登录态。
+ * 幂等绑定：重复调用只注册一次 storage 监听。
+ */
+export function setupAuthStorageSync() {
+  if (authStorageSyncBound) return;
+  authStorageSyncBound = true;
+
+  window.addEventListener("storage", async (event) => {
+    if (event.storageArea !== window.localStorage) return;
+
+    const accessTokenCleared = event.key === AUTH_KEYS.ACCESS_TOKEN && !event.newValue;
+    if (event.key !== null && !accessTokenCleared) return;
+
+    // 共享令牌已由发起登出的标签页删除，这里只清理本页内存，避免延迟事件覆盖新登录令牌
+    await useUserStore().resetAllState({ clearStorage: false });
+
+    const currentRoute = router.currentRoute.value;
+    if (whiteList.includes(currentRoute.path)) {
+      return;
+    }
+
+    await router.push(`/login?redirect=${encodeURIComponent(currentRoute.fullPath)}`);
+  });
+}
+
 export function setupPermission() {
-  const whiteList = ["/login", "/oidc/callback", "/401", "/403", "/404"];
+  setupAuthStorageSync();
 
   router.beforeEach(async (to) => {
     NProgress.start();

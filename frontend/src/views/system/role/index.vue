@@ -13,7 +13,9 @@
           placeholder="角色名称"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template #prefix><AppIcon name="search" :size="15" /></template>
+        </el-input>
       </el-form-item>
 
       <template #actions>

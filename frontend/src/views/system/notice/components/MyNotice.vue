@@ -10,10 +10,12 @@
         <el-input
           v-model="queryParams.title"
           class="ff-management-toolbar__keyword"
-          placeholder="关键字"
+          placeholder="通知标题"
           clearable
           @keyup.enter="handleQuery"
-        />
+        >
+          <template #prefix><AppIcon name="search" :size="15" /></template>
+        </el-input>
       </el-form-item>
     </ManagementToolbar>
 

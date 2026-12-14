@@ -25,16 +25,21 @@
               placeholder="用户名/昵称/拼音/手机号"
               clearable
               @keyup.enter="handleQuery"
-            />
+            >
+              <template #prefix><AppIcon name="search" :size="15" /></template>
+            </el-input>
           </el-form-item>
 
           <el-form-item label="状态" prop="isActive">
             <el-select
               v-model="queryParams.isActive"
               class="ff-management-toolbar__select"
-              placeholder="全部"
+              placeholder="状态"
               clearable
             >
+              <template v-if="hasFilterValue(queryParams.isActive)" #prefix>
+                <span class="ff-management-toolbar__filter-prefix">状态</span>
+              </template>
               <el-option label="正常" :value="1" />
               <el-option label="禁用" :value="0" />
             </el-select>
@@ -200,6 +205,7 @@ import { runExclusive } from "@/utils/exclusive-action";
 import { downloadEncodedFile } from "@/utils/file-download";
 import { createLogger } from "@/utils/logger";
 import { useColumnVisibility } from "@/composables/useColumnVisibility";
+import { hasFilterValue } from "@/utils/filter-value";
 
 import type { UserInfo } from "@/api/auth-api";
 import type { BatchDeleteResult } from "@/api/system/batch-delete";

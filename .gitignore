@@ -12,7 +12,8 @@ fastapi/logs
 .stylelintcache
 frontend/dist
 .agent
-.agents
+/.agents/*
+!/.agents/notes/
 .augment
 .claude
 .cline

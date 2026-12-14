@@ -33,3 +33,6 @@ threads = resolve_positive_int(
     os.getenv("GUNICORN_THREADS"),
     DEFAULT_THREADS,
 )
+
+# 每个 worker 内使用线程执行请求，显式声明而不依赖 Gunicorn 因 threads > 1 隐式切换
+worker_class = "gthread"

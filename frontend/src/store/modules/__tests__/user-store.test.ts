@@ -2,6 +2,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AuthAPI from "@/api/auth-api";
 import { cleanupWebSocket } from "@/plugins/websocket";
+import { useTagsViewStore } from "@/store";
+import { usePermissionStoreHook } from "@/store/modules/permission-store";
 import { useUserStore } from "@/store/modules/user-store";
 import { AuthStorage } from "@/utils/auth";
 
@@ -116,6 +118,36 @@ describe("useUserStore", () => {
     await userStore.resetAllState();
 
     expect(clearAuthSpy).toHaveBeenCalled();
+    expect(cleanupWebSocket).toHaveBeenCalled();
+    expect(userStore.userInfo).toEqual({
+      roles: [],
+      perms: [],
+    });
+  });
+
+  it("keeps shared credentials while clearing in-memory state when clearStorage is false", async () => {
+    const clearAuthSpy = vi.spyOn(AuthStorage, "clearAuth");
+    const resetRouterSpy = vi
+      .spyOn(usePermissionStoreHook(), "resetRouter")
+      .mockImplementation(() => undefined);
+    const delAllViewsSpy = vi
+      .spyOn(useTagsViewStore(), "delAllViews")
+      .mockResolvedValue({ visitedViews: [] });
+    const userStore = useUserStore();
+    userStore.userInfo = {
+      username: "admin",
+      roles: ["ROOT"],
+      perms: ["system:user:list"],
+    };
+    AuthStorage.setTokens("new-access-token", "new-refresh-token", true);
+
+    await userStore.resetAllState({ clearStorage: false });
+
+    expect(clearAuthSpy).not.toHaveBeenCalled();
+    expect(AuthStorage.getAccessToken()).toBe("new-access-token");
+    expect(AuthStorage.getRefreshToken()).toBe("new-refresh-token");
+    expect(resetRouterSpy).toHaveBeenCalled();
+    expect(delAllViewsSpy).toHaveBeenCalled();
     expect(cleanupWebSocket).toHaveBeenCalled();
     expect(userStore.userInfo).toEqual({
       roles: [],

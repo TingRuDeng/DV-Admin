@@ -56,6 +56,7 @@ def test_module_defaults_to_two_workers_and_four_threads(monkeypatch):
 
     assert module.workers == 2
     assert module.threads == 4
+    assert module.worker_class == "gthread"
 
 
 def test_module_reads_environment_overrides(monkeypatch):
@@ -85,7 +86,7 @@ def test_module_rejects_invalid_thread_environment(monkeypatch):
 
 
 def test_gunicorn_resolves_module_workers_and_threads():
-    """Gunicorn 通过 python: 配置模块真实解析 workers/threads。"""
+    """Gunicorn 通过 python: 配置模块真实解析 workers/threads/worker_class。"""
     env = {
         **os.environ,
         "GUNICORN_WORKERS": "3",
@@ -118,3 +119,4 @@ def test_gunicorn_resolves_module_workers_and_threads():
         resolved[key.strip()] = value.strip()
     assert resolved["workers"] == "3"
     assert resolved["threads"] == "8"
+    assert resolved["worker_class"] == "gthread"

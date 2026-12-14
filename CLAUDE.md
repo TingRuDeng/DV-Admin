@@ -148,3 +148,5 @@ Login throttling needs Redis in **every** environment. There is no in-memory fal
   | Tech debt | `docs/TECH_DEBT.md` |
 
   The checklist is `docs/DOC_SYNC_CHECKLIST.md`. Check `docs/KNOWN_PITFALLS.md` before debugging.
+- For non-trivial changes (architecture, shared backend/frontend contracts, behavior, tooling, tests, on-disk/config formats), write or update a note under `.agents/notes/` per the `write-notes-like-deepseek` skill, and commit it with the code.
+- Scope, `.trellis/` division of labor and the Node 24 verification commands are defined in `AGENTS.md` → `## 架构决策笔记（write-notes-like-deepseek）`.
