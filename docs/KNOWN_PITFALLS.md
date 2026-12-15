@@ -209,6 +209,41 @@ FastAPI 多实例部署必须保持 Redis 可用，才能跨进程原子消费 R
 
 ---
 
+### 陷阱 5.1：Django 未捕获的 RedisError 被全局异常处理映射为 HTTP 507
+
+**问题描述：**
+认证撤销或限速直接访问 Redis 时，如果 `RedisError` 逃逸到 DRF 全局异常处理，响应会变成 HTTP 507，而不是失败关闭的 503。
+
+**原因：**
+`backend/drf_admin/utils/exceptions.py` 的 `exception_handler` 将 `DatabaseError` 和 `RedisError` 统一映射为 `507`；安全存储故障必须在业务边界捕获后抛出明确的 `APIException`。
+
+**正确做法：**
+在 `access_revocation.py` 中仅捕获 `login_throttle.REDIS_ERRORS` 及 Redis 连接配置错误，统一抛出 `AccessRevocationUnavailable`（`status_code = 503`），不要捕获宽泛 `Exception`，也不要在故障时降级 LocMem 或返回“未撤销”。
+
+**相关代码：**
+- `backend/drf_admin/utils/exceptions.py`
+- `backend/drf_admin/apps/oauth/access_revocation.py`
+
+---
+
+### 陷阱 5.2：登出测试不能用不携带 Token 的 force_authenticate
+
+**问题描述：**
+用 `client.force_authenticate(user=user)` 调登出接口时没有真实 Bearer JWT，`LogoutAPIView` 读取 `request.auth` 的 `jti` 与 `exp` 会失败或无法验证撤销效果。
+
+**原因：**
+登出必须直接信任已认证的 `request.auth` 写入 Access Token 撤销状态，不能静默跳过；`force_authenticate` 只伪造用户时不会提供待撤销的令牌对象。
+
+**正确做法：**
+登出与撤销回归测试先通过登录接口获取真实 Access/Refresh Token，再携带 `Authorization: Bearer <accessToken>` 请求；验证撤销后原 Access 返回 `401/40001`。
+
+**相关代码：**
+- `backend/drf_admin/apps/oauth/views/oauth.py`
+- `backend/drf_admin/apps/oauth/test_session.py`
+- `backend/drf_admin/apps/oauth/test_logout_revocation.py`
+
+---
+
 ### 陷阱 6：权限验证顺序
 
 **问题描述：**

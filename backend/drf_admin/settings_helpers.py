@@ -67,7 +67,7 @@ def build_rest_framework_config() -> dict[str, Any]:
             "drf_admin.utils.permissions.RBACPermission",
         ),
         "DEFAULT_AUTHENTICATION_CLASSES": (
-            "rest_framework_simplejwt.authentication.JWTAuthentication",
+            "drf_admin.apps.oauth.authentication.RevocableJWTAuthentication",
         ),
         "DEFAULT_SCHEMA_CLASS": "rest_framework.schemas.coreapi.AutoSchema",
         "DEFAULT_THROTTLE_RATES": {
@@ -138,6 +138,7 @@ def validate_production_configuration(
     default_pwd: str,
     password_min_length: int = 15,
     password_max_length: int = 128,
+    access_revocation_use_locmem: bool = False,
 ) -> None:
     """生产环境缺少关键配置时拒绝启动，避免静默回落到本地开发依赖。"""
     errors: list[str] = []
@@ -161,6 +162,8 @@ def validate_production_configuration(
             password_max_length=password_max_length,
         )
     )
+    if access_revocation_use_locmem:
+        errors.append("生产环境不能启用 ACCESS_REVOCATION_USE_LOCMEM")
     if errors:
         raise ImproperlyConfigured("生产环境配置无效：" + "；".join(errors))
 

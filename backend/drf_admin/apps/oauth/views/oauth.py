@@ -14,6 +14,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from drf_admin.apps.oauth.access_revocation import revoke_access
 from drf_admin.apps.oauth.login_throttle import enforce_login_limit
 from drf_admin.apps.oauth.serializers.token_serializers import (
     CustomTokenObtainPairSerializer,
@@ -168,6 +169,7 @@ class LogoutAPIView(APIView):
     def post(self, request):
         # CamelCase 解析器会把请求体里的 refreshToken 转成 refresh_token
         refresh_token = request.data.get("refresh_token") or request.data.get("refreshToken")
+        revoke_access(request.auth)
         if isinstance(refresh_token, str) and refresh_token:
             try:
                 token = RefreshToken(refresh_token)

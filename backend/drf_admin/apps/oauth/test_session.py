@@ -12,6 +12,7 @@ from django.db import connection
 from django.test import TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from rest_framework import status
+from rest_framework.test import APIClient
 
 from drf_admin.apps.oauth.test_helpers import (
     authenticated_client,
@@ -344,8 +345,18 @@ class OAuthLogoutTestCase(TestCase):
     """登出接口测试"""
 
     def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
         self.user = create_oauth_user()
-        self.client = authenticated_client(self.user)
+        self.client = APIClient()
+        response = self.client.post(
+            "/api/v1/oauth/login/",
+            {"username": "testuser", "password": "testpass123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        access_token = response.data["data"]["accessToken"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {access_token}")
 
     def test_logout(self):
         """测试登出"""
