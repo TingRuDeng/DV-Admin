@@ -1,7 +1,6 @@
 """OAuth 刷新令牌轮换测试。"""
 
 from fastapi.testclient import TestClient
-from scripts.api_endpoint_contracts import CRITICAL_ENDPOINT_CONTRACTS
 
 from app.core.security import create_refresh_token
 
@@ -26,6 +25,8 @@ def test_refresh_token_is_rotated_and_cannot_be_replayed(
     test_user_with_role,
 ):
     """刷新后旧令牌失效，新令牌仍可继续轮换。"""
+    from scripts.api_endpoint_contracts import CRITICAL_ENDPOINT_CONTRACTS
+
     tokens = login(client, test_user_with_role)
     refresh_token = tokens["refreshToken"]
 
