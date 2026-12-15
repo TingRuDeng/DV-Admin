@@ -1,0 +1,34 @@
+# Third-Party Notices
+
+本仓库包含以下第三方组件，其许可证与版权声明随仓库保留。
+
+## vue3-element-admin（frontend/ 上游基线）
+
+`frontend/` 衍生自基于 MIT License 发布的 vue3-element-admin 项目：
+
+- Copyright (c) 2017-present PanJiaChen
+- Copyright (c) 2021-present 有来开源组织
+
+本地版权声明与 MIT 许可证原文见 `frontend/LICENSE`。
+
+## SecLists 常见密码清单
+
+- 来源：https://github.com/danielmiessler/SecLists
+- 固定提交：`689d972e93b071bb77c7a1b681a0081039b0f1fc`
+- 原始路径：`Passwords/Common-Credentials/10k-most-common.txt`
+- 许可证：MIT License，`Copyright (c) 2018 Daniel Miessler`
+- 许可证文件：`backend/drf_admin/utils/data/LICENSE.seclists`、`fastapi/app/core/data/LICENSE.seclists`（两份逐字节一致）
+- SHA-256 核验记录（2026-12-15，两个后端打包副本一致）：
+  - `common-passwords.txt`：`4adb3f0afb4a10cf19ebe48d8c69a46f934bbc8d77c694c210564f9583e7f4ba`
+  - `common-passwords.source.json`：`acfcfe07de7b0b97e79a135e4e85c630a897bdc215e4138f2f2bba114525a6e8`
+  - `LICENSE.seclists`：`3dbdc93d5f8829de0941744841730a09c106d0732e5ae0e98ca1d77be7ded66c`
+
+## Geist 与 Geist Mono 字体
+
+- 文件：`frontend/src/assets/fonts/geist-latin-wght-normal.woff2`、`frontend/src/assets/fonts/geist-mono-latin-wght-normal.woff2`
+- 来源：`@fontsource-variable/geist` 与 `@fontsource-variable/geist-mono`（The Geist Project Authors，Copyright 2024）
+- 许可证：SIL Open Font License 1.1，全文见 `frontend/src/assets/fonts/OFL.txt`
+
+## 项目原创静态素材
+
+`frontend/src/assets/logo.png`、`frontend/public/favicon.ico`、`frontend/src/assets/images/401.svg`、`frontend/src/assets/images/404.svg` 以及默认头像 `backend/drf_admin/media/avatar/default.png`、`fastapi/docker/default-avatar.png` 均为本项目程序化生成或手写的原创素材。

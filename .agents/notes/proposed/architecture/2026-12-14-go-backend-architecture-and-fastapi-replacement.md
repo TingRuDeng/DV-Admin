@@ -31,7 +31,7 @@ Status: proposed
 
 ### 决策 2：留在 `DV-Admin` 仓内，先建后删，长期 `Django + Go`
 
-在仓内新建 `go-backend/`，不新开独立仓库。遵循“先建后删”：Go 达到 100% 功能等价并接管契约校验与真实后端烟测后，再删除 `fastapi/`。长期形态是 `Django + Go` 双后端，Django 服务下游基线，Go 承接新的契约与部署主线。全仓 719 个提交为单一作者，Phase 0 将根目录 `LICENSE` 统一收口为 MIT，消除根目录 GPL-2.0 与子目录 MIT 的冲突。
+在仓内新建 `go-backend/`，不新开独立仓库。遵循“先建后删”：Go 达到 100% 功能等价并接管契约校验与真实后端烟测后，再删除 `fastapi/`。长期形态是 `Django + Go` 双后端，Django 服务下游基线，Go 承接新的契约与部署主线。全仓 719 个提交为单一作者，Phase 0 将根目录 `LICENSE` 统一收口为 MIT，消除根目录 GPL-2.0 与子目录 MIT 的冲突。Phase 0 已完成该收口：根 `LICENSE` 现为标准 MIT（`Copyright (c) 2019-present TingRuDeng`，尾部指向 `THIRD_PARTY_NOTICES`），`frontend/LICENSE` 补回 vue3-element-admin 两条上游 MIT 版权行（PanJiaChen、有来开源组织），`backend/LICENSE` 保持原文不变；新增根 `THIRD_PARTY_NOTICES` 记录 vue3-element-admin、SecLists 密码清单（附当前 SHA-256 核验）与 Geist/Geist Mono 字体（SIL OFL-1.1）。
 
 ### 决策 3：全环境 PostgreSQL 16，沿用干净表结构与 Django 兼容密码
 
@@ -61,13 +61,13 @@ Status: proposed
 
 ### 决策 6：跨后端安全拉齐，用 Golden JSON 取代逐字节比对
 
-Go 继承 FastAPI 的登出语义：登出即刻把当前 Access Token 写入 Redis 黑名单，生产环境 Redis 不可用时 fail-closed，不允许静默放行。Phase 0 同时给 `backend/` Django 补齐登出撤销 Access Token，使前端切换后端时行为一致。
+Go 继承 FastAPI 的登出语义：登出即刻把当前 Access Token 写入 Redis 黑名单，生产环境 Redis 不可用时 fail-closed，不允许静默放行。Phase 0 已给 `backend/` Django 补齐登出撤销 Access Token，使前端切换后端时行为一致：默认认证类改为 `RevocableJWTAuthentication`，登出在解析刷新令牌前写入 `dvadmin:access:revoked:{jti}`，存储故障返回 503 而不降级 LocMem。
 
-原 `oidc_policy.py` 的逐字节比对升级为跨语言共享的 Golden JSON 测试向量。向量覆盖 discovery 文档校验、PKCE challenge、`state`/`nonce`、签名算法白名单、issuer/audience 校验与错误分支；同一份 JSON 由 Django `pytest` 与 Go `go test` 同跑。逐字节比对在 Golden JSON 覆盖同等决策面之前保留，不能先删旧护栏再补新护栏。
+原 `oidc_policy.py` 的逐字节比对升级为跨语言共享的 Golden JSON 测试向量。向量覆盖 discovery 文档校验、PKCE challenge、`state`/`nonce`、签名算法白名单、issuer/audience 校验与错误分支；同一份 JSON 由 Django `pytest` 与 Go `go test` 同跑。逐字节比对在 Golden JSON 覆盖同等决策面之前保留，不能先删旧护栏再补新护栏。Phase 0 已落地 `tests/fixtures/oidc_policy_golden.json`（130 条向量，只存公开 JWK 与预签名 JWT，私钥不落盘）、共享执行器 `scripts/oidc_policy_golden.py` 与 Django/FastAPI 测试入口，并保留 `tests/test_oidc_policy_contract.py` 的逐字节比对。
 
 ### 决策 7：Phase 0–4 分阶段路线
 
-Phase 0：统一根 `LICENSE` 为 MIT；补齐 Django 登出撤销 Access Token；抽取共享 `oidc_policy` Golden JSON 向量并通过 Django 测试。
+Phase 0（已完成）：统一根 `LICENSE` 为 MIT 并新增 `THIRD_PARTY_NOTICES` 与上游版权行；删除 `frontend/src/assets/icons/` 零引用旧 SVG 与 `login-bg.svg`，移除 UnoCSS 本地图标集合配置，并用程序化生成的原创素材替换 `logo.png`、`favicon.ico`、`401.svg`、`404.svg` 与两份逐字节一致的默认头像；补齐 Django 登出撤销 Access Token；抽取共享 `oidc_policy` Golden JSON 向量并通过 Django 与 FastAPI 测试。
 
 Phase 1：`go-backend/` 骨架、`goose` 全量建表 SQL、`seed`、生产 fail-closed 配置、`/health`、`chi` 统一信封与错误码、JWT/黑名单、Refresh Token 原子轮换、Redis 登录限流（503 fail-closed）、`pbkdf2_sha256` 与 15–128 密码策略，以及登录、刷新、登出、`/me`、`/routes`，接通现有 Vue 登录与动态菜单。
 
@@ -270,7 +270,7 @@ go-backend/
 ### 许可证收口与第三方代码
 
 - 风险：根目录 GPL-2.0 改为 MIT 需要确认全仓没有外部 GPL 代码或与 GPL 不兼容的 vendored 资产；719 个提交为单一作者并不自动等于无第三方版权。
-- 缓解：Phase 0 审计 vendored 依赖、静态资源、字体、常见密码列表与许可证文件；保留 `backend/LICENSE`、`frontend/LICENSE` 的 MIT 原文；在根 `LICENSE` 变更提交中记录审计结论。
+- 缓解：Phase 0 已完成审计：`frontend/` 衍生自 MIT 的 vue3-element-admin（已在 `frontend/LICENSE` 补回 PanJiaChen 与有来开源组织版权行）；SecLists 密码清单为 MIT，两份后端副本逐字节一致并在 `THIRD_PARTY_NOTICES` 记录 SHA-256；Geist/Geist Mono 字体为 SIL OFL-1.1；`backend/LICENSE` 保持原文不变；删除零引用旧图标与背景图后，以原创素材原地替换 logo/favicon、401/404 插图与默认头像；根 `LICENSE` 已替换为标准 MIT 并指向 `THIRD_PARTY_NOTICES`。
 - 止损：发现无法重新许可的代码时，停止许可证收口，保留现状并在笔记中记录约束；不得在未确认的情况下发布 MIT 根许可证。
 
 ### 数据导入与切换
