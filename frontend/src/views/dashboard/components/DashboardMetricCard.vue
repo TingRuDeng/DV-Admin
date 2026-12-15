@@ -46,12 +46,7 @@ const isDangerPositive = computed(() => props.accent === "danger" && Number(prop
   width: 3rem;
   height: 1.4rem;
   vertical-align: middle;
-  background: linear-gradient(
-    90deg,
-    var(--ff-shell-border) 25%,
-    var(--ff-shell-hover) 50%,
-    var(--ff-shell-border) 75%
-  );
+  background: linear-gradient(90deg, var(--ff-line) 25%, var(--ff-hover) 50%, var(--ff-line) 75%);
   background-size: 200% 100%;
   border-radius: 4px;
   animation: ff-skeleton-shimmer 1.4s infinite;
@@ -68,7 +63,7 @@ const isDangerPositive = computed(() => props.accent === "danger" && Number(prop
 
 @media (prefers-reduced-motion: reduce) {
   .dashboard-metric__skeleton {
-    background: var(--ff-shell-border);
+    background: var(--ff-line);
     animation: none;
   }
 }

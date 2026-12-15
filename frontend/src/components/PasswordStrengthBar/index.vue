@@ -56,7 +56,7 @@ const ariaLabel = computed(() => t("passwordStrength.aria", { label: label.value
   flex: 1;
   height: 4px;
   overflow: hidden;
-  background: var(--ff-shell-border);
+  background: var(--ff-line);
   border-radius: 2px;
 }
 

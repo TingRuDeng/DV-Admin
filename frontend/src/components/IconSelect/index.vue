@@ -223,7 +223,7 @@ function clearSelectedIcon() {
   }
 
   &.is-active {
-    color: var(--ff-accent);
+    color: var(--ff-iri-b);
     background: var(--ff-shell-active);
     border-color: var(--ff-iri-b);
   }

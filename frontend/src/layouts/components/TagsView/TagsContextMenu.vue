@@ -77,10 +77,10 @@ const emit = defineEmits<{
   margin: 0;
   font-size: 13px;
   font-weight: 500;
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   list-style-type: none;
-  background: var(--ff-shell-surface);
-  border: 1px solid var(--ff-shell-border);
+  background: var(--ff-color-bg-panel);
+  border: 1px solid var(--ff-line);
   border-radius: var(--ff-radius-shell);
   box-shadow: var(--ff-shadow-shell-raised);
 
@@ -105,7 +105,7 @@ const emit = defineEmits<{
     &:focus-visible {
       color: var(--el-color-primary);
       outline: none;
-      background: var(--ff-shell-hover);
+      background: var(--ff-hover);
     }
   }
 

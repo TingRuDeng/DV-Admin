@@ -18,7 +18,7 @@ Status: proposed
 
 1. 下游 `JAsset-Admin` 仍把本仓 `backend/` 与 `frontend/` 当作上游基线，不能直接移除 Django。Go 后端必须先证明自己能独立承接契约，Django 才有退场讨论空间。
 2. 同仓长期维护三套后端（Django + FastAPI + Go）的成本不可持续：迁移期间可以短暂三套并存，但必须有明确的 FastAPI 退场门禁，不能把“再加一套”变成常态。
-3. 现有 Vue 3 前端有 444 个源文件、110 个单测文件与 450 个 vitest 测试条目（`pnpm exec vitest list`）、15 个 Playwright spec，并已对齐 FastAPI 口径的 53 个关键端点契约。同步重做前端会丢掉这套现成的端到端验收标尺，把后端迁移变成前后端双重迁移。
+3. 现有 Vue 3 前端有 444 个源文件、110 个单测文件与 450 个 vitest 测试条目（`pnpm exec vitest list`）、15 个 Playwright spec，并已对齐 FastAPI 口径的 54 个关键端点契约。同步重做前端会丢掉这套现成的端到端验收标尺，把后端迁移变成前后端双重迁移。
 4. 仓库根目录 `LICENSE` 是 GPL-2.0，而 `backend/LICENSE` 与 `frontend/LICENSE` 是 MIT；Django 登出只把 Refresh Token 加入黑名单，Access Token 在过期前仍可使用，FastAPI 则会在登出时立即拉黑 Access Token，两者存在安全语义漂移；一旦 Go 加入，`oidc_policy.py` 的跨语言逐字节比对也无法继续作为防漂移手段。
 
 ## Proposal
@@ -145,7 +145,7 @@ go-backend/
 
 最强论据：一次性去掉历史包袱，前后端统一语言与工具链，可以按 React 的交互模型重新设计 API，不必长期背负 Vue 时代的字段与路由形状；迁移完成后只有一套新契约，没有双实现同步成本。
 
-否决理由：现有 Vue 前端与 53 个关键端点契约是迁移期间唯一独立的端到端验收标尺。前后端同时重写会让“页面失败是前端还是后端”无法归因，444 个源文件、450 个 vitest 测试条目与 15 个 Playwright spec 的覆盖也会在重写中暂时失效。下游 `JAsset-Admin` 还依赖当前 `frontend/` 基线，同步重做会把一个后端迁移扩大成两个产品迁移。React 前端保留为第二阶段的可选演进，不进入本次重构的关键路径。
+否决理由：现有 Vue 前端与 54 个关键端点契约是迁移期间唯一独立的端到端验收标尺。前后端同时重写会让“页面失败是前端还是后端”无法归因，444 个源文件、450 个 vitest 测试条目与 15 个 Playwright spec 的覆盖也会在重写中暂时失效。下游 `JAsset-Admin` 还依赖当前 `frontend/` 基线，同步重做会把一个后端迁移扩大成两个产品迁移。React 前端保留为第二阶段的可选演进，不进入本次重构的关键路径。
 
 ### 基于 `go-admin` / `gin-vue-admin` 模板加 `Casbin` 二次改造
 
@@ -157,7 +157,7 @@ go-backend/
 
 最强论据：独立仓库有独立 CI、发布节奏与权限边界，克隆体积更小，许可证也可以单独选择；Go 团队不必被 Django/FastAPI 的历史迁移与测试拖慢。
 
-否决理由：迁移期最重要的动作是“同一提交内同时改契约、两套实现与测试”。拆仓后 53 个端点契约、Golden JSON 向量、Playwright 真实后端烟测与前端字段契约都需要跨仓对齐版本，任何一次契约变更都要两个 PR 同时合并，回滚也无法原子完成。全仓 719 个提交的单作者历史在拆仓后会丢掉上下文，下游 `JAsset-Admin` 也需要同时跟踪两个上游。只有在 Go 完全接管契约、Django 退场条件明确后，拆仓才值得重新评估。
+否决理由：迁移期最重要的动作是“同一提交内同时改契约、两套实现与测试”。拆仓后 54 个端点契约、Golden JSON 向量、Playwright 真实后端烟测与前端字段契约都需要跨仓对齐版本，任何一次契约变更都要两个 PR 同时合并，回滚也无法原子完成。全仓 719 个提交的单作者历史在拆仓后会丢掉上下文，下游 `JAsset-Admin` 也需要同时跟踪两个上游。只有在 Go 完全接管契约、Django 退场条件明确后，拆仓才值得重新评估。
 
 ### 保留 SQLite 本地模式或支持 MySQL（搭配 `GORM`）
 
@@ -169,7 +169,7 @@ go-backend/
 
 最强论据：`Gin` 生态大、中间件与示例多，上手快；`Huma` 从 Go 类型生成 OpenAPI，能让契约与处理器天然同源，理论上消除手写 spec 的漂移。
 
-否决理由：`Gin` 的 `Context` 中止语义与绑定约定容易让错误处理分散在处理器里，不利于统一信封与 fail-closed 中间件；`Huma` 的“代码即契约”会把契约评审面收缩到 Go 类型与标签，生成的 spec 可读性和可 diff 性弱于独立文件，也不方便把 53 个关键端点契约、前端字段契约与后续 React 客户端生成统一挂在同一份可评审产物上。`chi` 贴近标准库、中间件显式组合，独立 `openapi.yaml` 可以被静态校验、逐行评审并作为跨语言契约源。若后续漂移成为主要矛盾，再以数据重新评估 `Huma`。
+否决理由：`Gin` 的 `Context` 中止语义与绑定约定容易让错误处理分散在处理器里，不利于统一信封与 fail-closed 中间件；`Huma` 的“代码即契约”会把契约评审面收缩到 Go 类型与标签，生成的 spec 可读性和可 diff 性弱于独立文件，也不方便把 54 个关键端点契约、前端字段契约与后续 React 客户端生成统一挂在同一份可评审产物上。`chi` 贴近标准库、中间件显式组合，独立 `openapi.yaml` 可以被静态校验、逐行评审并作为跨语言契约源。若后续漂移成为主要矛盾，再以数据重新评估 `Huma`。
 
 ### 将认证体系延后到最后阶段迁移（先做只读日志/通知）
 
@@ -228,7 +228,7 @@ go-backend/
 ### Phase 4：契约切换与 FastAPI 下线红线
 
 - 静态契约：`python3 scripts/validate_api_contracts.py .`、`python3 scripts/validate_model_contracts.py .`、`python3 scripts/validate_route_components.py .`、`python3 scripts/validate_docs.py . --profile generic` 全部退出 0，且校验目标已切换为 `Django + Go`。
-- 路由清单：Go 路由清单测试枚举真实 `chi` 路由，53 个关键端点全部注册，方法、路径、权限码与 `openapi.yaml` 一致；未注册、删除或方法漂移都会失败。
+- 路由清单：Go 路由清单测试枚举真实 `chi` 路由，54 个关键端点全部注册，方法、路径、权限码与 `openapi.yaml` 一致；未注册、删除或方法漂移都会失败。
 - 生产镜像：扩展 `scripts/verify_production_images.py` 支持 `--backend go` 后，`python3 scripts/verify_production_images.py --backend go` 退出 0；镜像以非 root 用户运行，多阶段构建，生产配置矩阵中的弱配置全部 fail-closed。
 - CI：`.github/workflows/quality-gates.yml` 的后端矩阵为 `Django + Go`，Go 作业包含 `go test -race`、`golangci-lint`、真实 PG 16 集成测试与契约校验；Django 作业保持现有 `ruff` 与 `pytest`。
 - 真实后端烟测：面向 Go 的 Playwright 真实后端烟测在 CI 通过，覆盖登录、动态菜单、用户/角色/部门/菜单/通知/日志/文件/个人中心关键流程；Django 烟测同时保持通过。
@@ -253,7 +253,7 @@ go-backend/
 
 - 风险：手写契约可能与 `chi` 路由、请求/响应结构脱节，React 客户端生成后才发现字段不一致。
 - 缓解：静态契约校验、路由清单测试、`openapi.yaml` 与实际响应的快照对比、生成 TS 客户端并纳入类型检查；契约变更必须同一提交更新实现与测试。
-- 重访条件：若一个季度内出现两次以上逃过门禁的契约漂移，重新评估 `Huma` 或代码生成方案，但必须先补齐现有 53 个端点的契约测试。
+- 重访条件：若一个季度内出现两次以上逃过门禁的契约漂移，重新评估 `Huma` 或代码生成方案，但必须先补齐现有 54 个端点的契约测试。
 
 ### `sqlc` 对复杂动态筛选的上限
 

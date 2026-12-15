@@ -12,7 +12,7 @@
   height: var(--ff-menu-item-height) !important;
   margin: 3px 10px !important;
   line-height: var(--ff-menu-item-height) !important;
-  color: var(--ff-shell-text-muted) !important;
+  color: var(--ff-color-text-secondary) !important;
   border-radius: 8px !important;
   transition:
     color var(--ff-duration-fast) ease,
@@ -21,14 +21,14 @@
 
 .el-menu-item:hover,
 .el-sub-menu__title:hover {
-  color: var(--ff-shell-text) !important;
-  background: var(--ff-shell-hover) !important;
+  color: var(--ff-color-text-primary) !important;
+  background: var(--ff-hover) !important;
 }
 
 .el-menu-item.is-active {
   position: relative;
   font-weight: 600 !important;
-  color: var(--ff-accent) !important;
+  color: var(--ff-iri-b) !important;
   background: var(--ff-shell-active) !important;
 }
 
@@ -47,13 +47,13 @@
 // 子菜单里有激活项时，父级标题只换文字颜色，底色留给真正的激活项
 .el-sub-menu.has-active-child > .el-sub-menu__title {
   font-weight: 600 !important;
-  color: var(--ff-accent) !important;
+  color: var(--ff-iri-b) !important;
   background: transparent !important;
 }
 
 .el-sub-menu.has-active-child > .el-sub-menu__title:hover {
-  color: var(--ff-accent) !important;
-  background: var(--ff-shell-hover) !important;
+  color: var(--ff-iri-b) !important;
+  background: var(--ff-hover) !important;
 }
 
 .el-menu-item .menu-icon,
@@ -96,7 +96,7 @@
   width: 1px;
   pointer-events: none;
   content: "";
-  background: var(--ff-shell-border);
+  background: var(--ff-line);
 }
 
 html.sidebar-color-blue
@@ -166,7 +166,7 @@ html.sidebar-color-blue
 
 .el-menu--horizontal > .el-menu-item.is-active,
 .el-menu--horizontal > .el-sub-menu.has-active-child > .el-sub-menu__title {
-  color: var(--ff-accent) !important;
+  color: var(--ff-iri-b) !important;
   background: var(--ff-shell-active) !important;
   border-bottom: 0 !important;
 }

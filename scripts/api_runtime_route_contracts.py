@@ -89,7 +89,7 @@ SUPPLEMENTAL_ROUTES = (
         RouteRegistration(
             "POST", f"/api/v1/oauth/{action}", BOTH, "shared", "session lifecycle"
         )
-        for action in ("logout", "refresh-token")
+        for action in ("logout",)
     ),
     RouteRegistration(
         "PATCH", "/api/v1/system/users/{id}", BOTH, "compat", "legacy partial update"

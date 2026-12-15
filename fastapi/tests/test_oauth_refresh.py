@@ -25,6 +25,8 @@ def test_refresh_token_is_rotated_and_cannot_be_replayed(
     test_user_with_role,
 ):
     """刷新后旧令牌失效，新令牌仍可继续轮换。"""
+    from scripts.api_endpoint_contracts import CRITICAL_ENDPOINT_CONTRACTS
+
     tokens = login(client, test_user_with_role)
     refresh_token = tokens["refreshToken"]
 
@@ -33,7 +35,17 @@ def test_refresh_token_is_rotated_and_cannot_be_replayed(
         json={"refreshToken": refresh_token},
     )
     assert response.status_code == 200
-    rotated_refresh_token = response.json()["data"]["refreshToken"]
+    response_data = response.json()["data"]
+    refresh_contract = next(
+        contract for contract in CRITICAL_ENDPOINT_CONTRACTS if contract.key == "auth_refresh"
+    )
+    assert set(refresh_contract.response_fields) <= set(response_data)
+    assert response_data["tokenType"] == "bearer"
+    assert isinstance(response_data["expiresIn"], int) and response_data["expiresIn"] > 0
+    assert (
+        isinstance(response_data["refreshExpiresIn"], int) and response_data["refreshExpiresIn"] > 0
+    )
+    rotated_refresh_token = response_data["refreshToken"]
     assert rotated_refresh_token != refresh_token
 
     replay_response = client.post(

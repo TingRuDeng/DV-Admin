@@ -2,8 +2,11 @@
 共享路由契约静态测试
 """
 
+import re
 import unittest
 from pathlib import Path
+
+from scripts.api_endpoint_contracts import CRITICAL_ENDPOINT_CONTRACTS
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +50,26 @@ class SharedRouteContractsTestCase(unittest.TestCase):
         self.assertIn('"/change-avatar/"', fastapi_profile)
         self.assertIn('${INFO_BASE_URL}/change-avatar/', frontend_information_api)
         self.assertIn("/api/v1/information/change-avatar/", api_docs)
+
+    def test_login_result_declares_auth_refresh_response_fields(self):
+        frontend_auth_api = read_text("frontend/src/api/auth-api.ts")
+        match = re.search(
+            r"export\s+interface\s+LoginResult\s*\{(?P<body>.*?)\n\}",
+            frontend_auth_api,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        login_result_body = match.group("body")
+        refresh_contract = next(
+            contract for contract in CRITICAL_ENDPOINT_CONTRACTS if contract.key == "auth_refresh"
+        )
+
+        for field in refresh_contract.response_fields:
+            self.assertRegex(
+                login_result_body,
+                rf"(?m)^\s*{re.escape(field)}\??\s*:",
+                msg=f"LoginResult 缺少 auth_refresh 响应字段 {field}",
+            )
 
 
 if __name__ == "__main__":

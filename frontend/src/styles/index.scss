@@ -10,7 +10,7 @@ html,
 body,
 #app,
 .app-wrapper {
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
 }
 
 // 画布色由 foundation/_base.scss 画在 html 上，其余外层保持透明以透出背景光池

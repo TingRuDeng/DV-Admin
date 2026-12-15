@@ -160,9 +160,9 @@ $double-panel-width: 200px;
   text-overflow: ellipsis;
   font-size: 15px;
   font-weight: 600;
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   white-space: nowrap;
-  border-bottom: 1px solid var(--ff-shell-border);
+  border-bottom: 1px solid var(--ff-line);
 }
 
 .layout__main {

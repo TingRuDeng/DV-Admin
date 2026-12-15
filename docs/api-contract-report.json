@@ -1,6 +1,6 @@
 {
   "authenticated_count": 50,
-  "endpoint_count": 53,
+  "endpoint_count": 54,
   "endpoints": [
     {
       "auth_required": false,
@@ -18,6 +18,31 @@
       "request_fields": [
         "username",
         "password"
+      ],
+      "response_fields": [
+        "accessToken",
+        "refreshToken",
+        "tokenType",
+        "expiresIn",
+        "refreshExpiresIn"
+      ]
+    },
+    {
+      "auth_required": false,
+      "evidence_files": [
+        "backend/drf_admin/apps/oauth/urls.py",
+        "backend/drf_admin/apps/oauth/views/oauth.py",
+        "fastapi/app/api/v1/oauth/routes/session.py",
+        "frontend/src/api/auth-api.ts"
+      ],
+      "key": "auth_refresh",
+      "method": "POST",
+      "paginated": false,
+      "path": "/api/v1/oauth/refresh-token/",
+      "permissions": [],
+      "query_params": [],
+      "request_fields": [
+        "refreshToken"
       ],
       "response_fields": [
         "accessToken",

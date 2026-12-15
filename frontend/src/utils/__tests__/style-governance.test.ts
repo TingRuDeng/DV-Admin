@@ -152,7 +152,7 @@ describe("style governance entrypoint", () => {
       css.match(/\.ff-status-tag\.primary,\s*\.ff-status-tag\.el-tag--primary\s*\{[^}]*\}/)?.[0] ??
       "";
 
-    expect(primaryRule).toContain("--ff-status-dot: var(--ff-accent)");
+    expect(primaryRule).toContain("--ff-status-dot: var(--ff-iri-b)");
   });
 
   it("keeps the sticky horizontal scrollbar scoped, tokenized, and keyboard accessible", () => {
@@ -257,5 +257,37 @@ describe("liquid chrome visual system governance", () => {
       .map(({ file }) => file);
 
     expect(offenders).toEqual([]);
+  });
+
+  it("keeps retired visual color aliases out of compiled css and sources", () => {
+    const retiredAliases = [
+      "--ff-accent",
+      "--ff-accent-strong",
+      "--ff-shell-bg",
+      "--ff-shell-surface",
+      "--ff-shell-border",
+      "--ff-shell-text",
+      "--ff-shell-text-muted",
+      "--ff-shell-hover",
+    ];
+    const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
+    const files = sourceFiles();
+
+    for (const alias of retiredAliases) {
+      const pattern = new RegExp(`(?:^|[^A-Za-z0-9_-])${alias}(?![A-Za-z0-9_-])`);
+
+      expect(css, `compiled css should not contain ${alias}`).not.toMatch(pattern);
+      for (const { file, source } of files) {
+        expect(source, `${file} should not contain ${alias}`).not.toMatch(pattern);
+      }
+    }
+
+    expect(css).toContain("--ff-shell-surface-muted:");
+    expect(css).toContain("--ff-shell-active:");
+    expect(css).toContain("--ff-shell-overlay:");
+    expect(css).toContain("--ff-shell-navbar-height:");
+    expect(css).toContain("--ff-shell-gap:");
+    expect(css).toContain("--ff-shell-gutter:");
+    expect(css).toContain("--ff-shell-bar-height:");
   });
 });

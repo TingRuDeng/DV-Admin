@@ -54,7 +54,7 @@
 
 .ff-status-tag.primary,
 .ff-status-tag.el-tag--primary {
-  --ff-status-dot: var(--ff-accent);
+  --ff-status-dot: var(--ff-iri-b);
 }
 
 // 分类标签：轻量中性/主色块，只表达分类，不借用红橙告警色。
@@ -74,7 +74,7 @@
 }
 
 .ff-type-tag--primary {
-  color: var(--ff-accent) !important;
+  color: var(--ff-iri-b) !important;
   background-color: color-mix(in srgb, var(--ff-iri-b) 10%, transparent) !important;
   border-color: color-mix(in srgb, var(--ff-iri-b) 20%, transparent) !important;
 }

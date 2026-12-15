@@ -205,7 +205,7 @@ function handleLayoutChange(layout: LayoutMode) {
 
     .layout-name {
       font-weight: 600;
-      color: var(--ff-accent);
+      color: var(--ff-iri-b);
     }
   }
 }

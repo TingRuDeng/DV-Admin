@@ -15,6 +15,7 @@ from scripts.api_endpoint_role_contracts import ROLE_ENDPOINT_CONTRACTS
 HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 REQUIRED_ENDPOINT_KEYS = {
     "auth_login",
+    "auth_refresh",
     "auth_oidc_authorize",
     "auth_oidc_end_session",
     "auth_oidc_login",
@@ -82,6 +83,32 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("login/",)),
             ContractEvidence("fastapi/app/api/v1/oauth/routes/login.py", ("/login/", "UserLogin")),
             ContractEvidence("frontend/src/api/auth-api.ts", ("/api/oauth", "/login/")),
+        ),
+    ),
+    EndpointContract(
+        key="auth_refresh",
+        method="POST",
+        path="/api/v1/oauth/refresh-token/",
+        auth_required=False,
+        request_fields=("refreshToken",),
+        response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"),
+        evidence=(
+            ContractEvidence(
+                "backend/drf_admin/apps/oauth/urls.py",
+                ("refresh-token/", "RefreshTokenAPIView"),
+            ),
+            ContractEvidence(
+                "backend/drf_admin/apps/oauth/views/oauth.py",
+                ("class RefreshTokenAPIView", "authentication_classes = []", "build_token_payload"),
+            ),
+            ContractEvidence(
+                "fastapi/app/api/v1/oauth/routes/session.py",
+                ('"/refresh-token/"', "RefreshTokenRequest", "issue_login_tokens"),
+            ),
+            ContractEvidence(
+                "frontend/src/api/auth-api.ts",
+                ("refreshToken(refreshToken: string)", "/refresh-token/", 'Authorization: "no-auth"'),
+            ),
         ),
     ),
     EndpointContract(

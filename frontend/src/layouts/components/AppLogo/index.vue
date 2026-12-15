@@ -43,7 +43,7 @@ const platformName = import.meta.env.VITE_APP_TITLE || "DV-Admin";
   height: $navbar-height;
   padding: 0 14px;
   background: var(--sidebar-logo-background);
-  border-bottom: 1px solid var(--ff-shell-border);
+  border-bottom: 1px solid var(--ff-line);
   transition:
     width var(--ff-duration-base) var(--ff-ease-standard),
     padding var(--ff-duration-base) var(--ff-ease-standard);
@@ -83,7 +83,7 @@ const platformName = import.meta.env.VITE_APP_TITLE || "DV-Admin";
   text-overflow: ellipsis;
   font-size: 17px;
   font-weight: 600;
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   letter-spacing: -0.02em;
   white-space: nowrap;
 }

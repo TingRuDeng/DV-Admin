@@ -37,7 +37,7 @@ const appStore = useAppStore();
   align-items: center;
   padding-left: 10px;
   margin-left: 6px;
-  border-left: 1px solid var(--ff-shell-border);
+  border-left: 1px solid var(--ff-line);
 }
 
 .tags-toolbar__button {
@@ -47,7 +47,7 @@ const appStore = useAppStore();
   width: 30px;
   height: 30px;
   padding: 0;
-  color: var(--ff-shell-text-muted);
+  color: var(--ff-color-text-secondary);
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -57,8 +57,8 @@ const appStore = useAppStore();
     background-color var(--ff-duration-fast) ease;
 
   &:hover {
-    color: var(--ff-shell-text);
-    background: var(--ff-shell-hover);
+    color: var(--ff-color-text-primary);
+    background: var(--ff-hover);
   }
 
   &:focus-visible {
