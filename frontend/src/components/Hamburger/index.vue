@@ -65,7 +65,7 @@ function toggleClick() {
   width: 44px;
   height: 44px;
   padding: 0;
-  color: var(--ff-shell-text-muted);
+  color: var(--ff-color-text-secondary);
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -77,7 +77,7 @@ function toggleClick() {
   &:hover,
   &:focus-visible {
     color: var(--el-color-primary);
-    background: var(--ff-shell-hover);
+    background: var(--ff-hover);
   }
 
   &:focus-visible {

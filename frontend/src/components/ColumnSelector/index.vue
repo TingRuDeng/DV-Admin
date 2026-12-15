@@ -99,7 +99,7 @@ const innerVisible = computed({
     margin-bottom: 8px;
     font-size: 0.8rem;
     font-weight: 500;
-    color: var(--ff-shell-text-muted);
+    color: var(--ff-color-text-secondary);
   }
 
   &__list {

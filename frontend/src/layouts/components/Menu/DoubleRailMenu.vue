@@ -63,7 +63,7 @@ function handleSelect(path: string) {
   width: 100%;
   min-height: 58px;
   padding: 8px 4px;
-  color: var(--ff-shell-text-muted);
+  color: var(--ff-color-text-secondary);
   cursor: pointer;
   background: transparent;
   border: 0;
@@ -73,8 +73,8 @@ function handleSelect(path: string) {
     background-color var(--ff-duration-fast) ease;
 
   &:hover {
-    color: var(--ff-shell-text);
-    background: var(--ff-shell-hover);
+    color: var(--ff-color-text-primary);
+    background: var(--ff-hover);
   }
 
   &:focus-visible {
@@ -83,7 +83,7 @@ function handleSelect(path: string) {
   }
 
   &.is-active {
-    color: var(--ff-accent);
+    color: var(--ff-iri-b);
     background: var(--ff-shell-active);
   }
 }

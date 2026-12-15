@@ -381,7 +381,7 @@ Django 和 FastAPI 后端在数据库模型定义上存在差异，导致数据�
 [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 把视觉值收敛到 `styles/tokens/` 的 `--ff-*` 变量，但另有一套来源仍在样式图里：`styles/variables.scss` 的 Sass 变量（Element Plus `@forward with` 主色与圆角）。历史 `styles/design-system/` 已删除，`styles/element-plus-custom/` 的有效 Element Plus 基础规则已并入 `skins/`，不再参与样式图。
 
 **具体问题：**
-- `tokens/_color.scss` 里旧的 `--ff-accent*`、`--ff-shell-*` 名称保留为新值的别名，约 18 个样式文件仍在引用
+- 历史 8 个 `--ff-accent*`、`--ff-shell-*` 颜色别名已清零，源码与编译产物由 style-governance 词边界校验拦截回流
 - `variables.scss` 的 Element Plus 主色与圆角仍是独立 Sass 定义，需要和 `--ff-*` token 同步维护
 - `element-plus.scss` 仍是冻结的历史兼容层，改视觉时要确认没有回流旧色值；原 `_minimal-saas.scss` 已全部退场，深色 WebKit 文字填充兜底现位于 `theme/_dark.scss`
 
@@ -390,9 +390,8 @@ Django 和 FastAPI 后端在数据库模型定义上存在差异，导致数据�
 - style-governance 只拦截 indigo 字面量和 hover 位移，不拦截所有独立色值
 
 **计划解决方案：**
-1. 新代码只引用 `--ff-*` token，不再使用 `--ff-accent*`、`--ff-shell-*` 别名
-2. 逐个文件把别名引用替换为新 token 名，替换完再删除别名
-3. Element Plus 主色继续由 `variables.scss` 与运行时 `applyTheme` 提供，后续如需进一步收敛，先评估 EP `@forward with` 的替换边界
+1. 新代码只引用 `--ff-*` token，已退役的 8 个 `--ff-accent*`、`--ff-shell-*` 颜色别名由 style-governance 拦截回流
+2. Element Plus 主色继续由 `variables.scss` 与运行时 `applyTheme` 提供，后续如需进一步收敛，先评估 EP `@forward with` 的替换边界
 
 **预计工作量：** 1-2 天，需要深浅两种模式与三种布局的截图回归
 

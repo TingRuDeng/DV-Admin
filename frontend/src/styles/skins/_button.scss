@@ -31,8 +31,8 @@ html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain):not(.ff-butt
   --el-button-active-text-color: var(--ff-on-iri);
   --el-button-disabled-text-color: var(--ff-on-iri);
   --el-button-bg-color: var(--ff-iri-b);
-  --el-button-hover-bg-color: var(--ff-accent-strong);
-  --el-button-active-bg-color: var(--ff-accent-strong);
+  --el-button-hover-bg-color: var(--ff-iri-c);
+  --el-button-active-bg-color: var(--ff-iri-c);
   --el-button-disabled-bg-color: var(--ff-iri-b);
   --el-button-border-color: transparent;
   --el-button-hover-border-color: transparent;
@@ -51,7 +51,7 @@ html .el-button--primary:not(.is-link):not(.is-text):not(.is-plain):not(.ff-butt
 
   &:not(.is-disabled):hover,
   &:not(.is-disabled):focus-visible {
-    background-color: var(--ff-accent-strong) !important;
+    background-color: var(--ff-iri-c) !important;
     box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--ff-iri-b) 35%, transparent);
   }
 

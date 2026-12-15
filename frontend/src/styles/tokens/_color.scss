@@ -9,8 +9,6 @@
   --ff-iri-c: #3044c5;
   --ff-on-iri: #ffffff;
   --ff-iri: linear-gradient(100deg, var(--ff-iri-a) 0%, var(--ff-iri-b) 48%, var(--ff-iri-c) 100%);
-  --ff-accent: var(--ff-iri-b);
-  --ff-accent-strong: var(--ff-iri-c);
   --ff-ice: var(--ff-iri-a);
 
   --ff-color-text-primary: #0b0b10;
@@ -44,13 +42,7 @@
   --ff-popper-bg: rgba(255, 255, 255, 0.96);
   --ff-popper-edge: rgba(11, 11, 16, 0.08);
 
-  --ff-shell-bg: var(--ff-canvas);
-  --ff-shell-surface: #ffffff;
   --ff-shell-surface-muted: rgba(255, 255, 255, 0.65);
-  --ff-shell-border: var(--ff-line);
-  --ff-shell-text: var(--ff-color-text-primary);
-  --ff-shell-text-muted: var(--ff-color-text-secondary);
-  --ff-shell-hover: var(--ff-hover);
   --ff-shell-active: color-mix(in srgb, var(--ff-iri-b) 12%, transparent);
   // 遮罩不加模糊，浅色下只靠压暗区分层级，浅灰雾色在浅色画布上几乎看不出来
   --ff-shell-overlay: rgba(20, 20, 30, 0.28);
@@ -92,7 +84,6 @@ html.dark {
   --ff-popper-bg: rgba(16, 16, 22, 0.92);
   --ff-popper-edge: rgba(255, 255, 255, 0.1);
 
-  --ff-shell-surface: #14161d;
   --ff-shell-surface-muted: rgba(255, 255, 255, 0.04);
   --ff-shell-active: color-mix(in srgb, var(--ff-iri-b) 16%, transparent);
   --ff-shell-overlay: rgba(4, 4, 8, 0.5);

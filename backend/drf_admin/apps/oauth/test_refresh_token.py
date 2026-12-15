@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
+from scripts.api_endpoint_contracts import CRITICAL_ENDPOINT_CONTRACTS
 
 from drf_admin.apps.oauth.test_helpers import create_oauth_user
 
@@ -39,6 +40,12 @@ class OAuthRefreshTokenAPITestCase(TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["code"], 20000)
         data = response.data["data"]
+        refresh_contract = next(
+            contract
+            for contract in CRITICAL_ENDPOINT_CONTRACTS
+            if contract.key == "auth_refresh"
+        )
+        self.assertTrue(set(refresh_contract.response_fields) <= set(data))
         self.assertEqual(
             set(data),
             {"accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"},

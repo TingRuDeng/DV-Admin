@@ -50,19 +50,19 @@
 /** 全局SCSS变量 */
 
 :root {
-  --menu-background: var(--ff-shell-surface); // 菜单背景色
+  --menu-background: var(--ff-color-bg-panel); // 菜单背景色
   --menu-text: var(
-    --ff-shell-text
+    --ff-color-text-primary
   ); // 菜单文字颜色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
   --menu-active-text: var(
     --el-menu-active-color
   ); // 菜单激活文字颜色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
 
   --menu-hover: var(
-    --ff-shell-hover
+    --ff-hover
   ); // 菜单悬停背景色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
   --sidebar-logo-background: transparent; // 侧边栏 Logo 背景色，透出壳层玻璃
-  --sidebar-logo-text-color: var(--ff-shell-text); // 侧边栏 Logo 文字颜色
+  --sidebar-logo-text-color: var(--ff-color-text-primary); // 侧边栏 Logo 文字颜色
 }
 
 /** 浅色主题-经典蓝侧边栏配色：不透明深蓝实底 */
@@ -78,12 +78,12 @@ html.sidebar-color-blue {
 
 /** 暗黑主题 */
 html.dark {
-  --menu-background: var(--ff-shell-surface);
-  --menu-text: var(--ff-shell-text);
+  --menu-background: var(--ff-color-bg-panel);
+  --menu-text: var(--ff-color-text-primary);
   --menu-active-text: var(--el-menu-active-color);
-  --menu-hover: var(--ff-shell-hover);
+  --menu-hover: var(--ff-hover);
   --sidebar-logo-background: transparent;
-  --sidebar-logo-text-color: var(--ff-shell-text);
+  --sidebar-logo-text-color: var(--ff-color-text-primary);
 
   /** WangEditor Dark */
   /* Textarea - css vars */

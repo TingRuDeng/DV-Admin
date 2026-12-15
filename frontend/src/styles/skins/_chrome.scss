@@ -10,7 +10,7 @@ $ff-tags-view-height: 34px;
 .layout__header {
   height: var(--ff-shell-navbar-height) !important;
   padding-top: 0 !important;
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   background: var(--ff-color-bg-sheet) !important;
   border-bottom: 1px solid var(--ff-line) !important;
   border-radius: 0 !important;
@@ -28,13 +28,13 @@ $ff-tags-view-height: 34px;
 
 .el-breadcrumb__inner {
   font-weight: 500 !important;
-  color: var(--ff-shell-text-muted) !important;
+  color: var(--ff-color-text-secondary) !important;
 }
 
 .el-breadcrumb__item:last-child .el-breadcrumb__inner,
 .el-breadcrumb__item:last-child .el-breadcrumb__inner > span {
   font-weight: 500 !important;
-  color: var(--ff-shell-text) !important;
+  color: var(--ff-color-text-primary) !important;
 }
 
 .el-breadcrumb__inner a:hover,
@@ -73,7 +73,7 @@ $ff-tags-view-height: 34px;
 
 // 外层 fixed 容器只负责尺寸和定位，实底表面画在内层
 .layout__sidebar {
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   background: transparent !important;
   border-color: transparent !important;
   box-shadow: none !important;
@@ -84,7 +84,7 @@ $ff-tags-view-height: 34px;
 .layout__sidebar--left,
 .layout-double__rail-inner,
 .layout-double__panel-inner {
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   background: var(--ff-color-bg-sheet) !important;
   border-right: 1px solid var(--ff-line) !important;
   border-radius: 0 !important;
@@ -93,7 +93,7 @@ $ff-tags-view-height: 34px;
 
 // 移动端抽屉与 left 布局悬停预览仍保留浮层玻璃层次，避免盖住内容时层级不清
 .layout__mobile-menu {
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   border-color: transparent !important;
   @include ff-glass("panel", null);
 
@@ -169,8 +169,8 @@ $ff-tags-view-height: 34px;
 
 .right-menu-item:hover,
 .navbar-actions__item:hover {
-  color: var(--ff-accent) !important;
-  background: var(--ff-shell-hover) !important;
+  color: var(--ff-iri-b) !important;
+  background: var(--ff-hover) !important;
 }
 
 .navbar-actions__item [class^="i-svg:"] {
@@ -214,7 +214,7 @@ $ff-tags-view-height: 34px;
 
 .user-profile__name {
   font-weight: 500 !important;
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
 }
 
 // 头像使用中性底色与 1px 细边，不再使用拟物金属球
@@ -253,7 +253,7 @@ $ff-menu-search-width-focus: 260px;
   width: $ff-menu-search-width;
   height: 100%;
   padding: 0 6px 0 12px;
-  color: var(--ff-shell-text-muted);
+  color: var(--ff-color-text-secondary);
   cursor: text;
   // 展开时会盖住左侧的面包屑和菜单，字段底色下垫一层不透明底，免得下面的文字透上来
   background: linear-gradient(var(--ff-field-bg), var(--ff-field-bg)), var(--ff-color-bg-sheet);
@@ -284,14 +284,14 @@ $ff-menu-search-width-focus: 260px;
   padding: 0;
   font: inherit;
   font-size: 13px;
-  color: var(--ff-shell-text);
+  color: var(--ff-color-text-primary);
   outline: none;
   background: transparent;
   border: 0;
 }
 
 .menu-search__input::placeholder {
-  color: var(--ff-shell-text-muted);
+  color: var(--ff-color-text-secondary);
   opacity: 1;
 }
 
@@ -301,7 +301,7 @@ $ff-menu-search-width-focus: 260px;
   font-family: var(--ff-font-mono);
   font-size: 11px;
   line-height: 20px;
-  color: var(--ff-shell-text-muted);
+  color: var(--ff-color-text-secondary);
   white-space: nowrap;
   border-radius: var(--ff-radius-chip);
   box-shadow: inset 0 0 0 1px var(--ff-line-strong);
@@ -360,7 +360,7 @@ $ff-menu-search-width-focus: 260px;
 }
 
 .menu-search__option.is-active .menu-search__option-icon {
-  color: var(--ff-accent);
+  color: var(--ff-iri-b);
 }
 
 .menu-search__option-label {
@@ -469,7 +469,7 @@ html.sidebar-color-blue {
     --ff-glass-edge: rgba(255, 255, 255, 0.16);
     --ff-glass-hi: rgba(255, 255, 255, 0.28);
     --ff-glass-fallback: var(--menu-background);
-    --ff-shell-border: rgba(255, 255, 255, 0.12);
+    --ff-line: rgba(255, 255, 255, 0.12);
 
     color: var(--menu-text);
   }

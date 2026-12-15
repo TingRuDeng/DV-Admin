@@ -44,7 +44,7 @@ const emit = defineEmits<{
   font-weight: 500;
   // 页签可拖动排序，拖动时不应选中文字
   user-select: none;
-  border: 1px solid var(--ff-shell-border);
+  border: 1px solid var(--ff-line);
   border-radius: var(--ff-radius-nav);
   transition:
     color var(--ff-duration-fast) ease,
@@ -53,12 +53,12 @@ const emit = defineEmits<{
     box-shadow var(--ff-duration-fast) ease;
 
   &.el-tag--info {
-    color: var(--ff-shell-text-muted);
+    color: var(--ff-color-text-secondary);
     background: var(--ff-shell-surface-muted);
 
     &:hover {
-      color: var(--ff-shell-text);
-      background: var(--ff-shell-hover);
+      color: var(--ff-color-text-primary);
+      background: var(--ff-hover);
       border-color: var(--ff-line-strong);
     }
   }
@@ -66,7 +66,7 @@ const emit = defineEmits<{
   // 当前页：面板底色 + 中性细描边，与未激活页签同一圆角
   &.el-tag--primary {
     font-weight: 600;
-    color: var(--ff-accent);
+    color: var(--ff-iri-b);
     background: var(--ff-color-bg-panel-strong);
     border-color: color-mix(in srgb, var(--ff-iri-b) 36%, var(--ff-line-strong));
   }

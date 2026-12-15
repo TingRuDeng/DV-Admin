@@ -46,7 +46,7 @@ ai_summary:
 
 ## Key facts
 
-- 视觉语言：浅色画布 `#F4F5F8`、深色画布 `#0B0D12`，面板是半透明白玻璃加细描边，展示字体为自托管 Geist。主按钮使用纯色强调底，hover / focus 切到更深的 `--ff-accent-strong`，不再铺虹彩渐变或平移背景；导航、页签、开关、复选、单选和徽标改为单色微控件；不再使用金属球控件、巨字海报和大号时钟。深色和浅色两种模式都保留。
+- 视觉语言：浅色画布 `#F4F5F8`、深色画布 `#0B0D12`，面板是半透明白玻璃加细描边，展示字体为自托管 Geist。主按钮使用纯色强调底，hover / focus 切到更深的 `--ff-iri-c`，不再铺虹彩渐变或平移背景；导航、页签、开关、复选、单选和徽标改为单色微控件；不再使用金属球控件、巨字海报和大号时钟。深色和浅色两种模式都保留。
 - 状态标签改为 7px 彩点加常规文字，无底色、无描边（`info` 为空心圆环），语义色只落在圆点上；表格行操作默认中性灰文字按钮，图标方格与主业务动作才是视觉重点。
 - 预设色驱动色彩：设置面板和 store 字段不变，共 10 个预设，默认 `#3370FF`（飞书办公蓝），第二预设 `#5E6AD2`（Linear 灰调冷靛蓝）；`--ff-iri-a/b/c` 与 `--ff-on-iri` 由 `generateIridescentStops` 按预设色的 OKLCH 色相在运行时推导。
 - 同色系微过渡：三段色标只做 `[-6°, 0°, +6°]` 的色相偏移。深色模式明度 `0.78 / 0.75 / 0.72`、彩度 `0.11 / 0.13 / 0.12`，配 `#0b0b10` 文字；浅色模式明度 `0.54 / 0.5 / 0.46`、彩度 `0.19 / 0.21 / 0.2`，配白色文字。
@@ -99,7 +99,7 @@ ai_summary:
 
 沿用 `tokens -> theme -> foundation -> skins -> pages`，并沿用 `--ff-*` 命名：
 
-- `tokens/_color.scss`：画布、正文四级（primary / regular / secondary / dim）、线条、hover / press、`--ff-iri*` 兜底值和浅色面板/弹层表面色。旧的 `--ff-accent*`、`--ff-shell-*` 名称保留并改为引用新值，避免全仓改名。
+- `tokens/_color.scss`：画布、正文四级（primary / regular / secondary / dim）、线条、hover / press、`--ff-iri*` 兜底值和浅色面板/弹层表面色。旧的 8 个 `--ff-accent*`、`--ff-shell-*` 颜色别名已清零，全仓统一引用正式 token；壳层仅保留 `--ff-shell-surface-muted`、`--ff-shell-active`、`--ff-shell-overlay` 与布局尺寸 token。
 - `tokens/_glass.scss`：`--ff-glass`、`--ff-glass-strong`、`--ff-glass-tint`、`--ff-glass-edge`、`--ff-glass-hi`、`--ff-glass-fx(-thick)`、`--ff-glass-fallback` 和光池色 `--ff-glow-*`，深浅两组值。
 - `tokens/_typography.scss`：Geist 与 Geist Mono 的 Latin 子集 woff2 放在 `src/assets/fonts/` 并附 OFL 许可；中文回落到系统字体。
 - `tokens/_motion.scss`：`--ff-ease-out`、`--ff-ease-standard`、`--ff-ease-spring` 和三档时长。
@@ -142,7 +142,7 @@ ai_summary:
 
 - 玻璃依赖 `backdrop-filter`，不支持的浏览器回落为不透明 tint，观感较平。
 - 进场动画进行中玻璃模糊暂时缺席。
-- 旧的 `--ff-accent*`、`--ff-shell-*` 名称继续作为别名存在，三套 token 的收敛仍记录在 [TECH_DEBT.md](./TECH_DEBT.md)。
+- 旧的 8 个 `--ff-accent*`、`--ff-shell-*` 颜色别名已清零，剩余 `variables.scss` 的 Element Plus 主色/圆角桥接记录在 [TECH_DEBT.md](./TECH_DEBT.md)。
 - 注册与重置密码表单在当前路由下不可达，保持原样未重做。
 
 ## 兼容边界
