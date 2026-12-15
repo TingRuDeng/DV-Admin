@@ -7,6 +7,7 @@ ai_summary:
   source_of_truth:
     - "backend/drf_admin/apps/oauth/urls.py"
     - "backend/drf_admin/apps/oauth/views/oauth.py"
+    - "backend/drf_admin/apps/oauth/access_revocation.py"
     - "backend/drf_admin/apps/oauth/views/oidc.py"
     - "backend/drf_admin/apps/oauth/oidc_policy.py"
     - "backend/drf_admin/apps/system/urls.py"
@@ -55,6 +56,7 @@ ai_summary:
 
 - `backend/drf_admin/apps/oauth/urls.py`
 - `backend/drf_admin/apps/oauth/views/oauth.py`
+- `backend/drf_admin/apps/oauth/access_revocation.py`
 - `backend/drf_admin/apps/oauth/views/oidc.py`
 - `backend/drf_admin/apps/system/urls.py`
 - `backend/drf_admin/utils/middleware.py`
@@ -303,7 +305,9 @@ POST /api/v1/oauth/logout/
 }
 ```
 
-带上 `refreshToken` 时，两端都会让它立即失效，之后用它刷新返回 40002；令牌不属于当前用户或格式不对时忽略，退出仍然成功。不带请求体时保持旧行为：FastAPI 只撤销当前访问令牌，Django 不撤销任何令牌。前端 `userStore.logout` 会自动带上当前会话的刷新令牌。
+退出时两端都会立即撤销当前请求携带的 Access Token：Django 将 `jti` 写入 Redis 键 `dvadmin:access:revoked:{jti}`（值为 `1`，TTL 到令牌 `exp`），FastAPI 将当前访问令牌写入其 Redis 黑名单；之后原 Access Token 访问受保护接口返回 `401/40001`。撤销状态存储不可用时两端均返回 `503/503`，不静默放行或降级放行；Django 的 LocMem 模式仅在测试配置显式开启，生产启动校验会拒绝开启。
+
+带上 `refreshToken` 时，两端都会让它立即失效，之后用它刷新返回 `40002`；令牌不属于当前用户或格式不对时忽略，退出仍然成功。不带请求体时两端只撤销当前 Access Token，未提交的 Refresh Token 仍可正常轮换。两端 Refresh Token 撤销机制仍不同：Django 通过 SimpleJWT 数据库黑名单表（`token_blacklist`）校验归属后拉黑提交的令牌，FastAPI 通过 Redis 原子一次性消费刷新令牌。前端 `userStore.logout` 会自动带上当前会话的刷新令牌。
 
 ---
 

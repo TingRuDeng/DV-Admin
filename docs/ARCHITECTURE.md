@@ -14,8 +14,12 @@ ai_summary:
     - "backend/drf_admin/settings.py"
     - "backend/drf_admin/utils/middleware.py"
     - "backend/drf_admin/utils/request_id.py"
+    - "backend/drf_admin/apps/oauth/access_revocation.py"
+    - "backend/drf_admin/apps/oauth/authentication.py"
     - "backend/drf_admin/apps/system/views/health.py"
     - "backend/drf_admin/apps/oauth/oidc_policy.py"
+    - "scripts/oidc_policy_golden.py"
+    - "tests/fixtures/oidc_policy_golden.json"
     - "fastapi/app/core/oidc_policy.py"
     - "fastapi/app/main.py"
     - "fastapi/app/db/migration_config.py"
@@ -50,6 +54,10 @@ ai_summary:
 - `frontend/src/store/modules/tags-view-store.ts`
 - `backend/drf_admin/settings.py`
 - `backend/drf_admin/utils/middleware.py`
+- `backend/drf_admin/apps/oauth/access_revocation.py`
+- `backend/drf_admin/apps/oauth/authentication.py`
+- `scripts/oidc_policy_golden.py`
+- `tests/fixtures/oidc_policy_golden.json`
 - `fastapi/app/main.py`
 - `fastapi/app/db/migration_config.py`
 - `fastapi/app/db/migrations/0001_initial.py`
@@ -383,6 +391,7 @@ Django 与 FastAPI 当前保留历史响应字段差异：Django 输出 `{code,m
 - FastAPI 刷新时校验用户级撤销标记，并把原会话时间 `session_iat` 传递到新令牌，避免旧会话通过轮换绕过改密撤销；旧令牌兼容使用 `iat`
 - 原请求最多自动重试一次，重试后仍为 `40001` 时终止刷新链并跳转登录页
 - 令牌失效时跳转登录页；刷新遇到 HTTP 503 时结束等待请求但保留本地登录信息，恢复后可重试。用户主动退出无论服务端成功与否都会清理本地状态，并在撤销未确认时提示
+- Django 访问令牌撤销链：默认认证类为 `drf_admin.apps.oauth.authentication.RevocableJWTAuthentication`，在 SimpleJWT 完成令牌校验后查询 `dvadmin:access:revoked:{jti}`；登出在解析刷新令牌前调用 `revoke_access(request.auth)`，以 `SET key 1 EXAT exp` 写入撤销标记，已过期令牌跳过写入。Redis 不可用或连接配置错误统一转换为 `AccessRevocationUnavailable`（HTTP 503/503），不降级 LocMem、不返回放行；LocMem 模式仅由 `backend/drf_admin/settings_test.py` 显式开启，生产配置校验拒绝开启。
 
 **新密码策略：**
 - 默认 15-128 个 Unicode 字符，保留首尾空格，支持中文和长口令，不要求字母/数字/符号组合。两端可通过 `PASSWORD_MIN_LENGTH/PASSWORD_MAX_LENGTH` 收紧范围，必须满足 `15 <= min <= max <= 128`。
@@ -406,6 +415,7 @@ IdP ──302 /oidc/callback?code&state[&iss]──▶ 回调页先清掉地址�
 ```
 
 - 协议判断集中在两端逐字节一致的 `oidc_policy.py`（`backend/drf_admin/apps/oauth/`、`fastapi/app/core/`），根目录 `tests/test_oidc_policy_contract.py` 比对字节。HTTP、Redis 和数据库各自实现：Django 用 `requests`，FastAPI 用 `httpx`，均 5 秒超时、不跟随重定向；discovery 与 JWKS 进程内缓存 1 小时，遇到未知 `kid` 强制刷新一次。
+- 协议判断同时受双轨契约约束：逐字节比对继续防两份 Python 实现漂移；`tests/fixtures/oidc_policy_golden.json` 保存公开 JWK、预签名 JWT 与策略向量（当前 130 条），由 `scripts/oidc_policy_golden.py` 冻结 `now` 后同时执行于 Django `pytest` 与 FastAPI `pytest` 测试入口，覆盖全部核心公开策略函数、签名算法/JWKS/claims 与必填字段边界/60 秒容差边界与 `provider_failed`/`flow_invalid`/`unknown_signing_key` 三类错误。向量文件只含公开 JWK，私钥不落盘；逐字节比对保留到 Go 通过同一向量之后再评估。
 - `flowSecret` 只出现在发起方收到的响应体里：只拿到回调 URL（可能进入代理日志、Referer 或浏览器历史）无法兑换。前端 state 比对防止登录 CSRF，后端 state 一次性消费防止重放。
 - ID Token 只接受 RS256/ES256/PS256 与 discovery 声明的交集，拒绝 `none` 和 HS*；discovery 的 `issuer` 必须与 `OIDC_ISSUER` 逐字符相等；回调带 `iss` 时必须一致，提供方声明支持 RFC 9207 时必须带。只走授权码流程且不使用 IdP 的 access token，因此不校验 `at_hash`/`c_hash`。
 - 外部身份存 `oauth_oidc_identities`（`issuer`+`subject` 唯一），不改 `system_users`。首次登录顺序：已绑定身份 → 按已验证邮箱匹配唯一的非超级管理员（`OIDC_MATCH_EXISTING_BY_EMAIL`，默认关）→ 自动开通（`OIDC_AUTO_PROVISION`，默认开，可用 `OIDC_ALLOWED_EMAIL_DOMAINS` 限定已验证邮箱域名）→ 拒绝。自动开通的账号使用不可用密码并分配默认角色，只在创建时写入姓名和邮箱。

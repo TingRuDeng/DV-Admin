@@ -52,7 +52,7 @@ def test_build_rest_framework_config_keeps_auth_and_camel_case_boundaries():
         "drf_admin.utils.permissions.RBACPermission",
     )
     assert rest_framework["DEFAULT_AUTHENTICATION_CLASSES"] == (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "drf_admin.apps.oauth.authentication.RevocableJWTAuthentication",
     )
     assert "djangorestframework_camel_case.render.CamelCaseJSONRenderer" in (
         rest_framework["DEFAULT_RENDERER_CLASSES"]
@@ -208,6 +208,7 @@ def test_validate_production_configuration_accepts_complete_values():
             {"default_pwd": "Replace-with-a-compliant-default-password"},
             "DEFAULT_PWD",
         ),
+        ({"access_revocation_use_locmem": True}, "ACCESS_REVOCATION_USE_LOCMEM"),
     ],
 )
 def test_validate_production_configuration_rejects_missing_or_local_values(

@@ -38,6 +38,9 @@ else:
 # 关闭调试模式
 DEBUG = False
 
+# 单元测试没有独立 Redis 进程，显式启用 LocMem 撤销存储；生产校验会拒绝该开关。
+ACCESS_REVOCATION_USE_LOCMEM = True
+
 # 简化权限检查 - 测试时允许所有请求
 REST_FRAMEWORK["DEFAULT_PERMISSION_CLASSES"] = [
     "rest_framework.permissions.AllowAny",

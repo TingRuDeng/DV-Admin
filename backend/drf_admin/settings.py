@@ -78,6 +78,11 @@ PASSWORD_MAX_LENGTH = env.int("PASSWORD_MAX_LENGTH", default=128)
 if not 15 <= PASSWORD_MIN_LENGTH <= PASSWORD_MAX_LENGTH <= 128:
     raise ValueError("Password bounds must satisfy 15 <= min <= max <= 128")
 
+# 不写入 .env.example；生产启动校验会显式拒绝该测试用开关。
+ACCESS_REVOCATION_USE_LOCMEM = env.bool(
+    "ACCESS_REVOCATION_USE_LOCMEM", default=False
+)
+
 if IS_PRODUCTION:
     validate_production_configuration(
         debug=DEBUG,
@@ -89,6 +94,7 @@ if IS_PRODUCTION:
         default_pwd=DEFAULT_PWD,
         password_min_length=PASSWORD_MIN_LENGTH,
         password_max_length=PASSWORD_MAX_LENGTH,
+        access_revocation_use_locmem=ACCESS_REVOCATION_USE_LOCMEM,
     )
 else:
     if not SECRET_KEY:

@@ -64,3 +64,46 @@ def test_process_environment_still_overrides_env_file(tmp_path):
         TRUSTED_PROXY_IPS="192.168.1.1",
     )
     assert value == "192.168.1.1"
+
+
+def test_production_settings_rejects_locmem_access_revocation():
+    strong_secret = (
+        "django-production-secret-key-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    )
+    base_env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in {"ENVIRONMENT", "DJANGO_SETTINGS_MODULE"}
+    }
+    production_env = {
+        **base_env,
+        "ENVIRONMENT": "pro",
+        "DEBUG": "False",
+        "SECRET_KEY": strong_secret,
+        "ALLOWED_HOSTS": "example.com",
+        "DATABASE_URL": "postgresql://user:pass@db:5432/app",
+        "REDIS_HOST": "redis",
+        "REDIS_PORT": "6379",
+        "DEFAULT_PWD": "Django production default passphrase 2026",
+    }
+
+    ok = subprocess.run(
+        [sys.executable, "-c", "import drf_admin.settings"],
+        cwd=BACKEND_DIR,
+        env={**production_env, "ACCESS_REVOCATION_USE_LOCMEM": "false"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert ok.returncode == 0, ok.stderr
+
+    rejected = subprocess.run(
+        [sys.executable, "-c", "import drf_admin.settings"],
+        cwd=BACKEND_DIR,
+        env={**production_env, "ACCESS_REVOCATION_USE_LOCMEM": "true"},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert rejected.returncode != 0
+    assert "ACCESS_REVOCATION_USE_LOCMEM" in rejected.stderr
