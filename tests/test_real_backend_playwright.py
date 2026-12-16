@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from scripts.real_backend_playwright import (
     PLAYWRIGHT_TIMEOUT_SECONDS,
+    _playwright_command,
     run_real_backend_playwright,
 )
 
@@ -54,7 +55,57 @@ class RealBackendPlaywrightRunnerTests(unittest.TestCase):
 
         run_real_backend_playwright(**{**RUNNER_ARGS, "backend_name": "FastAPI"})
 
+        self.assertEqual(
+            popen.call_args.args[0],
+            ["pnpm", "run", "test:e2e:real-backend"],
+        )
         self.assertEqual(popen.call_args.kwargs["env"]["REAL_FRONTEND_PORT"], "9531")
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch("scripts.real_backend_playwright.subprocess.Popen")
+    def test_uses_a_different_default_port_for_go(self, popen):
+        process = popen.return_value
+        process.wait.return_value = 0
+
+        run_real_backend_playwright(**{**RUNNER_ARGS, "backend_name": "Go"})
+
+        self.assertEqual(
+            popen.call_args.args[0],
+            [
+                "pnpm",
+                "exec",
+                "playwright",
+                "test",
+                "--config",
+                "playwright.real-backend.config.ts",
+                "e2e/go-phase1-auth-smoke.spec.ts",
+            ],
+        )
+        self.assertEqual(popen.call_args.kwargs["env"]["REAL_FRONTEND_PORT"], "9532")
+
+    def test_playwright_command_selection_per_backend(self):
+        self.assertEqual(
+            _playwright_command("Django"),
+            ["pnpm", "run", "test:e2e:real-backend"],
+        )
+        self.assertEqual(
+            _playwright_command("FastAPI"),
+            ["pnpm", "run", "test:e2e:real-backend"],
+        )
+        self.assertEqual(
+            _playwright_command("Go"),
+            [
+                "pnpm",
+                "exec",
+                "playwright",
+                "test",
+                "--config",
+                "playwright.real-backend.config.ts",
+                "e2e/go-phase1-auth-smoke.spec.ts",
+            ],
+        )
+        with self.assertRaises(ValueError):
+            _playwright_command("Unknown")
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("scripts.real_backend_playwright.os.killpg")
