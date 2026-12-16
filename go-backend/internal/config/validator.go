@@ -1,0 +1,124 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
+)
+
+const (
+	minSecretKeyLength      = 32
+	minSecretKeyUniqueChars = 8
+)
+
+var (
+	weakSecretKeyFragments = []string{
+		"replace-with",
+		"replace_with",
+		"change-me",
+		"change_me",
+		"changeme",
+		"compose-dev-",
+		"change-in-production",
+		"your-secret-key",
+		"your-generated-secret-key",
+	}
+	weakSecretKeyPatterns = []*regexp.Regexp{
+		regexp.MustCompile(`(?i)^secret$`),
+		regexp.MustCompile(`(?i)^key$`),
+		regexp.MustCompile(`(?i)^test`),
+		regexp.MustCompile(`(?i)^dev`),
+		regexp.MustCompile(`(?i)^development`),
+		regexp.MustCompile(`^\{+$`),
+		regexp.MustCompile(`^\[+$`),
+	}
+	defaultPasswordPlaceholders = []string{
+		"replace-with",
+		"replace_with",
+		"change-me",
+		"change_me",
+		"changeme",
+		"compose-dev-",
+	}
+)
+
+// ValidateProductionConfig 集中执行生产环境 fail-closed 安全校验。
+func ValidateProductionConfig(cfg *Config) error {
+	if cfg.Debug {
+		return errors.New("生产环境不能启用 DEBUG 模式")
+	}
+	if !isPostgresURL(cfg.DatabaseURL) {
+		return errors.New("生产环境 DATABASE_URL 必须为 PostgreSQL 连接串")
+	}
+	if err := ValidateProductionSecretKey(cfg.SecretKey); err != nil {
+		return err
+	}
+	if err := ValidateProductionDefaultPassword(cfg.DefaultPassword, cfg.PasswordMinLength, cfg.PasswordMaxLength); err != nil {
+		return err
+	}
+	if cfg.JWTAlgorithm != "HS256" {
+		return errors.New("生产环境 JWT_ALGORITHM 必须为 HS256")
+	}
+	if strings.TrimSpace(cfg.RedisURL) == "" || !isRedisURL(cfg.RedisURL) {
+		return errors.New("生产环境 REDIS_URL 必须为 redis:// 或 rediss:// 协议")
+	}
+	for _, origin := range cfg.CORSAllowedOrigins {
+		if strings.Contains(origin, "*") {
+			return errors.New("生产环境 CORS_ALLOWED_ORIGINS 不允许带凭据通配符 *")
+		}
+	}
+	return nil
+}
+
+func ValidateProductionSecretKey(secretKey string) error {
+	candidate := strings.TrimSpace(secretKey)
+	if candidate == "" {
+		return errors.New("生产环境必须设置 SECRET_KEY")
+	}
+	if len(candidate) < minSecretKeyLength {
+		return fmt.Errorf("生产环境 SECRET_KEY 长度必须至少 %d 字符", minSecretKeyLength)
+	}
+	normalized := strings.ToLower(candidate)
+	for _, fragment := range weakSecretKeyFragments {
+		if strings.Contains(normalized, fragment) {
+			return errors.New("生产环境 SECRET_KEY 不能使用默认或弱密钥模式")
+		}
+	}
+	for _, pattern := range weakSecretKeyPatterns {
+		if pattern.MatchString(candidate) {
+			return errors.New("生产环境 SECRET_KEY 不能使用默认或弱密钥模式")
+		}
+	}
+	unique := make(map[rune]struct{})
+	for _, char := range candidate {
+		unique[char] = struct{}{}
+	}
+	if len(unique) < minSecretKeyUniqueChars {
+		return fmt.Errorf("生产环境 SECRET_KEY 字符多样性不足，仅包含 %d 种不同字符", len(unique))
+	}
+	return nil
+}
+
+func ValidateProductionDefaultPassword(password string, minLength, maxLength int) error {
+	if strings.TrimSpace(password) == "" {
+		return errors.New("生产环境必须设置 DEFAULT_PASSWORD")
+	}
+	normalized := strings.ToLower(strings.TrimSpace(password))
+	for _, placeholder := range defaultPasswordPlaceholders {
+		if strings.Contains(normalized, placeholder) {
+			return errors.New("生产环境 DEFAULT_PASSWORD 不能使用模板占位值")
+		}
+	}
+	if err := auth.ValidateNewPassword(password, minLength, maxLength); err != nil {
+		return fmt.Errorf("生产环境 DEFAULT_PASSWORD 不符合密码策略: %w", err)
+	}
+	return nil
+}
+
+func isRedisURL(value string) bool {
+	lowered := strings.ToLower(strings.TrimSpace(value))
+	return strings.HasPrefix(lowered, "redis://") || strings.HasPrefix(lowered, "rediss://")
+}

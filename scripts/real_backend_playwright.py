@@ -13,6 +13,7 @@ FRONTEND_ROOT = PROJECT_ROOT / "frontend"
 DEFAULT_FRONTEND_PORTS = {
     "Django": 9530,
     "FastAPI": 9531,
+    "Go": 9532,
 }
 PLAYWRIGHT_TIMEOUT_SECONDS = 900
 PROCESS_TERMINATION_TIMEOUT_SECONDS = 10
@@ -30,6 +31,26 @@ def _frontend_port(backend_name: str, environment: dict[str, str]) -> str:
         raise ValueError(
             f"Unsupported backend_name {backend_name!r}; expected one of: {supported}"
         ) from exc
+
+
+def _playwright_command(backend_name: str) -> list[str]:
+    """按后端选择真实后端 Playwright 用例；Go Phase 1 只验证认证闭环。"""
+    if backend_name in ("Django", "FastAPI"):
+        return ["pnpm", "run", "test:e2e:real-backend"]
+    if backend_name == "Go":
+        return [
+            "pnpm",
+            "exec",
+            "playwright",
+            "test",
+            "--config",
+            "playwright.real-backend.config.ts",
+            "e2e/go-phase1-auth-smoke.spec.ts",
+        ]
+    raise ValueError(
+        f"Unsupported backend_name {backend_name!r}; expected one of: "
+        + ", ".join(DEFAULT_FRONTEND_PORTS)
+    )
 
 
 def _terminate_process_group(process: subprocess.Popen[object]) -> None:
@@ -97,7 +118,7 @@ def run_real_backend_playwright(
         }
     )
     env["REAL_FRONTEND_PORT"] = _frontend_port(backend_name, env)
-    command = ["pnpm", "run", "test:e2e:real-backend"]
+    command = _playwright_command(backend_name)
     process = subprocess.Popen(
         command,
         cwd=FRONTEND_ROOT,
