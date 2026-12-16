@@ -105,6 +105,9 @@ interface NotificationMessagePayload {
 const noticeList = ref<NoticePageVO[]>([]);
 const noticeDialogVisible = ref(false);
 const noticeDetail = ref<NoticeDetailVO | null>(null);
+let isUnmounted = false;
+let readRequestSeq = 0;
+let listVersion = 0;
 const { t } = useI18n();
 
 const notificationAriaLabel = computed(() =>
@@ -188,23 +191,34 @@ function normalizePublishTime(value: unknown): NoticePageVO["publishTime"] {
 /**
  * 获取我的通知公告
  */
-function featchMyNotice() {
-  NoticeAPI.getMyNoticePage({ pageNum: 1, pageSize: 5, isRead: 0 }).then((data) => {
+async function featchMyNotice() {
+  const version = listVersion;
+  try {
+    const data = await NoticeAPI.getMyNoticePage({ pageNum: 1, pageSize: 5, isRead: 0 });
+    if (isUnmounted || version !== listVersion) return;
     noticeList.value = data.list;
-  });
+  } catch {
+    // 请求层已统一提示错误，这里静默收口，避免未处理拒绝并保持当前列表。
+  }
 }
 
 // 阅读通知公告
-function handleReadNotice(id: string) {
-  NoticeAPI.getDetail(id).then((data) => {
+async function handleReadNotice(id: string) {
+  const requestSeq = ++readRequestSeq;
+  try {
+    const data = await NoticeAPI.getDetail(id);
+    if (isUnmounted || requestSeq !== readRequestSeq) return;
     noticeDialogVisible.value = true;
     noticeDetail.value = data;
     // 标记为已读
     const index = noticeList.value.findIndex((notice) => notice.id === id);
     if (index >= 0) {
       noticeList.value.splice(index, 1);
+      listVersion++;
     }
-  });
+  } catch {
+    // 请求层已统一提示错误，失败时不打开弹窗、不移除通知。
+  }
 }
 
 // 查看更多
@@ -213,10 +227,15 @@ function handleViewMoreNotice() {
 }
 
 // 全部已读
-function handleMarkAllAsRead() {
-  NoticeAPI.readAll().then(() => {
+async function handleMarkAllAsRead() {
+  try {
+    await NoticeAPI.readAll();
+    if (isUnmounted) return;
     noticeList.value = [];
-  });
+    listVersion++;
+  } catch {
+    // 请求层已统一提示错误，失败时保留未读列表。
+  }
 }
 
 onMounted(() => {
@@ -224,6 +243,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  isUnmounted = true;
   unsubscribe("/user/queue/message");
 });
 </script>
