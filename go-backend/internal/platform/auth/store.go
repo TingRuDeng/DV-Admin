@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"time"
 )
 
 var ErrStoreUnavailable = errors.New("auth state store unavailable")
@@ -12,4 +13,6 @@ type StateStore interface {
 	IsAccessRevoked(ctx context.Context, jti string) (bool, error)
 	RevokeAccess(ctx context.Context, jti string, expiresAt int64) error
 	ConsumeRefresh(ctx context.Context, jti string, expiresAt int64) (bool, error)
+	RevokeAllUserTokens(ctx context.Context, userID int32, revokedAt time.Time, ttl time.Duration) error
+	IsUserRevoked(ctx context.Context, userID int32, sessionIAT time.Time) (bool, error)
 }

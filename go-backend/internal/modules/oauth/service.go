@@ -2,6 +2,7 @@ package oauth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -33,6 +34,7 @@ var mobileLoginPattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
 
 type Options struct {
 	TrustedProxyIPs string
+	AccessCache     *auth.AccessCache
 }
 
 type Service struct {
@@ -40,6 +42,7 @@ type Service struct {
 	tokens          *auth.TokenManager
 	store           auth.StateStore
 	limiter         auth.LoginLimiter
+	accessCache     *auth.AccessCache
 	trustedProxyIPs string
 	now             func() time.Time
 }
@@ -56,6 +59,7 @@ func NewService(
 		tokens:          tokens,
 		store:           store,
 		limiter:         limiter,
+		accessCache:     options.AccessCache,
 		trustedProxyIPs: options.TrustedProxyIPs,
 		now:             time.Now,
 	}
@@ -104,11 +108,38 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (LoginResult, err
 	if err := s.repository.UpdateLastLogin(ctx, user.ID, s.now().UTC()); err != nil {
 		return LoginResult{}, internalError(err)
 	}
+	sessionStartedAt, err = s.ensureSessionAfterRevocation(ctx, int64(user.ID), sessionStartedAt)
+	if err != nil {
+		return LoginResult{}, err
+	}
 	pair, err := s.tokens.IssuePair(int64(user.ID), user.Username, user.Name, sessionStartedAt)
 	if err != nil {
 		return LoginResult{}, internalError(err)
 	}
 	return loginResultFromPair(pair), nil
+}
+
+// ensureSessionAfterRevocation 保证重置密码后同一秒内重新登录的新会话晚于撤销时间点。
+func (s *Service) ensureSessionAfterRevocation(
+	ctx context.Context,
+	userID int64,
+	sessionStartedAt time.Time,
+) (time.Time, error) {
+	if s.store == nil || userID <= 0 || userID > math.MaxInt32 {
+		return sessionStartedAt, nil
+	}
+	candidate := sessionStartedAt
+	for attempts := 0; attempts < 5; attempts++ {
+		revoked, err := s.store.IsUserRevoked(ctx, int32(userID), candidate)
+		if err != nil {
+			return time.Time{}, storeUnavailableError()
+		}
+		if !revoked {
+			return candidate, nil
+		}
+		candidate = candidate.UTC().Truncate(time.Second).Add(time.Second)
+	}
+	return candidate, nil
 }
 
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (LoginResult, error) {
@@ -137,6 +168,13 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (LoginResult
 	}
 	if user.IsActive == 0 {
 		return LoginResult{}, refreshError(messageUserDisabled)
+	}
+	revoked, err := s.store.IsUserRevoked(ctx, int32(parsed.Subject), parsed.SessionStart)
+	if err != nil {
+		return LoginResult{}, storeUnavailableError()
+	}
+	if revoked {
+		return LoginResult{}, refreshError(messageAccessTokenRevoked)
 	}
 	consumed, err := s.store.ConsumeRefresh(ctx, parsed.JTI, parsed.ExpiresAt.Unix())
 	if err != nil {
@@ -209,6 +247,15 @@ func (s *Service) Authenticate(
 			401, httpapi.CodeAccessTokenInvalid, messageUserNotFound,
 		)
 	}
+	userRevoked, err := s.store.IsUserRevoked(ctx, int32(parsed.Subject), parsed.SessionStart)
+	if err != nil {
+		return User{}, auth.ParsedToken{}, storeUnavailableError()
+	}
+	if userRevoked {
+		return User{}, auth.ParsedToken{}, httpapi.NewAPIError(
+			401, httpapi.CodeAccessTokenInvalid, messageAccessTokenRevoked,
+		)
+	}
 	user, err := s.repository.GetUserByID(ctx, int32(parsed.Subject))
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -263,7 +310,7 @@ func (s *Service) UserInfo(ctx context.Context, user User) (UserInfo, error) {
 	}
 	permissions := make([]string, 0)
 	if !user.IsSuperuser {
-		permissions, err = s.repository.ListUserPermissionCodes(ctx, user.ID)
+		permissions, err = s.userPermissionCodes(ctx, user.ID)
 		if err != nil {
 			return UserInfo{}, internalError(err)
 		}
@@ -303,11 +350,48 @@ func (s *Service) UserInfo(ctx context.Context, user User) (UserInfo, error) {
 }
 
 func (s *Service) UserRoutes(ctx context.Context, user User) ([]RouteVO, error) {
-	records, err := s.repository.ListUserMenuPermissions(ctx, user.ID)
+	records, err := s.userMenuPermissions(ctx, user.ID)
 	if err != nil {
 		return nil, internalError(err)
 	}
 	return AdaptRoutes(BuildRouteTree(records)), nil
+}
+
+func (s *Service) userPermissionCodes(ctx context.Context, userID int32) ([]string, error) {
+	loader := func(ctx context.Context) ([]string, error) {
+		return s.repository.ListUserPermissionCodes(ctx, userID)
+	}
+	if s.accessCache == nil {
+		return loader(ctx)
+	}
+	return s.accessCache.CachedPermissions(ctx, userID, loader)
+}
+
+func (s *Service) userMenuPermissions(ctx context.Context, userID int32) ([]PermissionRecord, error) {
+	loader := func(ctx context.Context) ([]PermissionRecord, error) {
+		return s.repository.ListUserMenuPermissions(ctx, userID)
+	}
+	if s.accessCache == nil {
+		return loader(ctx)
+	}
+	raw, err := s.accessCache.CachedJSON(ctx, "menus", userID, func(ctx context.Context) ([]byte, error) {
+		records, loadErr := loader(ctx)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		return json.Marshal(records)
+	})
+	if err != nil {
+		return nil, err
+	}
+	records := make([]PermissionRecord, 0)
+	if len(raw) == 0 || string(raw) == "null" {
+		return records, nil
+	}
+	if err := json.Unmarshal(raw, &records); err != nil {
+		return nil, err
+	}
+	return records, nil
 }
 
 func (s *Service) findLoginUser(ctx context.Context, username string) (User, error) {
