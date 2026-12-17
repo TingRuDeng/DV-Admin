@@ -424,6 +424,70 @@ func (q *Queries) ListUserRoles(ctx context.Context, usersID int32) ([]ListUserR
 	return items, nil
 }
 
+const listUserRolesWithCodeByUserID = `-- name: ListUserRolesWithCodeByUserID :many
+SELECT
+    r.id,
+    r.name,
+    r.code,
+    r.status,
+    r.sort
+FROM system_roles r
+INNER JOIN system_users_to_system_roles ur ON ur.roles_id = r.id
+WHERE ur.users_id = $1
+ORDER BY r.sort, r.id
+`
+
+type ListUserRolesWithCodeByUserIDRow struct {
+	ID     int32
+	Name   string
+	Code   *string
+	Status int32
+	Sort   int32
+}
+
+func (q *Queries) ListUserRolesWithCodeByUserID(ctx context.Context, usersID int32) ([]ListUserRolesWithCodeByUserIDRow, error) {
+	rows, err := q.db.Query(ctx, listUserRolesWithCodeByUserID, usersID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUserRolesWithCodeByUserIDRow{}
+	for rows.Next() {
+		var i ListUserRolesWithCodeByUserIDRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Code,
+			&i.Status,
+			&i.Sort,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateUserAvatar = `-- name: UpdateUserAvatar :exec
+UPDATE system_users
+SET avatar = $2,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+`
+
+type UpdateUserAvatarParams struct {
+	ID     int32
+	Avatar string
+}
+
+func (q *Queries) UpdateUserAvatar(ctx context.Context, arg UpdateUserAvatarParams) error {
+	_, err := q.db.Exec(ctx, updateUserAvatar, arg.ID, arg.Avatar)
+	return err
+}
+
 const updateUserLastLogin = `-- name: UpdateUserLastLogin :exec
 UPDATE system_users
 SET last_login = $2,
@@ -439,4 +503,106 @@ type UpdateUserLastLoginParams struct {
 func (q *Queries) UpdateUserLastLogin(ctx context.Context, arg UpdateUserLastLoginParams) error {
 	_, err := q.db.Exec(ctx, updateUserLastLogin, arg.ID, arg.LastLogin)
 	return err
+}
+
+const updateUserProfile = `-- name: UpdateUserProfile :one
+UPDATE system_users
+SET name = $2,
+    name_pinyin = $3,
+    name_pinyin_initials = $4,
+    email = $5,
+    mobile = $6,
+    gender = $7,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+RETURNING
+    id,
+    username,
+    password,
+    name,
+    name_pinyin,
+    name_pinyin_initials,
+    email,
+    mobile,
+    avatar,
+    gender,
+    is_active,
+    is_superuser,
+    is_staff,
+    dept_id,
+    last_login,
+    first_name,
+    last_name,
+    date_joined,
+    created_at,
+    updated_at
+`
+
+type UpdateUserProfileParams struct {
+	ID                 int32
+	Name               string
+	NamePinyin         string
+	NamePinyinInitials string
+	Email              *string
+	Mobile             *string
+	Gender             int32
+}
+
+type UpdateUserProfileRow struct {
+	ID                 int32
+	Username           string
+	Password           string
+	Name               string
+	NamePinyin         string
+	NamePinyinInitials string
+	Email              *string
+	Mobile             *string
+	Avatar             string
+	Gender             int32
+	IsActive           int32
+	IsSuperuser        bool
+	IsStaff            bool
+	DeptID             *int32
+	LastLogin          pgtype.Timestamptz
+	FirstName          string
+	LastName           string
+	DateJoined         pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	UpdatedAt          pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (UpdateUserProfileRow, error) {
+	row := q.db.QueryRow(ctx, updateUserProfile,
+		arg.ID,
+		arg.Name,
+		arg.NamePinyin,
+		arg.NamePinyinInitials,
+		arg.Email,
+		arg.Mobile,
+		arg.Gender,
+	)
+	var i UpdateUserProfileRow
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.Password,
+		&i.Name,
+		&i.NamePinyin,
+		&i.NamePinyinInitials,
+		&i.Email,
+		&i.Mobile,
+		&i.Avatar,
+		&i.Gender,
+		&i.IsActive,
+		&i.IsSuperuser,
+		&i.IsStaff,
+		&i.DeptID,
+		&i.LastLogin,
+		&i.FirstName,
+		&i.LastName,
+		&i.DateJoined,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
 }

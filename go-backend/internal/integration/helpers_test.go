@@ -18,10 +18,14 @@ import (
 	"time"
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/db"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/files"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/information"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/oauth"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/system"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/media"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -208,13 +212,32 @@ func newIntegrationHTTPServer(
 		PasswordMinLength: auth.MinPasswordLength,
 		PasswordMaxLength: auth.MaxPasswordLength,
 		RefreshTokenTTL:   tokens.RefreshTTL(),
+		MaxUploadSize:     10 * 1024 * 1024,
+	})
+	mediaRoot := filepath.Join(t.TempDir(), "media")
+	auditSink := system.NewOperationLogSink(pool)
+	auditMiddleware := audit.Middleware(auditSink, audit.Options{
+		TrustedProxyIPs: "127.0.0.1/32,::1/128",
+	})
+	informationService := information.NewService(pool, store, information.ServiceConfig{
+		PasswordMinLength: auth.MinPasswordLength,
+		PasswordMaxLength: auth.MaxPasswordLength,
+		RefreshTokenTTL:   tokens.RefreshTTL(),
+		MediaRoot:         mediaRoot,
+	})
+	filesService := files.NewService(files.ServiceConfig{
+		MediaRoot:     mediaRoot,
+		MaxUploadSize: 10 * 1024 * 1024,
 	})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CORSAllowedOrigins: []string{"http://localhost:9527", "http://127.0.0.1:9527", "http://localhost:9532"},
 		Health:             httpapi.NewHealthHandler(pool, redisPinger{client: redisClient}),
 	})
-	oauth.NewHandler(service, authenticator).RegisterRoutes(router)
-	system.NewHandler(systemService, authenticator).RegisterRoutes(router)
+	oauth.NewHandler(service, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	router.Handle("/media/*", media.NewStaticHandler(mediaRoot))
 	return newHTTPTestServer(t, router)
 }
 

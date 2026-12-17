@@ -69,6 +69,9 @@ func TestLoadDevelopmentDefaults(t *testing.T) {
 	if first.DBMinConns != 1 || first.DBMaxConns != 10 || first.LogLevel != "INFO" {
 		t.Fatalf("unexpected pool/log defaults: %#v", first)
 	}
+	if first.MaxUploadSize != 10*1024*1024 || first.MediaRoot != "./media" {
+		t.Fatalf("unexpected upload/media defaults: %#v", first)
+	}
 	if len(first.CORSAllowedOrigins) != 2 ||
 		first.CORSAllowedOrigins[0] != "http://localhost:9527" ||
 		first.CORSAllowedOrigins[1] != "http://127.0.0.1:9527" {
@@ -146,6 +149,49 @@ func TestLoadProductionValidAndAliases(t *testing.T) {
 		if cfg.AppEnv != EnvProduction || !cfg.IsProduction() {
 			t.Fatalf("production alias %q normalized to %q", env, cfg.AppEnv)
 		}
+		if cfg.MediaRoot != "/data/media" || cfg.MaxUploadSize != 10*1024*1024 {
+			t.Fatalf("unexpected production upload/media defaults: %#v", cfg)
+		}
+	}
+}
+
+func TestUploadSizeAndMediaRootConfiguration(t *testing.T) {
+	for _, value := range []string{"1", "10485760", "20971520"} {
+		cfg, err := LoadFromLookup(mapLookup(map[string]string{"MAX_UPLOAD_SIZE": value}))
+		if err != nil {
+			t.Fatalf("MAX_UPLOAD_SIZE=%q error = %v", value, err)
+		}
+		if cfg.MaxUploadSize <= 0 {
+			t.Fatalf("MAX_UPLOAD_SIZE=%q parsed as %d", value, cfg.MaxUploadSize)
+		}
+	}
+	for _, value := range []string{"0", "-1", "abc", "", "1.5"} {
+		if _, err := LoadFromLookup(mapLookup(map[string]string{"MAX_UPLOAD_SIZE": value})); err == nil {
+			t.Fatalf("MAX_UPLOAD_SIZE=%q must be rejected", value)
+		}
+	}
+	cfg, err := LoadFromLookup(mapLookup(map[string]string{
+		"APP_ENV":    "test",
+		"SECRET_KEY": "test-explicit-secret-key-0123456789",
+		"MEDIA_ROOT": "/tmp/go-media",
+	}))
+	if err != nil || cfg.MediaRoot != "/tmp/go-media" {
+		t.Fatalf("custom MEDIA_ROOT = %#v, %v", cfg, err)
+	}
+	if _, err := LoadFromLookup(mapLookup(map[string]string{"MEDIA_ROOT": "   "})); err == nil {
+		t.Fatal("blank MEDIA_ROOT must be rejected")
+	}
+	for _, value := range []string{"/data/../media", "/data/media/..", "relative/media"} {
+		env := productionEnv(map[string]string{"MEDIA_ROOT": value})
+		if _, err := LoadFromLookup(mapLookup(env)); err == nil {
+			t.Fatalf("production MEDIA_ROOT=%q must be rejected", value)
+		}
+	}
+	prodCfg, err := LoadFromLookup(mapLookup(productionEnv(map[string]string{
+		"MEDIA_ROOT": "/data/custom-media",
+	})))
+	if err != nil || prodCfg.MediaRoot != "/data/custom-media" {
+		t.Fatalf("production custom MEDIA_ROOT = %#v, %v", prodCfg, err)
 	}
 }
 

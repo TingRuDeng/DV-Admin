@@ -16,10 +16,14 @@ import (
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/config"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/db"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/files"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/information"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/oauth"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/system"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/media"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -145,6 +149,22 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		PasswordMinLength: cfg.PasswordMinLength,
 		PasswordMaxLength: cfg.PasswordMaxLength,
 		RefreshTokenTTL:   time.Duration(cfg.RefreshTokenExpireDays) * 24 * time.Hour,
+		MaxUploadSize:     cfg.MaxUploadSize,
+	})
+	auditSink := system.NewOperationLogSink(pool)
+	auditMiddleware := audit.Middleware(auditSink, audit.Options{
+		Logger:          logger,
+		TrustedProxyIPs: cfg.TrustedProxyIPs,
+	})
+	informationService := information.NewService(pool, store, information.ServiceConfig{
+		PasswordMinLength: cfg.PasswordMinLength,
+		PasswordMaxLength: cfg.PasswordMaxLength,
+		RefreshTokenTTL:   time.Duration(cfg.RefreshTokenExpireDays) * 24 * time.Hour,
+		MediaRoot:         cfg.MediaRoot,
+	})
+	filesService := files.NewService(files.ServiceConfig{
+		MediaRoot:     cfg.MediaRoot,
+		MaxUploadSize: cfg.MaxUploadSize,
 	})
 	health := httpapi.NewHealthHandler(pool, redisPinger{client: redisClient})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
@@ -152,8 +172,11 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 		Health:             health,
 	})
-	oauth.NewHandler(service, authenticator).RegisterRoutes(router)
-	system.NewHandler(systemService, authenticator).RegisterRoutes(router)
+	oauth.NewHandler(service, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	router.Handle("/media/*", media.NewStaticHandler(cfg.MediaRoot))
 
 	address := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	server := &http.Server{

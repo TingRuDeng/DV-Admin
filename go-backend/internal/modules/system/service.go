@@ -15,6 +15,7 @@ type ServiceConfig struct {
 	PasswordMinLength int
 	PasswordMaxLength int
 	RefreshTokenTTL   time.Duration
+	MaxUploadSize     int
 }
 
 type Service struct {
@@ -41,6 +42,9 @@ func NewService(
 	}
 	if config.RefreshTokenTTL <= 0 {
 		config.RefreshTokenTTL = 7 * 24 * time.Hour
+	}
+	if config.MaxUploadSize <= 0 {
+		config.MaxUploadSize = 10 * 1024 * 1024
 	}
 	return &Service{
 		pool:             pool,

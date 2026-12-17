@@ -227,3 +227,23 @@ SELECT
 FROM system_users
 WHERE id = ANY($1::integer[])
 ORDER BY id;
+
+-- name: ListExistingUsernames :many
+SELECT username
+FROM system_users
+WHERE username = ANY($1::text[])
+ORDER BY username;
+
+-- name: ListExistingMobiles :many
+SELECT mobile::text
+FROM system_users
+WHERE mobile = ANY($1::text[])
+ORDER BY mobile;
+
+-- name: ListActiveRoleIDsByIDs :many
+SELECT id
+FROM system_roles
+WHERE id = ANY($1::integer[])
+  AND status = 1
+ORDER BY id
+FOR UPDATE;

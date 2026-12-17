@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 )
 
@@ -68,6 +69,33 @@ func (h *Handler) createRole(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := []string{"name"}
+	if payload.Code != nil {
+		changedFields = append(changedFields, "code")
+	}
+	if payload.Status != nil {
+		changedFields = append(changedFields, "status")
+	}
+	if payload.Sort != nil {
+		changedFields = append(changedFields, "sort")
+	}
+	if payload.IsDefault != nil || payload.IsDefaultSnake != nil {
+		changedFields = append(changedFields, "isDefault")
+	}
+	if payload.DataScope != nil || payload.DataScopeSnake != nil {
+		changedFields = append(changedFields, "dataScope")
+	}
+	if payload.Desc != nil {
+		changedFields = append(changedFields, "desc")
+	}
+	if payload.PermissionIDs != nil || payload.PermissionIDsSnake != nil || payload.Permissions != nil {
+		changedFields = append(changedFields, "permissions")
+	}
+	if payload.DeptIDs != nil || payload.DeptIDsSnake != nil {
+		changedFields = append(changedFields, "deptIds")
+	}
+	audit.SetObject(r, "system.roles", "", audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "创建角色")
 	input := RoleCreateInput{
 		Name:      *payload.Name,
 		Code:      payload.Code,
@@ -100,6 +128,7 @@ func (h *Handler) createRole(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.roles", role.ID, audit.WithChangedFields(changedFields...))
 	httpapi.WriteSuccessMessage(w, "创建成功", role)
 }
 
@@ -114,6 +143,36 @@ func (h *Handler) updateRole(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := make([]string, 0)
+	if payload.Name != nil {
+		changedFields = append(changedFields, "name")
+	}
+	if payload.Code != nil {
+		changedFields = append(changedFields, "code")
+	}
+	if payload.Status != nil {
+		changedFields = append(changedFields, "status")
+	}
+	if payload.Sort != nil {
+		changedFields = append(changedFields, "sort")
+	}
+	if payload.IsDefault != nil || payload.IsDefaultSnake != nil {
+		changedFields = append(changedFields, "isDefault")
+	}
+	if payload.DataScope != nil || payload.DataScopeSnake != nil {
+		changedFields = append(changedFields, "dataScope")
+	}
+	if payload.Desc != nil {
+		changedFields = append(changedFields, "desc")
+	}
+	if payload.PermissionIDs != nil || payload.PermissionIDsSnake != nil || payload.Permissions != nil {
+		changedFields = append(changedFields, "permissions")
+	}
+	if payload.DeptIDs != nil || payload.DeptIDsSnake != nil {
+		changedFields = append(changedFields, "deptIds")
+	}
+	audit.SetObject(r, "system.roles", id, audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "更新角色")
 	input := RoleUpdateInput{
 		Name:      payload.Name,
 		Code:      payload.Code,
@@ -153,6 +212,8 @@ func (h *Handler) deleteRole(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.roles", id)
+	audit.SetOperation(r, "删除角色")
 	if err := h.service.DeleteRole(r.Context(), currentActor(r), id); err != nil {
 		writeAPIError(w, err)
 		return
@@ -179,11 +240,20 @@ func (h *Handler) batchDeleteRoles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	audit.SetObject(
+		r,
+		"system.roles",
+		"",
+		audit.WithChangedFields("ids"),
+		audit.WithContext(batchIDsContext(ids)),
+	)
+	audit.SetOperation(r, "批量删除角色")
 	result, err := h.service.BatchDeleteRoles(r.Context(), currentActor(r), ids, false)
 	if err != nil {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetContext(r, batchResultAuditContext(result))
 	httpapi.WriteSuccessMessage(w, "批量删除完成", result)
 }
 
@@ -192,12 +262,30 @@ func (h *Handler) retryBatchDeleteRoles(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	audit.SetObject(
+		r,
+		"system.roles",
+		"",
+		audit.WithChangedFields("ids", "retry"),
+		audit.WithContext(batchIDsContext(ids)),
+	)
+	audit.SetOperation(r, "重试批量删除角色")
 	result, err := h.service.BatchDeleteRoles(r.Context(), currentActor(r), ids, true)
 	if err != nil {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetContext(r, batchResultAuditContext(result))
 	httpapi.WriteSuccessMessage(w, "批量删除重试完成", result)
+}
+
+func batchResultAuditContext(result BatchDeleteResult) map[string]any {
+	return map[string]any{
+		"processedCount": result.ProcessedCount,
+		"successCount":   result.SuccessCount,
+		"failedCount":    result.FailedCount,
+		"failureCodes":   sortedFailureCodes(result.Failures),
+	}
 }
 
 func (h *Handler) getRoleMenuIDs(w http.ResponseWriter, r *http.Request) {
@@ -244,6 +332,8 @@ func (h *Handler) assignRoleMenus(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	audit.SetObject(r, "system.roles", id, audit.WithChangedFields("menuIds"))
+	audit.SetOperation(r, "分配角色菜单")
 	menuIDs := []int32{}
 	value := firstSlice(payload.MenuIDs, payload.MenuIDsSnake)
 	if value != nil {

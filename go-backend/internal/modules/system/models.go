@@ -13,6 +13,19 @@ type PageResult[T any] struct {
 	List       []T   `json:"list"`
 }
 
+// ContractPage 是通知与日志等新接口统一使用的 list/total 分页结构。
+type ContractPage[T any] struct {
+	List  []T   `json:"list"`
+	Total int64 `json:"total"`
+}
+
+func newContractPage[T any](list []T, total int64) ContractPage[T] {
+	if list == nil {
+		list = make([]T, 0)
+	}
+	return ContractPage[T]{List: list, Total: total}
+}
+
 func newPageResult[T any](total int64, page, pageSize int, list []T) PageResult[T] {
 	totalPages := int64(0)
 	if pageSize > 0 {

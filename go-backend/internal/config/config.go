@@ -20,6 +20,9 @@ const (
 	defaultDatabaseURL        = "postgres://localhost:5432/dvadmin"
 	defaultRedisURL           = "redis://localhost:6379/0"
 	defaultCORSAllowedOrigins = "http://localhost:9527,http://127.0.0.1:9527"
+	defaultMaxUploadSize      = 10 * 1024 * 1024
+	defaultMediaRootDevTest   = "./media"
+	defaultMediaRootProd      = "/data/media"
 )
 
 type lookupFunc func(string) (string, bool)
@@ -45,6 +48,8 @@ type Config struct {
 	LogLevel                 string
 	DBMinConns               int32
 	DBMaxConns               int32
+	MaxUploadSize            int
+	MediaRoot                string
 }
 
 func (c *Config) IsProduction() bool {
@@ -190,6 +195,21 @@ func LoadFromLookup(lookup lookupFunc) (*Config, error) {
 	if dbMinConns < 1 || dbMaxConns < dbMinConns {
 		return nil, errors.New("DB_MIN_CONNS/DB_MAX_CONNS 必须满足 1 <= min <= max")
 	}
+	maxUploadSize, err := parseIntValue(lookup, "MAX_UPLOAD_SIZE", defaultMaxUploadSize)
+	if err != nil {
+		return nil, err
+	}
+	if maxUploadSize <= 0 {
+		return nil, errors.New("MAX_UPLOAD_SIZE 必须为正整数")
+	}
+	mediaRootDefault := defaultMediaRootDevTest
+	if appEnv == EnvProduction {
+		mediaRootDefault = defaultMediaRootProd
+	}
+	mediaRoot, err := parseStringValue(lookup, "MEDIA_ROOT", mediaRootDefault, false)
+	if err != nil {
+		return nil, err
+	}
 
 	cfg := &Config{
 		AppEnv:                   appEnv,
@@ -212,6 +232,8 @@ func LoadFromLookup(lookup lookupFunc) (*Config, error) {
 		LogLevel:                 logLevel,
 		DBMinConns:               int32(dbMinConns),
 		DBMaxConns:               int32(dbMaxConns),
+		MaxUploadSize:            maxUploadSize,
+		MediaRoot:                mediaRoot,
 	}
 	if cfg.IsProduction() {
 		if err := ValidateProductionConfig(cfg); err != nil {
