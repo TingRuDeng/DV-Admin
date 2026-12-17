@@ -25,11 +25,12 @@ type Repository interface {
 }
 
 type SQLRepository struct {
+	pool    *pgxpool.Pool
 	queries *sqlcgen.Queries
 }
 
 func NewSQLRepository(pool *pgxpool.Pool) *SQLRepository {
-	return &SQLRepository{queries: sqlcgen.New(pool)}
+	return &SQLRepository{pool: pool, queries: sqlcgen.New(pool)}
 }
 
 func (r *SQLRepository) GetUserByUsername(ctx context.Context, username string) (User, error) {

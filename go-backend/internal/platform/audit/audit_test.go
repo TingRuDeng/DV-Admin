@@ -40,8 +40,10 @@ func (s *recordingSink) snapshot() []Entry {
 
 func TestMaskSensitiveDataAndQuerySerialization(t *testing.T) {
 	masked := MaskSensitiveData(map[string]any{
-		"name":     "Alice",
-		"password": "must-not-leak",
+		"name":      "Alice",
+		"password":  "must-not-leak",
+		"state":     "state-secret",
+		"statement": "statement-visible",
 		"nested": map[string]any{
 			"accessToken": "token-value",
 			"Api_Key":     "key-value",
@@ -52,30 +54,87 @@ func TestMaskSensitiveDataAndQuerySerialization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encodeCompactJSON() error = %v", err)
 	}
-	for _, secret := range []string{"must-not-leak", "token-value", "key-value", "hidden"} {
+	for _, secret := range []string{"must-not-leak", "state-secret", "token-value", "key-value", "hidden"} {
 		if strings.Contains(encoded, secret) {
 			t.Fatalf("masked data leaks %q: %s", secret, encoded)
 		}
 	}
-	if !strings.Contains(encoded, "Alice") || !strings.Contains(encoded, "******") {
+	if !strings.Contains(encoded, "Alice") || !strings.Contains(encoded, "******") ||
+		!strings.Contains(encoded, "statement-visible") {
 		t.Fatalf("unexpected masked data: %s", encoded)
 	}
 
 	serialized := SerializeQueryParams(url.Values{
-		"token":  {"secret"},
-		"search": {"one", "two"},
-		"empty":  {""},
+		"token":     {"secret"},
+		"state":     {"state-query-secret"},
+		"statement": {"statement-query-visible"},
+		"search":    {"one", "two"},
+		"empty":     {""},
 	})
 	var parsed map[string]any
 	if err := json.Unmarshal([]byte(serialized), &parsed); err != nil {
 		t.Fatalf("unmarshal query params: %v", err)
 	}
-	if parsed["token"] != "******" || parsed["empty"] != "" {
+	if parsed["token"] != "******" || parsed["state"] != "******" ||
+		parsed["statement"] != "statement-query-visible" || parsed["empty"] != "" {
 		t.Fatalf("unexpected query masking: %#v", parsed)
 	}
 	search, ok := parsed["search"].([]any)
 	if !ok || len(search) != 2 || search[0] != "one" || search[1] != "two" {
 		t.Fatalf("unexpected duplicate query values: %#v", parsed["search"])
+	}
+}
+
+func TestOIDCExcludedPathSkipsBodyCaptureWithoutBreakingHandler(t *testing.T) {
+	sink := &recordingSink{}
+	middleware := Middleware(sink, Options{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	seenBody := ""
+	router := chi.NewRouter()
+	router.With(middleware).Post("/api/v1/oauth/oidc/login/", func(writer http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("handler read body: %v", err)
+		}
+		seenBody = string(raw)
+		writer.WriteHeader(http.StatusOK)
+		_, _ = writer.Write([]byte(`{"code":20000}`))
+	})
+	body := `{"authorizationCode":"one-time-code","state":"sensitive-state","flowSecret":"flow-secret"}`
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/api/v1/oauth/oidc/login/",
+		strings.NewReader(body),
+	)
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, request)
+	if response.Code != http.StatusOK || seenBody != body {
+		t.Fatalf("handler response=%d body=%q", response.Code, seenBody)
+	}
+	entries := sink.snapshot()
+	if len(entries) != 1 {
+		t.Fatalf("persisted entries = %d, want 1", len(entries))
+	}
+	entry := entries[0]
+	if entry.RequestBody != "" {
+		t.Fatalf("excluded OIDC path must not persist request body: %q", entry.RequestBody)
+	}
+	bodyValue, ok := entry.RequestContext["body"].(map[string]any)
+	if !ok || len(bodyValue) != 0 {
+		t.Fatalf("excluded OIDC path body context should be empty: %#v", entry.RequestContext["body"])
+	}
+	if entry.RequestContext["bodyHash"] != "" {
+		t.Fatalf("excluded OIDC path bodyHash should be empty: %#v", entry.RequestContext["bodyHash"])
+	}
+	bodyCapture, ok := entry.RequestContext["bodyCapture"].(map[string]any)
+	if !ok || bodyCapture["status"] != "skipped" || bodyCapture["reason"] != "excluded-path" {
+		t.Fatalf("unexpected bodyCapture: %#v", entry.RequestContext["bodyCapture"])
+	}
+	encoded, _ := json.Marshal(entry)
+	for _, secret := range []string{"one-time-code", "sensitive-state", "flow-secret"} {
+		if strings.Contains(string(encoded), secret) {
+			t.Fatalf("entry leaks %q: %s", secret, encoded)
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -44,6 +45,8 @@ var (
 		"changeme",
 		"compose-dev-",
 	}
+	emailDomainPattern   = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$`)
+	oidcSettingSeparator = regexp.MustCompile(`[\s,]+`)
 )
 
 // ValidateProductionConfig 集中执行生产环境 fail-closed 安全校验。
@@ -74,7 +77,72 @@ func ValidateProductionConfig(cfg *Config) error {
 	if err := ValidateProductionMediaRoot(cfg.MediaRoot); err != nil {
 		return err
 	}
+	if cfg.OIDCEnabled {
+		if err := ValidateOIDCEnabledConfig(cfg, true); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// ValidateOIDCEnabledConfig 校验启用单点登录后的配置边界。
+// 生产环境要求必填项齐全、issuer/redirect 使用 https，所有环境均拒绝相对地址与 fragment。
+func ValidateOIDCEnabledConfig(cfg *Config, production bool) error {
+	if cfg == nil || !cfg.OIDCEnabled {
+		return nil
+	}
+	scopes := splitOIDCSetting(cfg.OIDCScopes)
+	if !containsSettingValue(scopes, "openid") {
+		return errors.New("OIDC_SCOPES 必须包含 openid")
+	}
+	if production {
+		if strings.TrimSpace(cfg.OIDCIssuer) == "" {
+			return errors.New("OIDC_ISSUER 未配置")
+		}
+		if strings.TrimSpace(cfg.OIDCClientID) == "" {
+			return errors.New("OIDC_CLIENT_ID 未配置")
+		}
+		if strings.TrimSpace(cfg.OIDCRedirectURI) == "" {
+			return errors.New("OIDC_REDIRECT_URI 未配置")
+		}
+	}
+	if err := validateOIDCEndpointURL("OIDC_ISSUER", cfg.OIDCIssuer, production); err != nil {
+		return err
+	}
+	if err := validateOIDCEndpointURL("OIDC_REDIRECT_URI", cfg.OIDCRedirectURI, production); err != nil {
+		return err
+	}
+	if production && len(cfg.OIDCIssuer) > 255 {
+		return errors.New("OIDC_ISSUER 长度不能超过 255 字符")
+	}
+	return nil
+}
+
+func validateOIDCEndpointURL(name, value string, production bool) error {
+	trimmed := strings.TrimSpace(value)
+	if trimmed == "" {
+		return nil
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
+		return fmt.Errorf("%s 必须为绝对 http/https URL", name)
+	}
+	if parsed.Fragment != "" || strings.Contains(trimmed, "#") {
+		return fmt.Errorf("%s 不能包含 fragment", name)
+	}
+	if production && parsed.Scheme != "https" {
+		return fmt.Errorf("%s 在生产环境必须使用 https", name)
+	}
+	return nil
+}
+
+func containsSettingValue(values []string, target string) bool {
+	for _, value := range values {
+		if value == target {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateProductionMediaRoot 要求生产媒体目录为绝对路径且不含未解析的 .. 路径段。

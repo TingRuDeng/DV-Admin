@@ -78,6 +78,9 @@ func normalizeSensitiveKey(key string) string {
 
 func isSensitiveKey(key string) bool {
 	normalized := normalizeSensitiveKey(key)
+	if normalized == "state" {
+		return true
+	}
 	for _, keyword := range sensitiveKeywords {
 		if strings.Contains(normalized, keyword) {
 			return true

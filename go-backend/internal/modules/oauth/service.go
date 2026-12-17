@@ -35,6 +35,8 @@ var mobileLoginPattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
 type Options struct {
 	TrustedProxyIPs string
 	AccessCache     *auth.AccessCache
+	CaptchaEnabled  bool
+	CaptchaStore    CaptchaStore
 }
 
 type Service struct {
@@ -44,6 +46,8 @@ type Service struct {
 	limiter         auth.LoginLimiter
 	accessCache     *auth.AccessCache
 	trustedProxyIPs string
+	captchaEnabled  bool
+	captchaStore    CaptchaStore
 	now             func() time.Time
 }
 
@@ -61,6 +65,8 @@ func NewService(
 		limiter:         limiter,
 		accessCache:     options.AccessCache,
 		trustedProxyIPs: options.TrustedProxyIPs,
+		captchaEnabled:  options.CaptchaEnabled,
+		captchaStore:    options.CaptchaStore,
 		now:             time.Now,
 	}
 }
@@ -68,6 +74,8 @@ func NewService(
 type LoginInput struct {
 	Username     string
 	Password     string
+	CaptchaKey   string
+	CaptchaCode  string
 	PeerIP       string
 	ForwardedFor string
 }
@@ -79,6 +87,9 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (LoginResult, err
 		return LoginResult{}, err
 	} else if retry > 0 {
 		return LoginResult{}, rateLimitError(retry)
+	}
+	if err := s.checkLoginCaptcha(ctx, input, clientIP); err != nil {
+		return LoginResult{}, err
 	}
 	user, err := s.findLoginUser(ctx, input.Username)
 	if err != nil && !errors.Is(err, ErrNotFound) {
@@ -119,18 +130,63 @@ func (s *Service) Login(ctx context.Context, input LoginInput) (LoginResult, err
 	return loginResultFromPair(pair), nil
 }
 
+func (s *Service) checkLoginCaptcha(
+	ctx context.Context,
+	input LoginInput,
+	clientIP string,
+) error {
+	keyProvided := input.CaptchaKey != ""
+	codeProvided := input.CaptchaCode != ""
+	if !s.captchaEnabled {
+		if !keyProvided && !codeProvided {
+			return nil
+		}
+		if !keyProvided || !codeProvided {
+			return s.rejectInvalidCaptcha(ctx, input.Username, clientIP)
+		}
+		valid, err := s.verifyCaptcha(ctx, input.CaptchaKey, input.CaptchaCode)
+		if err != nil {
+			return err
+		}
+		if !valid {
+			return s.rejectInvalidCaptcha(ctx, input.Username, clientIP)
+		}
+		return nil
+	}
+	if !keyProvided || !codeProvided {
+		return s.rejectInvalidCaptcha(ctx, input.Username, clientIP)
+	}
+	valid, err := s.verifyCaptcha(ctx, input.CaptchaKey, input.CaptchaCode)
+	if err != nil {
+		return err
+	}
+	if !valid {
+		return s.rejectInvalidCaptcha(ctx, input.Username, clientIP)
+	}
+	return nil
+}
+
 // ensureSessionAfterRevocation 保证重置密码后同一秒内重新登录的新会话晚于撤销时间点。
 func (s *Service) ensureSessionAfterRevocation(
 	ctx context.Context,
 	userID int64,
 	sessionStartedAt time.Time,
 ) (time.Time, error) {
-	if s.store == nil || userID <= 0 || userID > math.MaxInt32 {
+	return ensureSessionAfterRevocation(ctx, s.store, userID, sessionStartedAt)
+}
+
+func ensureSessionAfterRevocation(
+	ctx context.Context,
+	store auth.StateStore,
+	userID int64,
+	sessionStartedAt time.Time,
+) (time.Time, error) {
+	if store == nil || userID <= 0 || userID > math.MaxInt32 {
 		return sessionStartedAt, nil
 	}
 	candidate := sessionStartedAt
 	for attempts := 0; attempts < 5; attempts++ {
-		revoked, err := s.store.IsUserRevoked(ctx, int32(userID), candidate)
+		revoked, err := store.IsUserRevoked(ctx, int32(userID), candidate)
 		if err != nil {
 			return time.Time{}, storeUnavailableError()
 		}

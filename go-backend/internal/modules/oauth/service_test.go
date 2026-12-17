@@ -255,6 +255,22 @@ func (l *fakeLimiter) Enforce(_ context.Context, action, username, clientIP stri
 	return l.retry, nil
 }
 
+func (l *fakeLimiter) EnforceIPLimit(_ context.Context, clientIP string) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.calls = append(l.calls, limitCall{action: "ip-check", clientIP: clientIP})
+	if err := l.errByAction["ip-check"]; err != nil {
+		return 0, err
+	}
+	if l.err != nil {
+		return 0, l.err
+	}
+	if retry := l.retryByAction["ip-check"]; retry > 0 {
+		return retry, nil
+	}
+	return l.retry, nil
+}
+
 func (l *fakeLimiter) lastCall() limitCall {
 	l.mu.Lock()
 	defer l.mu.Unlock()

@@ -3,7 +3,9 @@ module github.com/TingRuDeng/DV-Admin/go-backend
 go 1.24.0
 
 require (
+	github.com/dchest/captcha v1.1.0
 	github.com/go-chi/chi/v5 v5.2.3
+	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/golang-jwt/jwt/v5 v5.3.0
 	github.com/jackc/pgx/v5 v5.7.6
 	github.com/mozillazg/go-pinyin v0.21.0
