@@ -9,15 +9,17 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
-	service       *Service
-	authenticator auth.TokenAuthenticator
-	permissions   auth.PermissionMiddleware
+	service         *Service
+	authenticator   auth.TokenAuthenticator
+	permissions     auth.PermissionMiddleware
+	auditMiddleware func(http.Handler) http.Handler
 }
 
 func NewHandler(service *Service, authenticator auth.TokenAuthenticator) *Handler {
@@ -28,11 +30,20 @@ func NewHandler(service *Service, authenticator auth.TokenAuthenticator) *Handle
 	}
 }
 
+// WithAudit 挂载写请求审计中间件，保持 RequireAuth -> audit -> RequirePerm 顺序。
+func (h *Handler) WithAudit(middleware func(http.Handler) http.Handler) *Handler {
+	h.auditMiddleware = middleware
+	return h
+}
+
 func (h *Handler) middlewares(permission string) []func(http.Handler) http.Handler {
-	return []func(http.Handler) http.Handler{
+	middlewares := []func(http.Handler) http.Handler{
 		auth.RequireAuth(h.authenticator),
-		h.permissions.RequirePerm(permission),
 	}
+	if h.auditMiddleware != nil {
+		middlewares = append(middlewares, h.auditMiddleware)
+	}
+	return append(middlewares, h.permissions.RequirePerm(permission))
 }
 
 func (h *Handler) RegisterRoutes(router chi.Router) {
@@ -40,6 +51,8 @@ func (h *Handler) RegisterRoutes(router chi.Router) {
 	h.registerMenuRoutes(router)
 	h.registerRoleRoutes(router)
 	h.registerUserRoutes(router)
+	h.registerLogRoutes(router)
+	h.registerNoticeRoutes(router)
 }
 
 func (h *Handler) registerDepartmentRoutes(router chi.Router) {
@@ -82,6 +95,9 @@ func (h *Handler) registerUserRoutes(router chi.Router) {
 	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/", h.listUsers)
 	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/options", h.listUserOptions)
 	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/options/", h.listUserOptions)
+	router.With(h.middlewares("system:users:import")...).Get("/api/v1/system/users/template", h.downloadUserImportTemplate)
+	router.With(h.middlewares("system:users:import")...).Post("/api/v1/system/users/import", h.importUsers)
+	router.With(h.middlewares("system:users:export")...).Post("/api/v1/system/users/export/", h.exportUsers)
 	router.With(h.middlewares("system:users:add")...).Post("/api/v1/system/users/", h.createUser)
 	router.With(h.middlewares("system:users:delete")...).Delete("/api/v1/system/users/", h.batchDeleteUsers)
 	router.With(h.middlewares("system:users:delete")...).Post("/api/v1/system/users/batch-delete/retry/", h.retryBatchDeleteUsers)
@@ -300,6 +316,18 @@ func (h *Handler) createDepartment(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := []string{"name"}
+	if payload.Status != nil {
+		changedFields = append(changedFields, "status")
+	}
+	if payload.Sort != nil {
+		changedFields = append(changedFields, "sort")
+	}
+	if payload.ParentID != nil || payload.ParentIDSnake != nil {
+		changedFields = append(changedFields, "parentId")
+	}
+	audit.SetObject(r, "system.departments", "", audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "创建部门")
 	input := DeptCreateInput{Name: *payload.Name, Status: 1}
 	if payload.Status != nil {
 		input.Status = *payload.Status
@@ -317,6 +345,7 @@ func (h *Handler) createDepartment(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.departments", dept.ID, audit.WithChangedFields(changedFields...))
 	httpapi.WriteSuccessMessage(w, "创建成功", dept)
 }
 
@@ -339,6 +368,21 @@ func (h *Handler) updateDepartment(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := make([]string, 0, 4)
+	if payload.Name != nil {
+		changedFields = append(changedFields, "name")
+	}
+	if payload.Status != nil {
+		changedFields = append(changedFields, "status")
+	}
+	if payload.Sort != nil {
+		changedFields = append(changedFields, "sort")
+	}
+	if payload.ParentID.Set || payload.ParentIDSnake.Set {
+		changedFields = append(changedFields, "parentId")
+	}
+	audit.SetObject(r, "system.departments", id, audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "更新部门")
 	input := DeptUpdateInput{
 		Name:   payload.Name,
 		Status: payload.Status,
@@ -365,6 +409,8 @@ func (h *Handler) deleteDepartment(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.departments", id)
+	audit.SetOperation(r, "删除部门")
 	if err := h.service.DeleteDepartment(r.Context(), id); err != nil {
 		writeAPIError(w, err)
 		return
@@ -387,10 +433,23 @@ func (h *Handler) bulkDeleteDepartments(w http.ResponseWriter, r *http.Request) 
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(
+		r,
+		"system.departments",
+		"",
+		audit.WithChangedFields("ids"),
+		audit.WithContext(batchIDsContext(ids)),
+	)
+	audit.SetOperation(r, "批量删除部门")
 	if err := h.service.BulkDeleteDepartments(r.Context(), ids); err != nil {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetContext(r, map[string]any{
+		"successCount": len(ids),
+		"failedCount":  0,
+		"failureCodes": []string{},
+	})
 	httpapi.WriteSuccessMessage(w, "删除成功", nil)
 }
 
@@ -462,6 +521,51 @@ func (h *Handler) createMenu(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := []string{"name"}
+	if payload.Type != nil {
+		changedFields = append(changedFields, "type")
+	}
+	if payload.RouteName != nil {
+		changedFields = append(changedFields, "routeName")
+	}
+	if payload.RoutePath != nil {
+		changedFields = append(changedFields, "routePath")
+	}
+	if payload.Component != nil {
+		changedFields = append(changedFields, "component")
+	}
+	if payload.Sort != nil {
+		changedFields = append(changedFields, "sort")
+	}
+	if payload.Visible != nil {
+		changedFields = append(changedFields, "visible")
+	}
+	if payload.Icon != nil {
+		changedFields = append(changedFields, "icon")
+	}
+	if payload.Redirect != nil {
+		changedFields = append(changedFields, "redirect")
+	}
+	if payload.Perm != nil {
+		changedFields = append(changedFields, "perm")
+	}
+	if payload.KeepAlive.Set {
+		changedFields = append(changedFields, "keepAlive")
+	}
+	if payload.AlwaysShow.Set {
+		changedFields = append(changedFields, "alwaysShow")
+	}
+	if len(payload.Params) > 0 {
+		changedFields = append(changedFields, "params")
+	}
+	if payload.Desc != nil {
+		changedFields = append(changedFields, "desc")
+	}
+	if payload.ParentID != nil || payload.ParentSnake != nil {
+		changedFields = append(changedFields, "parentId")
+	}
+	audit.SetObject(r, "system.permissions", "", audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "创建菜单")
 	params, err := validateParamsPayload(payload.Params, true)
 	if err != nil {
 		writeAPIError(w, err)
@@ -504,6 +608,7 @@ func (h *Handler) createMenu(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.permissions", menu.ID, audit.WithChangedFields(changedFields...))
 	httpapi.WriteSuccessMessage(w, "创建成功", menu)
 }
 
@@ -537,6 +642,54 @@ func (h *Handler) updateMenu(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := make([]string, 0, 17)
+	if payload.Name != nil {
+		changedFields = append(changedFields, "name")
+	}
+	if payload.Type != nil {
+		changedFields = append(changedFields, "type")
+	}
+	if payload.RouteName != nil {
+		changedFields = append(changedFields, "routeName")
+	}
+	if payload.RoutePath != nil {
+		changedFields = append(changedFields, "routePath")
+	}
+	if payload.Component != nil {
+		changedFields = append(changedFields, "component")
+	}
+	if payload.Sort != nil {
+		changedFields = append(changedFields, "sort")
+	}
+	if payload.Visible != nil {
+		changedFields = append(changedFields, "visible")
+	}
+	if payload.Icon != nil {
+		changedFields = append(changedFields, "icon")
+	}
+	if payload.Redirect != nil {
+		changedFields = append(changedFields, "redirect")
+	}
+	if payload.Perm != nil {
+		changedFields = append(changedFields, "perm")
+	}
+	if payload.KeepAlive.Set {
+		changedFields = append(changedFields, "keepAlive")
+	}
+	if payload.AlwaysShow.Set {
+		changedFields = append(changedFields, "alwaysShow")
+	}
+	if len(payload.Params) > 0 {
+		changedFields = append(changedFields, "params")
+	}
+	if payload.Desc != nil {
+		changedFields = append(changedFields, "desc")
+	}
+	if payload.ParentID.Set || payload.ParentSnake.Set {
+		changedFields = append(changedFields, "parentId")
+	}
+	audit.SetObject(r, "system.permissions", id, audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "更新菜单")
 	params, err := validateParamsPayload(payload.Params, false)
 	if err != nil {
 		writeAPIError(w, err)
@@ -604,6 +757,8 @@ func (h *Handler) deleteMenu(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.permissions", id)
+	audit.SetOperation(r, "删除菜单")
 	if err := h.service.DeleteMenu(r.Context(), id); err != nil {
 		writeAPIError(w, err)
 		return

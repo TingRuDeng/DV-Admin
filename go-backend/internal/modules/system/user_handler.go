@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 )
@@ -145,6 +146,36 @@ func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := []string{"username"}
+	if payload.Password != nil {
+		changedFields = append(changedFields, "password")
+	}
+	if payload.Name != nil {
+		changedFields = append(changedFields, "name")
+	}
+	if payload.Email != nil {
+		changedFields = append(changedFields, "email")
+	}
+	if payload.Mobile != nil {
+		changedFields = append(changedFields, "mobile")
+	}
+	if payload.Gender != nil {
+		changedFields = append(changedFields, "gender")
+	}
+	if payload.IsActive != nil || payload.IsActiveSnake != nil {
+		changedFields = append(changedFields, "isActive")
+	}
+	if payload.DeptID != nil || payload.DeptIDSnake != nil {
+		changedFields = append(changedFields, "deptId")
+	}
+	if payload.Avatar != nil {
+		changedFields = append(changedFields, "avatar")
+	}
+	if payload.Roles != nil || payload.RoleIDs != nil || payload.RoleIDsSnake != nil {
+		changedFields = append(changedFields, "roles")
+	}
+	audit.SetObject(r, "system.users", "", audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "创建用户")
 	if payload.Password != nil {
 		if err := validateUserPassword(
 			*payload.Password,
@@ -181,6 +212,7 @@ func (h *Handler) createUser(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.users", user.ID, audit.WithChangedFields(changedFields...))
 	httpapi.WriteSuccessMessage(w, "创建成功", user)
 }
 
@@ -210,6 +242,33 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	changedFields := make([]string, 0, 9)
+	if payload.Name != nil {
+		changedFields = append(changedFields, "name")
+	}
+	if payload.Email != nil {
+		changedFields = append(changedFields, "email")
+	}
+	if payload.Mobile != nil {
+		changedFields = append(changedFields, "mobile")
+	}
+	if payload.Gender != nil {
+		changedFields = append(changedFields, "gender")
+	}
+	if payload.IsActive != nil || payload.IsActiveSnake != nil {
+		changedFields = append(changedFields, "isActive")
+	}
+	if payload.DeptID != nil || payload.DeptIDSnake != nil {
+		changedFields = append(changedFields, "deptId")
+	}
+	if payload.Avatar != nil {
+		changedFields = append(changedFields, "avatar")
+	}
+	if payload.Roles != nil || payload.RoleIDs != nil || payload.RoleIDsSnake != nil {
+		changedFields = append(changedFields, "roles")
+	}
+	audit.SetObject(r, "system.users", id, audit.WithChangedFields(changedFields...))
+	audit.SetOperation(r, "更新用户")
 	input := UserUpdateInput{
 		Name:     payload.Name,
 		Email:    payload.Email,
@@ -249,6 +308,8 @@ func (h *Handler) partialUpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	audit.SetObject(r, "system.users", id, audit.WithChangedFields("isActive"))
+	audit.SetOperation(r, "局部更新用户")
 	user, err := h.service.PartialUpdateUser(r.Context(), currentActor(r), id, UserPartialUpdateInput{IsActive: *value})
 	if err != nil {
 		writeAPIError(w, err)
@@ -263,6 +324,8 @@ func (h *Handler) deleteUser(w http.ResponseWriter, r *http.Request) {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.users", id)
+	audit.SetOperation(r, "删除用户")
 	if err := h.service.DeleteUser(r.Context(), currentActor(r), id); err != nil {
 		writeAPIError(w, err)
 		return
@@ -289,11 +352,20 @@ func (h *Handler) batchDeleteUsers(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	audit.SetObject(
+		r,
+		"system.users",
+		"",
+		audit.WithChangedFields("ids"),
+		audit.WithContext(batchIDsContext(ids)),
+	)
+	audit.SetOperation(r, "批量删除用户")
 	result, err := h.service.BatchDeleteUsers(r.Context(), currentActor(r), ids, false)
 	if err != nil {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetContext(r, batchResultAuditContext(result))
 	httpapi.WriteSuccessMessage(w, "批量删除完成", result)
 }
 
@@ -302,11 +374,20 @@ func (h *Handler) retryBatchDeleteUsers(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
+	audit.SetObject(
+		r,
+		"system.users",
+		"",
+		audit.WithChangedFields("ids", "retry"),
+		audit.WithContext(batchIDsContext(ids)),
+	)
+	audit.SetOperation(r, "重试批量删除用户")
 	result, err := h.service.BatchDeleteUsers(r.Context(), currentActor(r), ids, true)
 	if err != nil {
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetContext(r, batchResultAuditContext(result))
 	httpapi.WriteSuccessMessage(w, "批量删除重试完成", result)
 }
 
@@ -335,6 +416,8 @@ func (h *Handler) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 		writeValidationFailure(w)
 		return
 	}
+	audit.SetObject(r, "system.users", id, audit.WithChangedFields("password"))
+	audit.SetOperation(r, "重置用户密码")
 	if err := validateUserPassword(
 		*payload.Password,
 		h.service.config.PasswordMinLength,
@@ -362,6 +445,8 @@ func (h *Handler) resetUserPasswordToDefault(w http.ResponseWriter, r *http.Requ
 		writeAPIError(w, err)
 		return
 	}
+	audit.SetObject(r, "system.users", id, audit.WithChangedFields("password"))
+	audit.SetOperation(r, "重置用户密码为默认")
 	if err := h.service.ResetUserPassword(r.Context(), currentActor(r), id, UserResetPasswordInput{}); err != nil {
 		writeAPIError(w, err)
 		return

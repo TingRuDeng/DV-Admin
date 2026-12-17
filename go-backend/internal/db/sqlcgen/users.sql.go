@@ -188,6 +188,35 @@ func (q *Queries) InsertUserRoles(ctx context.Context, arg InsertUserRolesParams
 	return err
 }
 
+const listActiveRoleIDsByIDs = `-- name: ListActiveRoleIDsByIDs :many
+SELECT id
+FROM system_roles
+WHERE id = ANY($1::integer[])
+  AND status = 1
+ORDER BY id
+FOR UPDATE
+`
+
+func (q *Queries) ListActiveRoleIDsByIDs(ctx context.Context, dollar_1 []int32) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listActiveRoleIDsByIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int32{}
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllPermissionIDs = `-- name: ListAllPermissionIDs :many
 SELECT id
 FROM system_permissions
@@ -207,6 +236,60 @@ func (q *Queries) ListAllPermissionIDs(ctx context.Context) ([]int32, error) {
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExistingMobiles = `-- name: ListExistingMobiles :many
+SELECT mobile::text
+FROM system_users
+WHERE mobile = ANY($1::text[])
+ORDER BY mobile
+`
+
+func (q *Queries) ListExistingMobiles(ctx context.Context, dollar_1 []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listExistingMobiles, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var mobile string
+		if err := rows.Scan(&mobile); err != nil {
+			return nil, err
+		}
+		items = append(items, mobile)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExistingUsernames = `-- name: ListExistingUsernames :many
+SELECT username
+FROM system_users
+WHERE username = ANY($1::text[])
+ORDER BY username
+`
+
+func (q *Queries) ListExistingUsernames(ctx context.Context, dollar_1 []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listExistingUsernames, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var username string
+		if err := rows.Scan(&username); err != nil {
+			return nil, err
+		}
+		items = append(items, username)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

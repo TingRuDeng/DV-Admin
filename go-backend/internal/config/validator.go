@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -68,6 +69,24 @@ func ValidateProductionConfig(cfg *Config) error {
 	for _, origin := range cfg.CORSAllowedOrigins {
 		if strings.Contains(origin, "*") {
 			return errors.New("生产环境 CORS_ALLOWED_ORIGINS 不允许带凭据通配符 *")
+		}
+	}
+	if err := ValidateProductionMediaRoot(cfg.MediaRoot); err != nil {
+		return err
+	}
+	return nil
+}
+
+// ValidateProductionMediaRoot 要求生产媒体目录为绝对路径且不含未解析的 .. 路径段。
+func ValidateProductionMediaRoot(mediaRoot string) error {
+	if strings.TrimSpace(mediaRoot) == "" || !filepath.IsAbs(mediaRoot) {
+		return errors.New("生产环境 MEDIA_ROOT 必须为绝对路径")
+	}
+	for _, segment := range strings.FieldsFunc(mediaRoot, func(r rune) bool {
+		return r == '/' || r == '\\'
+	}) {
+		if segment == ".." {
+			return errors.New("生产环境 MEDIA_ROOT 不能包含未解析的 .. 路径段")
 		}
 	}
 	return nil

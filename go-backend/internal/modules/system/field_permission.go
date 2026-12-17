@@ -78,6 +78,23 @@ func (c *FieldPermissionChecker) CanViewPlainFields(
 	return ok, nil
 }
 
+// HasPermission 判断操作者是否拥有指定权限码，超管始终返回 true。
+func (c *FieldPermissionChecker) HasPermission(
+	ctx context.Context,
+	principal auth.Principal,
+	permissionCode string,
+) (bool, error) {
+	permissions, superuser, err := c.permissionSet(ctx, principal)
+	if err != nil {
+		return false, err
+	}
+	if superuser {
+		return true, nil
+	}
+	_, ok := permissions[permissionCode]
+	return ok, nil
+}
+
 func (c *FieldPermissionChecker) CanWriteSensitiveUserFields(
 	ctx context.Context,
 	principal auth.Principal,

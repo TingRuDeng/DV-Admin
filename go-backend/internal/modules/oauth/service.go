@@ -328,7 +328,11 @@ func (s *Service) UserInfo(ctx context.Context, user User) (UserInfo, error) {
 	}
 	avatar := user.Avatar
 	if avatar != "" && !strings.HasPrefix(avatar, "http") && !strings.HasPrefix(avatar, "/media") {
-		avatar = "/media/" + avatar
+		if strings.Contains(avatar, "/") {
+			avatar = "/media/" + avatar
+		} else {
+			avatar = "/media/avatar/" + avatar
+		}
 	}
 	return UserInfo{
 		ID:        user.ID,

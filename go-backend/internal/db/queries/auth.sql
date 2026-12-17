@@ -100,6 +100,56 @@ INNER JOIN system_users_to_system_roles ur ON ur.roles_id = r.id
 WHERE ur.users_id = $1
 ORDER BY r.sort, r.id;
 
+-- name: ListUserRolesWithCodeByUserID :many
+SELECT
+    r.id,
+    r.name,
+    r.code,
+    r.status,
+    r.sort
+FROM system_roles r
+INNER JOIN system_users_to_system_roles ur ON ur.roles_id = r.id
+WHERE ur.users_id = $1
+ORDER BY r.sort, r.id;
+
+-- name: UpdateUserProfile :one
+UPDATE system_users
+SET name = $2,
+    name_pinyin = $3,
+    name_pinyin_initials = $4,
+    email = $5,
+    mobile = $6,
+    gender = $7,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1
+RETURNING
+    id,
+    username,
+    password,
+    name,
+    name_pinyin,
+    name_pinyin_initials,
+    email,
+    mobile,
+    avatar,
+    gender,
+    is_active,
+    is_superuser,
+    is_staff,
+    dept_id,
+    last_login,
+    first_name,
+    last_name,
+    date_joined,
+    created_at,
+    updated_at;
+
+-- name: UpdateUserAvatar :exec
+UPDATE system_users
+SET avatar = $2,
+    updated_at = CURRENT_TIMESTAMP
+WHERE id = $1;
+
 -- name: ListUserPermissionCodes :many
 SELECT DISTINCT p.perm
 FROM system_permissions p

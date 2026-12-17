@@ -6,14 +6,16 @@ import (
 	"io"
 	"net/http"
 
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
-	service       *Service
-	authenticator auth.TokenAuthenticator
+	service         *Service
+	authenticator   auth.TokenAuthenticator
+	auditMiddleware func(http.Handler) http.Handler
 }
 
 func NewHandler(service *Service, authenticators ...auth.TokenAuthenticator) *Handler {
@@ -26,15 +28,26 @@ func NewHandler(service *Service, authenticators ...auth.TokenAuthenticator) *Ha
 	return &Handler{service: service, authenticator: authenticator}
 }
 
+// WithAudit 挂载写请求审计中间件。
+func (h *Handler) WithAudit(middleware func(http.Handler) http.Handler) *Handler {
+	h.auditMiddleware = middleware
+	return h
+}
+
 func (h *Handler) RegisterRoutes(router chi.Router) {
-	router.Post("/api/v1/oauth/login/", h.login)
-	router.Post("/api/v1/oauth/refresh-token/", h.refreshToken)
-	router.Group(func(protected chi.Router) {
-		protected.Use(auth.RequireAuth(h.authenticator))
-		protected.Post("/api/v1/oauth/logout/", h.logout)
-		protected.Get("/api/v1/oauth/info/", h.info)
-		protected.Get("/api/v1/oauth/menus/routes/", h.routes)
-	})
+	publicWrites := []func(http.Handler) http.Handler{}
+	if h.auditMiddleware != nil {
+		publicWrites = append(publicWrites, h.auditMiddleware)
+	}
+	router.With(publicWrites...).Post("/api/v1/oauth/login/", h.login)
+	router.With(publicWrites...).Post("/api/v1/oauth/refresh-token/", h.refreshToken)
+	protectedWrites := []func(http.Handler) http.Handler{auth.RequireAuth(h.authenticator)}
+	if h.auditMiddleware != nil {
+		protectedWrites = append(protectedWrites, h.auditMiddleware)
+	}
+	router.With(protectedWrites...).Post("/api/v1/oauth/logout/", h.logout)
+	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/info/", h.info)
+	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/menus/routes/", h.routes)
 }
 
 type loginPayload struct {
@@ -43,6 +56,13 @@ type loginPayload struct {
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+	audit.SetObject(
+		r,
+		"system.users",
+		"",
+		audit.WithChangedFields("username", "password"),
+	)
+	audit.SetOperation(r, "用户登录")
 	var payload loginPayload
 	if err := decodeJSON(w, r, &payload, false); err != nil {
 		writeValidationError(w)
@@ -71,6 +91,8 @@ type refreshPayload struct {
 }
 
 func (h *Handler) refreshToken(w http.ResponseWriter, r *http.Request) {
+	audit.SetObject(r, "system.users", "", audit.WithChangedFields("refreshToken"))
+	audit.SetOperation(r, "刷新令牌")
 	var payload refreshPayload
 	if err := decodeJSON(w, r, &payload, false); err != nil {
 		writeValidationError(w)
@@ -102,6 +124,13 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := UserFromPrincipal(authContext.Principal)
+	audit.SetObject(
+		r,
+		"system.users",
+		authContext.Principal.ID,
+		audit.WithChangedFields("refreshToken"),
+	)
+	audit.SetOperation(r, "用户登出")
 	refreshToken := ""
 	var payload logoutPayload
 	if err := decodeJSON(w, r, &payload, true); err != nil && !errors.Is(err, io.EOF) {
