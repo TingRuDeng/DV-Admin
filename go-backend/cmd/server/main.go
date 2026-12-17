@@ -17,6 +17,7 @@ import (
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/config"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/db"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/oauth"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/system"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 	"github.com/redis/go-redis/v9"
@@ -132,9 +133,18 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 	)
 	store := auth.NewRedisStore(redisClient)
 	limiter := auth.NewLoginThrottle(redisClient)
+	accessCache := auth.NewAccessCache(redisClient)
 	repository := oauth.NewSQLRepository(pool)
 	service := oauth.NewService(repository, tokens, store, limiter, oauth.Options{
 		TrustedProxyIPs: cfg.TrustedProxyIPs,
+		AccessCache:     accessCache,
+	})
+	authenticator := oauth.NewAuthenticator(service)
+	systemService := system.NewService(pool, store, accessCache, system.ServiceConfig{
+		DefaultPassword:   cfg.DefaultPassword,
+		PasswordMinLength: cfg.PasswordMinLength,
+		PasswordMaxLength: cfg.PasswordMaxLength,
+		RefreshTokenTTL:   time.Duration(cfg.RefreshTokenExpireDays) * 24 * time.Hour,
 	})
 	health := httpapi.NewHealthHandler(pool, redisPinger{client: redisClient})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
@@ -142,7 +152,8 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 		Health:             health,
 	})
-	oauth.NewHandler(service).RegisterRoutes(router)
+	oauth.NewHandler(service, authenticator).RegisterRoutes(router)
+	system.NewHandler(systemService, authenticator).RegisterRoutes(router)
 
 	address := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	server := &http.Server{

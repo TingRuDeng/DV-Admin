@@ -19,6 +19,7 @@ import (
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/db"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/oauth"
+	"github.com/TingRuDeng/DV-Admin/go-backend/internal/modules/system"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 	"github.com/jackc/pgx/v5"
@@ -195,15 +196,25 @@ func newIntegrationHTTPServer(
 	t.Helper()
 	store := auth.NewRedisStore(redisClient)
 	limiter := auth.NewLoginThrottle(redisClient)
+	accessCache := auth.NewAccessCache(redisClient)
 	repository := oauth.NewSQLRepository(pool)
 	service := oauth.NewService(repository, tokens, store, limiter, oauth.Options{
 		TrustedProxyIPs: "127.0.0.1/32,::1/128",
+		AccessCache:     accessCache,
+	})
+	authenticator := oauth.NewAuthenticator(service)
+	systemService := system.NewService(pool, store, accessCache, system.ServiceConfig{
+		DefaultPassword:   integrationDefault,
+		PasswordMinLength: auth.MinPasswordLength,
+		PasswordMaxLength: auth.MaxPasswordLength,
+		RefreshTokenTTL:   tokens.RefreshTTL(),
 	})
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CORSAllowedOrigins: []string{"http://localhost:9527", "http://127.0.0.1:9527", "http://localhost:9532"},
 		Health:             httpapi.NewHealthHandler(pool, redisPinger{client: redisClient}),
 	})
-	oauth.NewHandler(service).RegisterRoutes(router)
+	oauth.NewHandler(service, authenticator).RegisterRoutes(router)
+	system.NewHandler(systemService, authenticator).RegisterRoutes(router)
 	return newHTTPTestServer(t, router)
 }
 

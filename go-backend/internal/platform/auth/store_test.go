@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -19,10 +20,11 @@ type authStateHook struct {
 	commands []string
 	evalArgs []any
 	evalVal  int64
+	expiries map[string]int64
 }
 
 func newAuthStateHook() *authStateHook {
-	return &authStateHook{values: map[string]string{}}
+	return &authStateHook{values: map[string]string{}, expiries: map[string]int64{}}
 }
 
 func (h *authStateHook) DialHook(next redis.DialHook) redis.DialHook {
@@ -51,13 +53,26 @@ func (h *authStateHook) ProcessHook(_ redis.ProcessHook) redis.ProcessHook {
 			}
 			cmd.(*redis.IntCmd).SetVal(int64(value))
 			return nil
+		case "get":
+			key := fmt.Sprint(args[1])
+			value, ok := h.values[key]
+			if !ok {
+				return redis.Nil
+			}
+			cmd.(*redis.StringCmd).SetVal(value)
+			return nil
 		case "set":
 			key := fmt.Sprint(args[1])
 			value := fmt.Sprint(args[2])
 			hasNX := false
-			for _, arg := range args[3:] {
-				if strings.EqualFold(fmt.Sprint(arg), "NX") {
+			for index := 3; index < len(args); index++ {
+				arg := fmt.Sprint(args[index])
+				if strings.EqualFold(arg, "NX") {
 					hasNX = true
+				}
+				if strings.EqualFold(arg, "EX") && index+1 < len(args) {
+					seconds, _ := strconv.ParseInt(fmt.Sprint(args[index+1]), 10, 64)
+					h.expiries[key] = seconds
 				}
 			}
 			if hasNX {
@@ -67,7 +82,11 @@ func (h *authStateHook) ProcessHook(_ redis.ProcessHook) redis.ProcessHook {
 				}
 			}
 			h.values[key] = value
-			cmd.(*redis.Cmd).SetVal("OK")
+			if _, ok := cmd.(*redis.StatusCmd); ok {
+				cmd.(*redis.StatusCmd).SetVal("OK")
+			} else if _, ok := cmd.(*redis.Cmd); ok {
+				cmd.(*redis.Cmd).SetVal("OK")
+			}
 			return nil
 		case "eval":
 			h.evalArgs = append([]any(nil), args...)
@@ -246,5 +265,59 @@ func TestLoginThrottlePassesPolicyScriptKeysAndArguments(t *testing.T) {
 	retry, err = throttle.Enforce(context.Background(), "success", "admin", "203.0.113.10")
 	if err != nil || retry != 0 {
 		t.Fatalf("success Enforce() = %d, %v", retry, err)
+	}
+}
+
+func TestRedisStoreUserRevocationLifecycle(t *testing.T) {
+	hook := newAuthStateHook()
+	client := newHookRedisClient(hook)
+	defer func() { _ = client.Close() }()
+	store := NewRedisStore(client)
+	ctx := context.Background()
+	revokedAt := time.Unix(1_800_000_000, 0).UTC()
+	if err := store.RevokeAllUserTokens(ctx, 42, revokedAt, 7*24*time.Hour); err != nil {
+		t.Fatalf("RevokeAllUserTokens() error = %v", err)
+	}
+	key := UserRevokedBeforeKey(42)
+	if key != "dvadmin:user:revoked_before:42" {
+		t.Fatalf("revoked key = %q", key)
+	}
+	if hook.values[key] != "1800000000" {
+		t.Fatalf("revoked value = %q", hook.values[key])
+	}
+	if hook.expiries[key] != 7*24*60*60 {
+		t.Fatalf("revoked ttl = %d", hook.expiries[key])
+	}
+	revoked, err := store.IsUserRevoked(ctx, 42, time.Unix(1_800_000_000, 0))
+	if err != nil || !revoked {
+		t.Fatalf("IsUserRevoked(equal) = %v, %v", revoked, err)
+	}
+	revoked, err = store.IsUserRevoked(ctx, 42, time.Unix(1_799_999_999, 0))
+	if err != nil || !revoked {
+		t.Fatalf("IsUserRevoked(before) = %v, %v", revoked, err)
+	}
+	revoked, err = store.IsUserRevoked(ctx, 42, time.Unix(1_800_000_001, 0))
+	if err != nil || revoked {
+		t.Fatalf("IsUserRevoked(after) = %v, %v", revoked, err)
+	}
+	revoked, err = store.IsUserRevoked(ctx, 43, time.Unix(1_800_000_000, 0))
+	if err != nil || revoked {
+		t.Fatalf("IsUserRevoked(other user) = %v, %v", revoked, err)
+	}
+}
+
+func TestRedisStoreUserRevocationFailureIsUnavailable(t *testing.T) {
+	client := redis.NewClient(&redis.Options{
+		Addr:        "127.0.0.1:1",
+		DialTimeout: 50 * time.Millisecond,
+		MaxRetries:  0,
+	})
+	defer func() { _ = client.Close() }()
+	store := NewRedisStore(client)
+	if err := store.RevokeAllUserTokens(context.Background(), 1, time.Now(), time.Hour); !errors.Is(err, ErrStoreUnavailable) {
+		t.Fatalf("RevokeAllUserTokens error = %v", err)
+	}
+	if _, err := store.IsUserRevoked(context.Background(), 1, time.Now()); !errors.Is(err, ErrStoreUnavailable) {
+		t.Fatalf("IsUserRevoked error = %v", err)
 	}
 }

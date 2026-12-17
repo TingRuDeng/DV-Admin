@@ -1,7 +1,6 @@
 package oauth
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -12,42 +11,29 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-type contextKey int
-
-const (
-	userContextKey contextKey = iota
-	accessTokenContextKey
-)
-
 type Handler struct {
-	service *Service
+	service       *Service
+	authenticator auth.TokenAuthenticator
 }
 
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+func NewHandler(service *Service, authenticators ...auth.TokenAuthenticator) *Handler {
+	var authenticator auth.TokenAuthenticator
+	if len(authenticators) > 0 && authenticators[0] != nil {
+		authenticator = authenticators[0]
+	} else {
+		authenticator = NewAuthenticator(service)
+	}
+	return &Handler{service: service, authenticator: authenticator}
 }
 
 func (h *Handler) RegisterRoutes(router chi.Router) {
 	router.Post("/api/v1/oauth/login/", h.login)
 	router.Post("/api/v1/oauth/refresh-token/", h.refreshToken)
 	router.Group(func(protected chi.Router) {
-		protected.Use(h.RequireAuth)
+		protected.Use(auth.RequireAuth(h.authenticator))
 		protected.Post("/api/v1/oauth/logout/", h.logout)
 		protected.Get("/api/v1/oauth/info/", h.info)
 		protected.Get("/api/v1/oauth/menus/routes/", h.routes)
-	})
-}
-
-func (h *Handler) RequireAuth(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, token, err := h.service.Authenticate(r.Context(), r.Header.Get("Authorization"))
-		if err != nil {
-			writeError(w, err)
-			return
-		}
-		ctx := context.WithValue(r.Context(), userContextKey, user)
-		ctx = context.WithValue(ctx, accessTokenContextKey, token)
-		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -110,16 +96,12 @@ type logoutPayload struct {
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	user, ok := currentUser(r.Context())
+	authContext, ok := auth.CurrentAuth(r.Context())
 	if !ok {
 		writeError(w, httpapi.NewAPIError(401, httpapi.CodeAccessTokenInvalid, messageAccessTokenMissing))
 		return
 	}
-	token, ok := currentAccessToken(r.Context())
-	if !ok {
-		writeError(w, httpapi.NewAPIError(401, httpapi.CodeAccessTokenInvalid, messageAccessTokenInvalid))
-		return
-	}
+	user := UserFromPrincipal(authContext.Principal)
 	refreshToken := ""
 	var payload logoutPayload
 	if err := decodeJSON(w, r, &payload, true); err != nil && !errors.Is(err, io.EOF) {
@@ -131,7 +113,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	} else if payload.RefreshTokenSnake != nil {
 		refreshToken = *payload.RefreshTokenSnake
 	}
-	if err := h.service.Logout(r.Context(), user, token, refreshToken); err != nil {
+	if err := h.service.Logout(r.Context(), user, authContext.Token, refreshToken); err != nil {
 		writeError(w, err)
 		return
 	}
@@ -139,12 +121,12 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) info(w http.ResponseWriter, r *http.Request) {
-	user, ok := currentUser(r.Context())
+	authContext, ok := auth.CurrentAuth(r.Context())
 	if !ok {
 		writeError(w, httpapi.NewAPIError(401, httpapi.CodeAccessTokenInvalid, messageAccessTokenMissing))
 		return
 	}
-	info, err := h.service.UserInfo(r.Context(), user)
+	info, err := h.service.UserInfo(r.Context(), UserFromPrincipal(authContext.Principal))
 	if err != nil {
 		writeError(w, err)
 		return
@@ -153,12 +135,12 @@ func (h *Handler) info(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) routes(w http.ResponseWriter, r *http.Request) {
-	user, ok := currentUser(r.Context())
+	authContext, ok := auth.CurrentAuth(r.Context())
 	if !ok {
 		writeError(w, httpapi.NewAPIError(401, httpapi.CodeAccessTokenInvalid, messageAccessTokenMissing))
 		return
 	}
-	routes, err := h.service.UserRoutes(r.Context(), user)
+	routes, err := h.service.UserRoutes(r.Context(), UserFromPrincipal(authContext.Principal))
 	if err != nil {
 		writeError(w, err)
 		return
@@ -184,16 +166,6 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, destination any, allowEm
 	return nil
 }
 
-func currentUser(ctx context.Context) (User, bool) {
-	user, ok := ctx.Value(userContextKey).(User)
-	return user, ok
-}
-
-func currentAccessToken(ctx context.Context) (auth.ParsedToken, bool) {
-	token, ok := ctx.Value(accessTokenContextKey).(auth.ParsedToken)
-	return token, ok
-}
-
 func writeError(w http.ResponseWriter, err error) {
 	var apiError *httpapi.APIError
 	if errors.As(err, &apiError) {
@@ -204,5 +176,5 @@ func writeError(w http.ResponseWriter, err error) {
 }
 
 func writeValidationError(w http.ResponseWriter) {
-	httpapi.WriteError(w, http.StatusUnprocessableEntity, 422, "请求参数验证失败")
+	httpapi.WriteError(w, http.StatusUnprocessableEntity, httpapi.CodeUnprocessable, "请求参数验证失败")
 }

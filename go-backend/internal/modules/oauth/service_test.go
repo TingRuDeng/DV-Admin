@@ -143,6 +143,7 @@ type fakeStateStore struct {
 	mu              sync.Mutex
 	accessRevoked   map[string]bool
 	refreshConsumed map[string]bool
+	userRevokedAt   map[int32]time.Time
 	err             error
 	consumeErr      error
 	revokeExpiries  map[string]int64
@@ -152,8 +153,32 @@ func newFakeStateStore() *fakeStateStore {
 	return &fakeStateStore{
 		accessRevoked:   map[string]bool{},
 		refreshConsumed: map[string]bool{},
+		userRevokedAt:   map[int32]time.Time{},
 		revokeExpiries:  map[string]int64{},
 	}
+}
+
+func (s *fakeStateStore) RevokeAllUserTokens(_ context.Context, userID int32, revokedAt time.Time, _ time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.err != nil {
+		return s.err
+	}
+	s.userRevokedAt[userID] = revokedAt.UTC()
+	return nil
+}
+
+func (s *fakeStateStore) IsUserRevoked(_ context.Context, userID int32, sessionIAT time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.err != nil {
+		return false, s.err
+	}
+	revokedAt, ok := s.userRevokedAt[userID]
+	if !ok {
+		return false, nil
+	}
+	return !sessionIAT.UTC().After(revokedAt), nil
 }
 
 func (s *fakeStateStore) IsAccessRevoked(_ context.Context, jti string) (bool, error) {
