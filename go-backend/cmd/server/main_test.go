@@ -22,4 +22,10 @@ func TestRunUsageAndSeedProductionRejection(t *testing.T) {
 	if code := run([]string{"seed"}); code == 0 {
 		t.Fatal("production seed must exit non-zero")
 	}
+	if code := run([]string{"import-django"}); code != 2 {
+		t.Fatalf("import-django missing --src exit code = %d, want 2", code)
+	}
+	if code := run([]string{"import-django", "--src", "missing-dir", "--dry-run"}); code == 0 {
+		t.Fatal("import-django missing bundle must exit non-zero")
+	}
 }

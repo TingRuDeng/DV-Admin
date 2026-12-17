@@ -32,11 +32,18 @@ func main() {
 }
 
 func run(args []string) int {
-	if len(args) != 1 {
+	if len(args) == 0 {
 		printUsage()
 		return 2
 	}
 	command := args[0]
+	if command == "import-django" {
+		return runImportDjango(args[1:])
+	}
+	if len(args) != 1 {
+		printUsage()
+		return 2
+	}
 	if command != "serve" && command != "migrate" && command != "seed" {
 		printUsage()
 		return 2
@@ -81,7 +88,7 @@ func run(args []string) int {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "用法: server <serve|migrate|seed>")
+	fmt.Fprintln(os.Stderr, "用法: server <serve|migrate|seed|import-django --src <bundle_dir> [--dry-run]>")
 }
 
 func runSeed(ctx context.Context, cfg *config.Config) error {
@@ -142,6 +149,35 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 	service := oauth.NewService(repository, tokens, store, limiter, oauth.Options{
 		TrustedProxyIPs: cfg.TrustedProxyIPs,
 		AccessCache:     accessCache,
+		CaptchaEnabled:  cfg.CaptchaEnabled,
+		CaptchaStore:    oauth.NewRedisCaptchaStore(redisClient),
+	})
+	oidcConfig := oauth.OIDCConfig{
+		Enabled:              cfg.OIDCEnabled,
+		Production:           cfg.IsProduction(),
+		Issuer:               cfg.OIDCIssuer,
+		ClientID:             cfg.OIDCClientID,
+		ClientSecret:         cfg.OIDCClientSecret,
+		RedirectURI:          cfg.OIDCRedirectURI,
+		Scopes:               cfg.OIDCScopes,
+		AutoProvision:        cfg.OIDCAutoProvision,
+		MatchExistingByEmail: cfg.OIDCMatchExistingByEmail,
+		AllowedEmailDomains:  cfg.OIDCAllowedEmailDomains,
+	}
+	oidcProvider := oauth.NewOIDCProvider(oidcConfig, oauth.OIDCProviderOptions{
+		Logger: logger,
+	})
+	oidcService := oauth.NewOIDCService(oauth.OIDCServiceOptions{
+		Config:          oidcConfig,
+		Provider:        oidcProvider,
+		StateStore:      oauth.NewRedisOIDCStateStore(redisClient),
+		Accounts:        repository,
+		Tokens:          tokens,
+		AuthStore:       store,
+		Limiter:         limiter,
+		TrustedProxyIPs: cfg.TrustedProxyIPs,
+		Now:             time.Now,
+		Logger:          logger,
 	})
 	authenticator := oauth.NewAuthenticator(service)
 	systemService := system.NewService(pool, store, accessCache, system.ServiceConfig{
@@ -172,7 +208,10 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
 		Health:             health,
 	})
-	oauth.NewHandler(service, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	oauth.NewHandler(service, authenticator).
+		WithAudit(auditMiddleware).
+		WithOIDC(oidcService).
+		RegisterRoutes(router)
 	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
 	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
 	files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)

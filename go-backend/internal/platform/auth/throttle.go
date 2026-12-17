@@ -20,6 +20,9 @@ const (
 	AccountCooldownMS   = 300000
 	IPAttemptLimit      = 60
 	IPWindowMS          = 60000
+
+	OIDCAccountFailureKey  = "login:oidc:failures"
+	OIDCAccountCooldownKey = "login:oidc:cooldown"
 )
 
 const LoginLimitScript = `
@@ -59,6 +62,7 @@ return 0
 // LoginLimiter 是登录端点依赖的限流接口，单元测试可注入内存实现。
 type LoginLimiter interface {
 	Enforce(ctx context.Context, action, username, clientIP string) (retryAfterSeconds int, err error)
+	EnforceIPLimit(ctx context.Context, clientIP string) (retryAfterSeconds int, err error)
 }
 
 type LoginThrottle struct {
@@ -74,6 +78,22 @@ func (t *LoginThrottle) Enforce(ctx context.Context, action, username, clientIP 
 		return 0, ErrStoreUnavailable
 	}
 	failureKey, cooldownKey, ipKey := RateLimitKeys(username, clientIP)
+	return t.runScript(ctx, action, failureKey, cooldownKey, ipKey)
+}
+
+// EnforceIPLimit 只对客户端 IP 桶计数，供验证码与 OIDC 端点复用同一 IP 限速桶。
+func (t *LoginThrottle) EnforceIPLimit(ctx context.Context, clientIP string) (int, error) {
+	if t == nil || t.client == nil {
+		return 0, ErrStoreUnavailable
+	}
+	_, _, ipKey := RateLimitKeys("", clientIP)
+	return t.runScript(ctx, "check", OIDCAccountFailureKey, OIDCAccountCooldownKey, ipKey)
+}
+
+func (t *LoginThrottle) runScript(
+	ctx context.Context,
+	action, failureKey, cooldownKey, ipKey string,
+) (int, error) {
 	randomID, err := randomHex(16)
 	if err != nil {
 		return 0, fmt.Errorf("%w: %v", ErrStoreUnavailable, err)

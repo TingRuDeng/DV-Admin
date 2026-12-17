@@ -50,6 +50,16 @@ type Config struct {
 	DBMaxConns               int32
 	MaxUploadSize            int
 	MediaRoot                string
+	CaptchaEnabled           bool
+	OIDCEnabled              bool
+	OIDCIssuer               string
+	OIDCClientID             string
+	OIDCClientSecret         string
+	OIDCRedirectURI          string
+	OIDCScopes               string
+	OIDCAutoProvision        bool
+	OIDCMatchExistingByEmail bool
+	OIDCAllowedEmailDomains  []string
 }
 
 func (c *Config) IsProduction() bool {
@@ -210,6 +220,46 @@ func LoadFromLookup(lookup lookupFunc) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	captchaEnabled, err := parseBoolValue(lookup, "CAPTCHA_ENABLED", false)
+	if err != nil {
+		return nil, err
+	}
+	oidcEnabled, err := parseBoolValue(lookup, "OIDC_ENABLED", false)
+	if err != nil {
+		return nil, err
+	}
+	oidcIssuer, err := parseStringValue(lookup, "OIDC_ISSUER", "", true)
+	if err != nil {
+		return nil, err
+	}
+	oidcClientID, err := parseStringValue(lookup, "OIDC_CLIENT_ID", "", true)
+	if err != nil {
+		return nil, err
+	}
+	oidcClientSecret, err := parseStringValue(lookup, "OIDC_CLIENT_SECRET", "", true)
+	if err != nil {
+		return nil, err
+	}
+	oidcRedirectURI, err := parseStringValue(lookup, "OIDC_REDIRECT_URI", "", true)
+	if err != nil {
+		return nil, err
+	}
+	oidcScopes, err := parseStringValue(lookup, "OIDC_SCOPES", "openid profile email", true)
+	if err != nil {
+		return nil, err
+	}
+	oidcAutoProvision, err := parseBoolValue(lookup, "OIDC_AUTO_PROVISION", true)
+	if err != nil {
+		return nil, err
+	}
+	oidcMatchExistingByEmail, err := parseBoolValue(lookup, "OIDC_MATCH_EXISTING_BY_EMAIL", false)
+	if err != nil {
+		return nil, err
+	}
+	oidcAllowedEmailDomains, err := loadOIDCAllowedEmailDomains(lookup, oidcEnabled)
+	if err != nil {
+		return nil, err
+	}
 
 	cfg := &Config{
 		AppEnv:                   appEnv,
@@ -234,6 +284,21 @@ func LoadFromLookup(lookup lookupFunc) (*Config, error) {
 		DBMaxConns:               int32(dbMaxConns),
 		MaxUploadSize:            maxUploadSize,
 		MediaRoot:                mediaRoot,
+		CaptchaEnabled:           captchaEnabled,
+		OIDCEnabled:              oidcEnabled,
+		OIDCIssuer:               strings.TrimSpace(oidcIssuer),
+		OIDCClientID:             strings.TrimSpace(oidcClientID),
+		OIDCClientSecret:         oidcClientSecret,
+		OIDCRedirectURI:          strings.TrimSpace(oidcRedirectURI),
+		OIDCScopes:               oidcScopes,
+		OIDCAutoProvision:        oidcAutoProvision,
+		OIDCMatchExistingByEmail: oidcMatchExistingByEmail,
+		OIDCAllowedEmailDomains:  oidcAllowedEmailDomains,
+	}
+	if cfg.OIDCEnabled {
+		if err := ValidateOIDCEnabledConfig(cfg, cfg.IsProduction()); err != nil {
+			return nil, err
+		}
 	}
 	if cfg.IsProduction() {
 		if err := ValidateProductionConfig(cfg); err != nil {
@@ -360,6 +425,46 @@ func loadCORSOrigins(lookup lookupFunc) ([]string, error) {
 func isPostgresURL(value string) bool {
 	lowered := strings.ToLower(strings.TrimSpace(value))
 	return strings.HasPrefix(lowered, "postgres://") || strings.HasPrefix(lowered, "postgresql://")
+}
+
+func loadOIDCAllowedEmailDomains(lookup lookupFunc, enabled bool) ([]string, error) {
+	raw, exists := lookup("OIDC_ALLOWED_EMAIL_DOMAINS")
+	if !exists || strings.TrimSpace(raw) == "" {
+		return []string{}, nil
+	}
+	items := splitOIDCSetting(raw)
+	domains := make([]string, 0, len(items))
+	seen := make(map[string]struct{}, len(items))
+	for _, item := range items {
+		domain := strings.ToLower(strings.TrimSpace(item))
+		if enabled && !validEmailDomain(domain) {
+			return nil, fmt.Errorf("OIDC_ALLOWED_EMAIL_DOMAINS 包含无效域名: %s", item)
+		}
+		if _, exists := seen[domain]; exists {
+			continue
+		}
+		seen[domain] = struct{}{}
+		domains = append(domains, domain)
+	}
+	return domains, nil
+}
+
+func splitOIDCSetting(value string) []string {
+	parts := oidcSettingSeparator.Split(value, -1)
+	result := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if part != "" {
+			result = append(result, part)
+		}
+	}
+	return result
+}
+
+func validEmailDomain(domain string) bool {
+	if domain == "" || len(domain) > 253 {
+		return false
+	}
+	return emailDomainPattern.MatchString(domain)
 }
 
 func validLogLevel(value string) bool {

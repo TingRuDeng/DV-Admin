@@ -14,6 +14,7 @@ import (
 
 type Handler struct {
 	service         *Service
+	oidc            *OIDCService
 	authenticator   auth.TokenAuthenticator
 	auditMiddleware func(http.Handler) http.Handler
 }
@@ -34,25 +35,39 @@ func (h *Handler) WithAudit(middleware func(http.Handler) http.Handler) *Handler
 	return h
 }
 
+// WithOIDC 挂载单点登录服务；未挂载时 OIDC 路由仍注册并统一返回未启用错误。
+func (h *Handler) WithOIDC(service *OIDCService) *Handler {
+	h.oidc = service
+	return h
+}
+
 func (h *Handler) RegisterRoutes(router chi.Router) {
 	publicWrites := []func(http.Handler) http.Handler{}
 	if h.auditMiddleware != nil {
 		publicWrites = append(publicWrites, h.auditMiddleware)
 	}
 	router.With(publicWrites...).Post("/api/v1/oauth/login/", h.login)
+	router.With(publicWrites...).Get("/api/v1/oauth/captcha/", h.captcha)
 	router.With(publicWrites...).Post("/api/v1/oauth/refresh-token/", h.refreshToken)
 	protectedWrites := []func(http.Handler) http.Handler{auth.RequireAuth(h.authenticator)}
 	if h.auditMiddleware != nil {
 		protectedWrites = append(protectedWrites, h.auditMiddleware)
 	}
 	router.With(protectedWrites...).Post("/api/v1/oauth/logout/", h.logout)
+	router.With(publicWrites...).Post("/api/v1/oauth/oidc/authorize/", h.oidcAuthorize)
+	router.With(publicWrites...).Post("/api/v1/oauth/oidc/login/", h.oidcLogin)
+	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/oidc/end-session/", h.oidcEndSession)
 	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/info/", h.info)
 	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/menus/routes/", h.routes)
 }
 
 type loginPayload struct {
-	Username *string `json:"username"`
-	Password *string `json:"password"`
+	Username         *string `json:"username"`
+	Password         *string `json:"password"`
+	CaptchaKey       *string `json:"captchaKey"`
+	CaptchaCode      *string `json:"captchaCode"`
+	CaptchaKeySnake  *string `json:"captcha_key"`
+	CaptchaCodeSnake *string `json:"captcha_code"`
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
@@ -75,6 +90,8 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 	result, err := h.service.Login(r.Context(), LoginInput{
 		Username:     *payload.Username,
 		Password:     *payload.Password,
+		CaptchaKey:   firstStringValue(payload.CaptchaKey, payload.CaptchaKeySnake),
+		CaptchaCode:  firstStringValue(payload.CaptchaCode, payload.CaptchaCodeSnake),
 		PeerIP:       r.RemoteAddr,
 		ForwardedFor: r.Header.Get("X-Forwarded-For"),
 	})
@@ -83,6 +100,28 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteSuccess(w, result)
+}
+
+func (h *Handler) captcha(w http.ResponseWriter, r *http.Request) {
+	result, err := h.service.CreateCaptcha(r.Context(), CaptchaInput{
+		PeerIP:       r.RemoteAddr,
+		ForwardedFor: r.Header.Get("X-Forwarded-For"),
+	})
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	httpapi.WriteSuccess(w, result)
+}
+
+func firstStringValue(primary, fallback *string) string {
+	if primary != nil {
+		return *primary
+	}
+	if fallback != nil {
+		return *fallback
+	}
+	return ""
 }
 
 type refreshPayload struct {

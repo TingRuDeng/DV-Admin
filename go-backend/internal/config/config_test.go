@@ -334,3 +334,107 @@ func TestGeneralSchemeAndBoundaryValidation(t *testing.T) {
 		t.Fatalf("valid dev env error = %v", err)
 	}
 }
+
+func TestCaptchaAndOIDCDefaults(t *testing.T) {
+	cfg, err := LoadFromLookup(mapLookup(map[string]string{}))
+	if err != nil {
+		t.Fatalf("LoadFromLookup() error = %v", err)
+	}
+	if cfg.CaptchaEnabled {
+		t.Fatal("CAPTCHA_ENABLED default must be false")
+	}
+	if cfg.OIDCEnabled || cfg.OIDCIssuer != "" || cfg.OIDCClientID != "" ||
+		cfg.OIDCClientSecret != "" || cfg.OIDCRedirectURI != "" {
+		t.Fatalf("unexpected OIDC defaults: %#v", cfg)
+	}
+	if cfg.OIDCScopes != "openid profile email" || !cfg.OIDCAutoProvision ||
+		cfg.OIDCMatchExistingByEmail || len(cfg.OIDCAllowedEmailDomains) != 0 {
+		t.Fatalf("unexpected OIDC policy defaults: %#v", cfg)
+	}
+	dev, err := LoadFromLookup(mapLookup(map[string]string{
+		"CAPTCHA_ENABLED":              "true",
+		"OIDC_ENABLED":                 "true",
+		"OIDC_ISSUER":                  "http://idp.example.test/realms/dv",
+		"OIDC_CLIENT_ID":               "dv-admin",
+		"OIDC_REDIRECT_URI":            "http://admin.example.test/oidc/callback",
+		"OIDC_SCOPES":                  "openid profile email",
+		"OIDC_AUTO_PROVISION":          "false",
+		"OIDC_MATCH_EXISTING_BY_EMAIL": "true",
+		"OIDC_ALLOWED_EMAIL_DOMAINS":   " Example.COM,corp.example ",
+	}))
+	if err != nil {
+		t.Fatalf("non-production OIDC config error = %v", err)
+	}
+	if !dev.CaptchaEnabled || !dev.OIDCEnabled || dev.OIDCAutoProvision ||
+		!dev.OIDCMatchExistingByEmail {
+		t.Fatalf("unexpected non-production toggles: %#v", dev)
+	}
+	if len(dev.OIDCAllowedEmailDomains) != 2 ||
+		dev.OIDCAllowedEmailDomains[0] != "example.com" ||
+		dev.OIDCAllowedEmailDomains[1] != "corp.example" {
+		t.Fatalf("unexpected normalized domains: %#v", dev.OIDCAllowedEmailDomains)
+	}
+	if _, err := LoadFromLookup(mapLookup(map[string]string{"CAPTCHA_ENABLED": "maybe"})); err == nil {
+		t.Fatal("invalid CAPTCHA_ENABLED must be rejected")
+	}
+}
+
+func TestProductionOIDCValidationMatrix(t *testing.T) {
+	validOIDC := map[string]string{
+		"OIDC_ENABLED":               "true",
+		"OIDC_ISSUER":                "https://idp.example.test/realms/dv",
+		"OIDC_CLIENT_ID":             "dv-admin",
+		"OIDC_CLIENT_SECRET":         "",
+		"OIDC_REDIRECT_URI":          "https://admin.example.test/oidc/callback",
+		"OIDC_SCOPES":                "openid profile email",
+		"OIDC_ALLOWED_EMAIL_DOMAINS": "example.com, corp.example",
+	}
+	cfg, err := LoadFromLookup(mapLookup(productionEnv(validOIDC)))
+	if err != nil {
+		t.Fatalf("valid production OIDC config error = %v", err)
+	}
+	if !cfg.OIDCEnabled || len(cfg.OIDCAllowedEmailDomains) != 2 {
+		t.Fatalf("unexpected production OIDC config: %#v", cfg)
+	}
+	cases := []struct {
+		name      string
+		overrides map[string]string
+	}{
+		{"missing issuer", map[string]string{"OIDC_ISSUER": ""}},
+		{"missing client id", map[string]string{"OIDC_CLIENT_ID": ""}},
+		{"missing redirect uri", map[string]string{"OIDC_REDIRECT_URI": ""}},
+		{"http issuer", map[string]string{"OIDC_ISSUER": "http://idp.example.test/realms/dv"}},
+		{"http redirect", map[string]string{"OIDC_REDIRECT_URI": "http://admin.example.test/oidc/callback"}},
+		{"fragment issuer", map[string]string{"OIDC_ISSUER": "https://idp.example.test/realms/dv#x"}},
+		{"fragment redirect", map[string]string{"OIDC_REDIRECT_URI": "https://admin.example.test/oidc/callback#x"}},
+		{"relative issuer", map[string]string{"OIDC_ISSUER": "/realms/dv"}},
+		{"relative redirect", map[string]string{"OIDC_REDIRECT_URI": "/oidc/callback"}},
+		{"scopes without openid", map[string]string{"OIDC_SCOPES": "profile email"}},
+		{"empty scopes", map[string]string{"OIDC_SCOPES": ""}},
+		{"scheme in domain", map[string]string{"OIDC_ALLOWED_EMAIL_DOMAINS": "https://example.com"}},
+		{"wildcard domain", map[string]string{"OIDC_ALLOWED_EMAIL_DOMAINS": "*.example.com"}},
+		{"email instead of domain", map[string]string{"OIDC_ALLOWED_EMAIL_DOMAINS": "user@example.com"}},
+		{"invalid domain label", map[string]string{"OIDC_ALLOWED_EMAIL_DOMAINS": "bad_domain"}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			merged := map[string]string{}
+			for key, value := range validOIDC {
+				merged[key] = value
+			}
+			for key, value := range testCase.overrides {
+				merged[key] = value
+			}
+			if _, err := LoadFromLookup(mapLookup(productionEnv(merged))); err == nil {
+				t.Fatalf("expected production OIDC rejection for %s", testCase.name)
+			}
+		})
+	}
+	migrateCfg, err := LoadMigrateFrom(mapLookup(map[string]string{
+		"APP_ENV":      "production",
+		"DATABASE_URL": "postgresql://user:pass@postgres:5432/dv_admin",
+	}))
+	if err != nil || migrateCfg.OIDCEnabled || migrateCfg.CaptchaEnabled {
+		t.Fatalf("LoadMigrateFrom() independence = %#v, %v", migrateCfg, err)
+	}
+}
