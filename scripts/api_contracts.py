@@ -12,7 +12,7 @@ from scripts.api_error_codes import SUCCESS_CODE, assert_known_api_error_code
 
 
 DJANGO_BACKEND = "django"
-FASTAPI_BACKEND = "fastapi"
+GO_BACKEND = "go"
 CRITICAL_ENDPOINT_CONTRACTS = _CRITICAL_ENDPOINT_CONTRACTS
 
 
@@ -32,12 +32,12 @@ def iter_critical_endpoint_contracts():
 
 
 def assert_endpoint_contract_catalog() -> None:
-    """校验关键端点契约目录，供 Django/FastAPI 测试共同调用。"""
+    """校验关键端点契约目录，供 Django/Go 测试共同调用。"""
     _assert_endpoint_contract_catalog()
 
 
 def normalize_api_envelope(payload: Mapping[str, Any]) -> ApiEnvelope:
-    """把 Django/FastAPI 当前响应字段归一成前端可理解的公共语义。"""
+    """把 Django/Go 当前响应字段归一成前端可理解的公共语义。"""
     code = _require_int(payload, "code")
     errors = payload.get("errors")
     message = _normalize_message(errors) or _normalize_message(payload.get("msg"))
@@ -96,7 +96,7 @@ def _require_int(payload: Mapping[str, Any], key: str) -> int:
 
 def _assert_backend(backend: str) -> None:
     """限制契约测试只能声明当前仓库已知后端。"""
-    assert backend in {DJANGO_BACKEND, FASTAPI_BACKEND}, f"unknown backend: {backend}"
+    assert backend in {DJANGO_BACKEND, GO_BACKEND}, f"unknown backend: {backend}"
 
 
 def _normalize_message(value: Any) -> str | None:

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"mime/multipart"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,10 +32,11 @@ import (
 )
 
 type phase3aOptions struct {
-	mediaRoot      string
-	maxUploadSize  int
-	infoStateStore auth.StateStore
-	auditSink      audit.Sink
+	mediaRoot            string
+	maxUploadSize        int
+	infoStateStore       auth.StateStore
+	auditSink            audit.Sink
+	filesTrustedProxyIPs *string
 }
 
 type phase3aEnvironment struct {
@@ -103,14 +105,23 @@ func newPhase3aEnvironmentWithOptions(t *testing.T, options phase3aOptions) *pha
 		MediaRoot:     mediaRoot,
 		MaxUploadSize: maxUploadSize,
 	})
+	filesTrustedProxyIPs := "127.0.0.1/32,::1/128"
+	if options.filesTrustedProxyIPs != nil {
+		filesTrustedProxyIPs = *options.filesTrustedProxyIPs
+	}
 	router := httpapi.NewRouter(httpapi.RouterDeps{
 		CORSAllowedOrigins: []string{"http://localhost:9527", "http://127.0.0.1:9527"},
+		AllowedHosts:       []string{"localhost", "127.0.0.1"},
 		Health:             httpapi.NewHealthHandler(pool, redisPinger{client: redisClient}),
 	})
-	oauth.NewHandler(oauthService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	routes := httpapi.NewRouteRegistry(router)
+	oauth.NewHandler(oauthService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(routes)
+	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(routes)
+	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(routes)
+	files.NewHandler(filesService, authenticator).
+		WithAudit(auditMiddleware).
+		WithTrustedProxyIPs(filesTrustedProxyIPs).
+		RegisterRoutes(routes)
 	router.Handle("/media/*", media.NewStaticHandler(mediaRoot))
 	server := newHTTPTestServer(t, router)
 	adminID := queryScalarInt32(t, pool, `SELECT id FROM system_users WHERE username = 'admin'`)
@@ -221,35 +232,16 @@ func (e *phase3aEnvironment) uploadMultipartWithHost(
 	query, host string,
 ) integrationHTTPResponse {
 	t.Helper()
-	var buffer bytes.Buffer
-	writer := multipart.NewWriter(&buffer)
-	header := make(map[string][]string)
-	header["Content-Disposition"] = []string{
-		fmt.Sprintf(`form-data; name="%s"; filename="%s"`, fieldName, filename),
-	}
-	header["Content-Type"] = []string{contentType}
-	part, err := writer.CreatePart(map[string][]string{
-		"Content-Disposition": header["Content-Disposition"],
-		"Content-Type":        header["Content-Type"],
-	})
-	if err != nil {
-		t.Fatalf("create multipart part: %v", err)
-	}
-	if _, err := part.Write(content); err != nil {
-		t.Fatalf("write multipart part: %v", err)
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatalf("close multipart: %v", err)
-	}
+	body, contentTypeHeader := buildMultipartUpload(t, fieldName, filename, contentType, content)
 	url := e.server.URL + path
 	if query != "" {
 		url += "?" + query
 	}
-	request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, &buffer)
+	request, err := http.NewRequestWithContext(context.Background(), http.MethodPost, url, body)
 	if err != nil {
 		t.Fatalf("build multipart request: %v", err)
 	}
-	request.Header.Set("Content-Type", writer.FormDataContentType())
+	request.Header.Set("Content-Type", contentTypeHeader)
 	if host != "" {
 		request.Host = host
 		request.Header.Set("Host", host)
@@ -271,6 +263,74 @@ func (e *phase3aEnvironment) uploadMultipartWithHost(
 	return integrationHTTPResponse{
 		Status:   response.StatusCode,
 		Header:   response.Header.Clone(),
+		Envelope: envelope,
+		Raw:      raw,
+	}
+}
+
+func buildMultipartUpload(
+	t *testing.T,
+	fieldName, filename, contentType string,
+	content []byte,
+) (*bytes.Buffer, string) {
+	t.Helper()
+	var buffer bytes.Buffer
+	writer := multipart.NewWriter(&buffer)
+	header := make(map[string][]string)
+	header["Content-Disposition"] = []string{
+		fmt.Sprintf(`form-data; name="%s"; filename="%s"`, fieldName, filename),
+	}
+	header["Content-Type"] = []string{contentType}
+	part, err := writer.CreatePart(map[string][]string{
+		"Content-Disposition": header["Content-Disposition"],
+		"Content-Type":        header["Content-Type"],
+	})
+	if err != nil {
+		t.Fatalf("create multipart part: %v", err)
+	}
+	if _, err := part.Write(content); err != nil {
+		t.Fatalf("write multipart part: %v", err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatalf("close multipart: %v", err)
+	}
+	return &buffer, writer.FormDataContentType()
+}
+
+func (e *phase3aEnvironment) uploadMultipartDirect(
+	t *testing.T,
+	path, token, fieldName, filename, contentType string,
+	content []byte,
+	query, host, forwardedProto, remoteAddr string,
+) integrationHTTPResponse {
+	t.Helper()
+	body, contentTypeHeader := buildMultipartUpload(t, fieldName, filename, contentType, content)
+	url := e.server.URL + path
+	if query != "" {
+		url += "?" + query
+	}
+	request := httptest.NewRequest(http.MethodPost, url, body)
+	request.Header.Set("Content-Type", contentTypeHeader)
+	if host != "" {
+		request.Host = host
+	}
+	if forwardedProto != "" {
+		request.Header.Set("X-Forwarded-Proto", forwardedProto)
+	}
+	if remoteAddr != "" {
+		request.RemoteAddr = remoteAddr
+	}
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+	recorder := httptest.NewRecorder()
+	e.server.Server.Handler.ServeHTTP(recorder, request)
+	raw := recorder.Body.Bytes()
+	var envelope integrationEnvelope
+	_ = json.Unmarshal(raw, &envelope)
+	return integrationHTTPResponse{
+		Status:   recorder.Code,
+		Header:   recorder.Header().Clone(),
 		Envelope: envelope,
 		Raw:      raw,
 	}

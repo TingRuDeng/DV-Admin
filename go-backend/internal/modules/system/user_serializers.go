@@ -27,7 +27,7 @@ func (s *Service) canViewPlainUserFields(
 	actor *auth.Principal,
 ) (bool, error) {
 	if actor == nil {
-		// 与 FastAPI field_permission 的 default_when_anonymous=True 对齐。
+		// 匿名调用按默认可见原文处理字段读取权限。
 		return true, nil
 	}
 	return s.fieldPermissions.WithDBTX(db).CanViewPlainFields(

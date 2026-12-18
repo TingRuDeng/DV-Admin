@@ -34,9 +34,9 @@ class RouteRegistration:
     reason: str
 
 
-BOTH = ("django", "fastapi")
+BOTH = ("django", "go")
 DJANGO = ("django",)
-FASTAPI = ("fastapi",)
+GO = ("go",)
 
 # Explicitly reviewed supplements to the critical endpoint catalog, not auto-discovery.
 SUPPLEMENTAL_ROUTES = (
@@ -103,8 +103,8 @@ SUPPLEMENTAL_ROUTES = (
     RouteRegistration(
         "GET",
         "/api/v1/system/users/{id}/permissions",
-        DJANGO,
-        "backend_only",
+        BOTH,
+        "shared",
         "user permission ID lookup",
     ),
     *(
@@ -135,36 +135,33 @@ SUPPLEMENTAL_ROUTES = (
         for action in ("change-information", "change-password")
     ),
     RouteRegistration(
-        "GET", "/api/v1/oauth/captcha", FASTAPI, "backend_only", "captcha challenge"
+        "GET", "/api/v1/oauth/captcha", GO, "backend_only", "captcha challenge"
     ),
     RouteRegistration(
         "GET",
         "/api/v1/system/departments/options",
-        FASTAPI,
+        GO,
         "backend_only",
         "department selector",
     ),
     RouteRegistration(
         "GET",
         "/api/v1/system/menus/perms",
-        FASTAPI,
+        GO,
         "backend_only",
         "permission-code enumeration",
     ),
     RouteRegistration(
         "GET",
         "/api/v1/system/roles/{id}/menus",
-        FASTAPI,
+        GO,
         "compat",
         "legacy menu lookup",
     ),
     RouteRegistration(
-        "POST", "/api/v1/oauth/token", FASTAPI, "compat", "OAuth password form login"
-    ),
-    RouteRegistration(
         "POST",
         "/api/v1/system/users/{id}/password/reset",
-        FASTAPI,
+        GO,
         "compat",
         "legacy reset method",
     ),
@@ -181,7 +178,7 @@ def normalize_path(path: str) -> str:
 
 
 def expected_routes(backend: str) -> set[tuple[str, str]]:
-    assert backend in {"django", "fastapi"}
+    assert backend in {"django", "go"}
     return {
         (contract.method, normalize_path(contract.path))
         for contract in iter_critical_endpoint_contracts()
@@ -204,7 +201,7 @@ def assert_runtime_route_registry() -> None:
         assert entry.method in {"GET", "POST", "PUT", "PATCH", "DELETE"}, entry
         assert entry.path.startswith("/api/v1/") and entry.reason, entry
         assert entry.kind in {"shared", "backend_only", "compat"}, entry
-        assert entry.backends in (BOTH, DJANGO, FASTAPI), entry
+        assert entry.backends in (BOTH, DJANGO, GO), entry
         assert entry.kind != "shared" or entry.backends == BOTH, entry
         assert entry.kind != "backend_only" or len(entry.backends) == 1, entry
         for backend in entry.backends:

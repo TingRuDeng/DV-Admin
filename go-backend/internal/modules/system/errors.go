@@ -19,7 +19,7 @@ func permissionDeniedError(message string) *httpapi.APIError {
 	return httpapi.NewAPIError(http.StatusForbidden, httpapi.CodePermissionDenied, message)
 }
 
-// businessError 对齐 FastAPI BusinessError：HTTP 200 承载业务错误码 400。
+// businessError 以 HTTP 200 承载业务错误码 400。
 func businessError(message string) *httpapi.APIError {
 	return httpapi.NewAPIError(http.StatusOK, httpapi.CodeValidationError, message)
 }

@@ -3,25 +3,15 @@ from __future__ import annotations
 from pathlib import Path
 
 
-FASTAPI_TEST_PATH = "fastapi/tests/test_import_django_model_contracts.py"
+GO_TEST_PATH = "go-backend/internal/importdjango/bundle_test.go"
 DJANGO_TEST_PATH = "backend/drf_admin/utils/test_model_contracts.py"
 
-FASTAPI_REQUIRED_SNIPPETS = (
-    "iter_django_fastapi_model_contracts",
-    "iter_fastapi_alias_targets",
-    "iter_django_fastapi_relation_contracts",
-    "iter_fastapi_field_metadata_contracts",
-    "iter_fastapi_field_constraint_contracts",
-    "iter_fastapi_model_index_contracts",
-    "iter_fastapi_unique_together_contracts",
-    "test_import_mapping_matches_shared_model_contracts",
-    "test_fastapi_model_tables_match_shared_contracts",
-    "test_fastapi_model_alias_targets_match_shared_contracts",
-    "test_fastapi_relation_through_tables_match_shared_contracts",
-    "test_fastapi_field_metadata_matches_shared_contracts",
-    "test_fastapi_field_constraints_match_shared_contracts",
-    "test_fastapi_model_indexes_match_shared_contracts",
-    "test_fastapi_model_unique_together_matches_shared_contracts",
+GO_REQUIRED_SNIPPETS = (
+    "TestChecksumRowsDeterministicSortedByKey",
+    "TestParseAndNormalizeRowValidation",
+    "TestLoadBundlePreflightManifestAndFileChecks",
+    "LoadBundle",
+    "TestReportString",
 )
 
 DJANGO_REQUIRED_SNIPPETS = (
@@ -37,8 +27,8 @@ DJANGO_REQUIRED_SNIPPETS = (
 
 
 def validate_tests(root: Path) -> list[str]:
-    """校验 Django/FastAPI 模型契约测试引用共享契约目录。"""
-    issues = validate_required_snippets(root, FASTAPI_TEST_PATH, FASTAPI_REQUIRED_SNIPPETS)
+    """校验 Django/Go 模型契约测试引用共享契约目录。"""
+    issues = validate_required_snippets(root, GO_TEST_PATH, GO_REQUIRED_SNIPPETS)
     issues.extend(validate_required_snippets(root, DJANGO_TEST_PATH, DJANGO_REQUIRED_SNIPPETS))
     return issues
 

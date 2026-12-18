@@ -52,7 +52,7 @@ ai_summary:
 
 - 当前项目已有旧文档体系，本次按升级模式保留有效内容。
 - `AGENTS.md` 是代理规则入口，`docs/AI_CONTEXT.md` 是短上下文地图。
-- `backend/` 与 `fastapi/` 是同域替代实现，前端通常只连接其中一套。
+- `backend/`（Django）与 `go-backend/`（Go）是同域替代实现，前端通常只连接其中一套。
 - 关键 API 契约由 `scripts/validate_api_contracts.py` 校验，其中包含 `scripts/api_route_coverage_validation.py` 的 `method + path` 路由覆盖守卫。
 - ADR-0001 的七阶段前端现代化路线已完成；当前保留 Vite 8、Vue Router 5、统一壳层与三个代表页成果，并停止批量页面迁移，完整证据在前端 backlog 跟踪。
 - ADR-0002 在 ADR-0001 边界内把前端视觉替换为 Liquid Chrome（玻璃面板、预设色驱动的虹彩、系统光标、无 WebGL）。
@@ -98,8 +98,9 @@ DV-Admin/
 │       └── README.md
 ├── backend/
 │   └── README.md               # [模块] Django 后端说明
-├── fastapi/
-│   └── README.md               # [模块] FastAPI 后端说明
+├── go-backend/
+│   ├── openapi.yaml            # [契约] Go 权威 OpenAPI 3.0.3 规范
+│   └── Makefile                # [构建] Go 质量与迁移入口
 ├── scripts/
 │   ├── validate_docs.py        # [校验] 文档结构与链接校验
 │   ├── validate_api_contracts.py # [校验] API 契约入口
@@ -113,7 +114,7 @@ DV-Admin/
 ```
 
 **后端实现说明：**
-- `backend/`（Django）与 `fastapi/`（FastAPI）是同一产品后端的两套替代实现
+- `backend/`（Django）与 `go-backend/`（Go）是同一产品后端的两套替代实现
 - 日常开发和部署通常二选一，不要求同时运行
 - 涉及共享 API / 数据契约时，仍需同步维护两套实现的兼容性
 
@@ -127,16 +128,16 @@ DV-Admin/
 |------|----------|------|
 | 前端开发服务器 | `http://localhost:9527` | Vite 开发服务器，浏览器访问入口 |
 | Django 后端 | `http://localhost:8769` | `backend/` 实现，日常开发二选一 |
-| FastAPI 后端 | `http://localhost:8769` | `fastapi/` 实现，日常开发二选一 |
+| Go 后端 | `http://localhost:8769` | `go-backend/` 实现，日常开发二选一 |
 
 - 前端当前会将 `/dev-api` 代理到 `http://127.0.0.1:8769`
-- Django 与 FastAPI 默认端口相同，因此本地联调通常只启动其中一个
+- Django 与 Go 默认端口相同，因此本地联调通常只启动其中一个
 - 如果你需要切换后端实现，先停止当前后端，或显式修改其中一套后端端口并同步前端配置
 
 ### 推荐启动顺序
 
 ```text
-1. 先确定本次联调使用 Django 还是 FastAPI
+1. 先确定本次联调使用 Django 还是 Go
 2. 启动选中的后端实现，并确认 http://localhost:8769 可访问
 3. 启动前端开发服务器，打开 http://localhost:9527
 4. 使用开发种子账号登录验证；登录页预填仅由 `frontend/.env.development` 中的 `VITE_LOGIN_DEFAULT_USERNAME` / `VITE_LOGIN_DEFAULT_PASSWORD` 控制
@@ -164,28 +165,32 @@ uv run python manage.py loaddata init_data.json --env dev
 uv run python manage.py runserver 0.0.0.0:8769 --env dev
 ```
 
-**后端（FastAPI）：**
+**后端（Go）：**
 
 ```bash
-cd fastapi
-uv venv && source .venv/bin/activate
-uv sync
-cp .env.example .env
-./scripts/dev.sh
+cd go-backend
+go mod download
+export DATABASE_URL=postgresql://dv_admin:dv_admin_password@127.0.0.1:5432/dv_admin
+export APP_ENV=development
+export SECRET_KEY=compose-dev-change-me
+export ALLOWED_HOSTS=localhost,127.0.0.1
+go run ./cmd/server migrate
+go run ./cmd/server seed
+go run ./cmd/server serve
 ```
 
 ### 日常使用约定
 
-- 前端开发时始终连接“当前选中的那一套后端实现”，不是同时连接 Django 和 FastAPI
+- 前端开发时始终连接“当前选中的那一套后端实现”，不是同时连接 Django 和 Go
 - 共享 API / 数据契约修改时，需要考虑两套后端实现的兼容性，但不代表本地联调要双开
 - 如果后端端口不是 `8769`，请同步修改 [frontend/.env.development](../frontend/.env.development) 中的 `VITE_APP_API_URL`
-- 本地开发环境默认数据库通常是 SQLite；当前仓库的 Django 开发库通常位于 `backend/drf_admin/db.sqlite3`
+- Django 本地开发库通常位于 `backend/drf_admin/db.sqlite3`；Go 后端使用 PostgreSQL（通过 `DATABASE_URL` 配置）
 - 如需通过 MCP 查看本地开发数据，可为 SQLite MCP 指向该数据库文件；这类访问仅面向本地调试，不代表生产数据库类型或生产数据状态
 - 更完整的启动细节分别见：
   - [AGENTS.md](../AGENTS.md)
   - [frontend/README.md](../frontend/README.md)
   - [backend/README.md](../backend/README.md)
-  - [fastapi/README.md](../fastapi/README.md)
+  - [go-backend/openapi.yaml](../go-backend/openapi.yaml)
 
 ### SQLite MCP 示例
 
@@ -207,7 +212,7 @@ cp .env.example .env
 ```
 
 - 上述配置连接的是 Django 本地开发数据库，不是生产库
-- 若切换到 FastAPI 本地库，需要单独修改为它对应的 SQLite 文件
+- Go 后端遵循 `DATABASE_URL` 的 PostgreSQL 连接，不复用 Django 的 SQLite 文件
 - 如果 MCP 客户端支持写操作，默认应以只读排查为主，谨慎执行写入
 
 ---
@@ -265,17 +270,17 @@ cp .env.example .env
 
 **说明：** 仅在本次任务明确选择 Django 作为目标实现时进入这一路径。
 
-### 后端开发任务（FastAPI）
+### 后端开发任务（Go）
 
 ```
 1. AGENTS.md                    # 了解工作规则
 2. docs/ARCHITECTURE.md         # 理解系统架构
-3. fastapi/README.md            # FastAPI 模块说明
-4. fastapi/app/api/v1/目标模块/  # 实际代码
+3. go-backend/openapi.yaml            # Go 权威 API 契约与模块边界
+4. go-backend/internal/modules/目标模块/  # 实际代码
 5. docs/DATABASE_SCHEMA.md      # 查阅数据模型
 ```
 
-**说明：** 仅在本次任务明确选择 FastAPI 作为目标实现时进入这一路径。
+**说明：** 仅在本次任务明确选择 Go 作为目标实现时进入这一路径。
 
 ### API 修改任务
 
@@ -284,13 +289,13 @@ cp .env.example .env
 2. docs/API_ENDPOINTS.md        # 查阅现有 API
 3. docs/DATABASE_SCHEMA.md      # 理解数据模型
 4. 搜索前端调用点                # grep -r "api/xxx" frontend/src/
-5. 如新增 FastAPI 路由文件，更新 scripts/api_route_coverage_validation.py
+5. 如新增或调整 Go 路由，更新 RouteRegistry 注册与 go-backend/openapi.yaml
 6. 修改代码并测试
 7. 更新 docs/API_ENDPOINTS.md   # 同步文档
 8. 运行 python3 scripts/validate_api_contracts.py .
 ```
 
-**说明：** 如果本次 API 修改影响共享对外契约，需要同时评估 Django 与 FastAPI 两套替代实现。
+**说明：** 如果本次 API 修改影响共享对外契约，需要同时评估 Django 与 Go 两套替代实现。
 
 ### 权限相关任务
 

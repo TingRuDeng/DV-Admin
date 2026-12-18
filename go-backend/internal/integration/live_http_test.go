@@ -21,6 +21,7 @@ import (
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/db"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestLiveHTTP(t *testing.T) {
@@ -33,6 +34,7 @@ func TestLiveHTTP(t *testing.T) {
 	if err := db.RunSeed(context.Background(), pool, "test"); err != nil {
 		t.Fatalf("RunSeed() error = %v", err)
 	}
+	fixtures := prepareLiveBrowserFixtures(t, pool)
 	redisClient := newIntegrationRedisClient(t, redisURL)
 	if err := redisClient.FlushDB(context.Background()).Err(); err != nil {
 		t.Fatalf("FlushDB: %v", err)
@@ -41,6 +43,7 @@ func TestLiveHTTP(t *testing.T) {
 	binaryPath := buildLiveServerBinary(t)
 	port := freeLocalPort(t)
 	baseURL := fmt.Sprintf("http://127.0.0.1:%d", port)
+	mediaRoot := filepath.Join(t.TempDir(), "media")
 	serverOutput := &lockedBuffer{}
 	serverCommand := exec.Command(binaryPath, "serve")
 	serverCommand.Env = mergeEnvironment(map[string]string{
@@ -58,6 +61,8 @@ func TestLiveHTTP(t *testing.T) {
 		"REFRESH_TOKEN_EXPIRE_DAYS":   "7",
 		"PASSWORD_MIN_LENGTH":         "15",
 		"PASSWORD_MAX_LENGTH":         "128",
+		"MEDIA_ROOT":                  mediaRoot,
+		"ALLOWED_HOSTS":               "localhost,127.0.0.1",
 		"CORS_ALLOWED_ORIGINS":        "http://localhost:9532,http://127.0.0.1:9532",
 		"TRUSTED_PROXY_IPS":           "127.0.0.1/32,::1/128",
 		"NO_PROXY":                    "localhost,127.0.0.1,::1",
@@ -251,7 +256,292 @@ func TestLiveHTTP(t *testing.T) {
 	verifyProductionServeRejectsUnavailableRedis(t, binaryPath, databaseURL)
 
 	if os.Getenv("RUN_REAL_BACKEND_PLAYWRIGHT") == "1" {
-		runPhase1PlaywrightSmoke(t, baseURL)
+		runFullPlaywrightSmoke(t, baseURL, fixtures)
+	}
+}
+
+type liveBrowserFixtures struct {
+	Username                string
+	Password                string
+	NoticeTitle             string
+	NoticeContent           string
+	RBACUsername            string
+	RBACPassword            string
+	RBACRoleID              int32
+	RBACBasePermissionIDs   []int32
+	RBACGrainedPermissionID []int32
+	LifecycleRoleName       string
+	LifecycleDeptName       string
+}
+
+func prepareLiveBrowserFixtures(t *testing.T, pool *pgxpool.Pool) liveBrowserFixtures {
+	t.Helper()
+	ctx := context.Background()
+
+	visibleDeptID := insertRuntimeDepartment(t, pool, "运行时契约部门", 1, 1)
+	insertRuntimeDepartment(t, pool, "运行时过滤部门", 0, 2)
+
+	runtimeRoleID := insertPhase2Role(t, pool, "运行时契约角色", "runtime-contract", 1, 1)
+	buttonCodes := []string{
+		"system:users:query",
+		"system:users:add",
+		"system:users:edit",
+		"system:users:delete",
+		"system:users:password:reset",
+		"system:users:import",
+		"system:users:export",
+		"system:roles:query",
+		"system:roles:add",
+		"system:roles:edit",
+		"system:roles:delete",
+		"system:departments:query",
+		"system:departments:add",
+		"system:departments:edit",
+		"system:departments:delete",
+		"system:permissions:query",
+		"system:permissions:add",
+		"system:permissions:edit",
+		"system:permissions:delete",
+		"system:notices:query",
+		"system:notices:add",
+		"system:notices:edit",
+		"system:notices:delete",
+		"system:notices:publish",
+		"system:notices:revoke",
+		"system:logs:query",
+		"system:logs:delete",
+	}
+	buttonIDs := make(map[string]int32, len(buttonCodes))
+	allPermissionIDs := make([]int32, 0, len(buttonCodes)+6)
+	for _, code := range buttonCodes {
+		id := insertPhase2Permission(t, pool, code)
+		buttonIDs[code] = id
+		allPermissionIDs = append(allPermissionIDs, id)
+	}
+	var catalogID, userMenuID int32
+	catalogID = insertRuntimePermission(
+		t, pool,
+		"契约目录", "CATALOG",
+		runtimeStringPtr("runtime:catalog"),
+		runtimeStringPtr("RuntimeContract"),
+		runtimeStringPtr("/runtime-contract"),
+		runtimeStringPtr("Layout"),
+		1, nil,
+	)
+	userMenuID = insertRuntimePermission(
+		t, pool,
+		"用户管理", "MENU",
+		runtimeStringPtr("runtime:menu"),
+		runtimeStringPtr("RuntimeContractUser"),
+		runtimeStringPtr("user"),
+		runtimeStringPtr("system/user/index"),
+		2, &catalogID,
+	)
+	noticeMenuID := insertRuntimePermission(
+		t, pool,
+		"通知公告", "MENU",
+		runtimeStringPtr("runtime:notice:menu"),
+		runtimeStringPtr("RuntimeContractNotice"),
+		runtimeStringPtr("notices"),
+		runtimeStringPtr("system/notice/index"),
+		3, &catalogID,
+	)
+	logMenuID := insertRuntimePermission(
+		t, pool,
+		"日志管理", "MENU",
+		runtimeStringPtr("system:logs:query"),
+		runtimeStringPtr("RuntimeContractLog"),
+		runtimeStringPtr("log"),
+		runtimeStringPtr("system/log/index"),
+		4, &catalogID,
+	)
+	menuManagementID := insertRuntimePermission(
+		t, pool,
+		"菜单管理", "MENU",
+		runtimeStringPtr("system:permissions:query"),
+		runtimeStringPtr("RuntimeContractMenus"),
+		runtimeStringPtr("menus"),
+		runtimeStringPtr("system/menu/index"),
+		5, &catalogID,
+	)
+	uploadMenuID := insertRuntimePermission(
+		t, pool,
+		"文件上传", "MENU",
+		runtimeStringPtr("demo:upload:query"),
+		runtimeStringPtr("RuntimeContractUpload"),
+		runtimeStringPtr("upload"),
+		runtimeStringPtr("demo/upload"),
+		6, &catalogID,
+	)
+	allPermissionIDs = append(
+		allPermissionIDs,
+		catalogID, userMenuID, noticeMenuID, logMenuID, menuManagementID, uploadMenuID,
+	)
+	attachRolePermissions(t, pool, runtimeRoleID, allPermissionIDs...)
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO system_roles_to_system_permissions (roles_id, permissions_id)
+		SELECT $1, permissions_id
+		FROM system_roles_to_system_permissions
+		WHERE roles_id = (
+			SELECT id FROM system_roles WHERE is_default = 1 AND status = 1 ORDER BY id LIMIT 1
+		)
+		ON CONFLICT DO NOTHING
+	`, runtimeRoleID); err != nil {
+		t.Fatalf("attach default role permissions to runtime role: %v", err)
+	}
+
+	adminID := insertPhase2User(
+		t, pool,
+		"runtime-admin", "testpass123", "运行时契约管理员",
+		&visibleDeptID, 1, false,
+	)
+	attachUserRoles(t, pool, adminID, runtimeRoleID)
+	insertPhase2User(
+		t, pool,
+		"runtime-extra", "testpass123", "运行时契约分页用户",
+		&visibleDeptID, 1, false,
+	)
+	bootstrapID := insertPhase2User(
+		t, pool,
+		"rbac-bootstrap", "Bootstrap test passphrase", "权限初始化超管",
+		&visibleDeptID, 1, true,
+	)
+	attachUserRoles(t, pool, bootstrapID, runtimeRoleID)
+
+	rbacRoleID := insertPhase2Role(t, pool, "运行时 RBAC 角色", "runtime-rbac", 1, 1)
+	rbacUserID := insertPhase2User(
+		t, pool,
+		"runtime-rbac", "rbacPass123", "运行时 RBAC 用户",
+		&visibleDeptID, 1, false,
+	)
+	attachUserRoles(t, pool, rbacUserID, rbacRoleID)
+
+	var noticeID int32
+	if err := pool.QueryRow(ctx, `
+		INSERT INTO system_notices (
+			title, content, type, level, target_type, target_user_ids,
+			publisher_id, publisher_name, publish_status
+		)
+		VALUES ($1, $2, 1, 'M', 1, '[]'::jsonb, $3, $4, 1)
+		RETURNING id
+	`, "Go 真实 HTTP 通知", "Go 真实 HTTP 正文", adminID, "runtime-admin").Scan(&noticeID); err != nil {
+		t.Fatalf("insert live notice: %v", err)
+	}
+	_ = noticeID
+
+	insertRuntimeOperationLog(
+		t, pool, adminID, "runtime-admin", "运行时契约管理员",
+		"真实浏览器日志删除目标", "DELETE", "/api/v1/runtime-contract/logs/delete-target",
+		"real-backend-log-delete", `{"password":"delete-secret"}`, 200,
+		`{"token":"delete-response-secret"}`, "10.0.0.10", 18, 1, "", 0,
+	)
+	insertRuntimeOperationLog(
+		t, pool, adminID, "runtime-admin", "运行时契约管理员",
+		"真实浏览器日志保留目标", "POST", "/api/v1/runtime-contract/logs/keep-target",
+		"real-backend-log-keep", `{"status":"keep"}`, 200,
+		`{"ok":true}`, "10.0.0.11", 12, 1, "", 0,
+	)
+	insertRuntimeOperationLog(
+		t, pool, adminID, "runtime-admin", "运行时契约管理员",
+		"真实浏览器日志清理目标", "POST", "/api/v1/runtime-contract/logs/clear-target",
+		"real-backend-log-clear", `{"password":"clear-secret"}`, 500,
+		`{"token":"clear-response-secret"}`, "10.0.0.12", 21, 0, "清理前历史样本", 10,
+	)
+	return liveBrowserFixtures{
+		Username:      "runtime-admin",
+		Password:      "testpass123",
+		NoticeTitle:   "Go 真实 HTTP 通知",
+		NoticeContent: "Go 真实 HTTP 正文",
+		RBACUsername:  "runtime-rbac",
+		RBACPassword:  "rbacPass123",
+		RBACRoleID:    rbacRoleID,
+		RBACBasePermissionIDs: []int32{
+			buttonIDs["system:departments:query"],
+			buttonIDs["system:notices:query"],
+		},
+		RBACGrainedPermissionID: []int32{
+			buttonIDs["system:departments:query"],
+			buttonIDs["system:notices:query"],
+			catalogID,
+			userMenuID,
+			buttonIDs["system:users:query"],
+		},
+		LifecycleRoleName: "运行时契约角色",
+		LifecycleDeptName: "运行时契约部门",
+	}
+}
+
+func runtimeStringPtr(value string) *string {
+	return &value
+}
+
+func insertRuntimeDepartment(t *testing.T, pool *pgxpool.Pool, name string, status, sort int32) int32 {
+	t.Helper()
+	var id int32
+	if err := pool.QueryRow(context.Background(), `
+		INSERT INTO system_departments (name, status, sort)
+		VALUES ($1, $2, $3)
+		RETURNING id
+	`, name, status, sort).Scan(&id); err != nil {
+		t.Fatalf("insert runtime department %q: %v", name, err)
+	}
+	return id
+}
+
+func insertRuntimePermission(
+	t *testing.T,
+	pool *pgxpool.Pool,
+	name, permissionType string,
+	perm, routeName, routePath, component *string,
+	sort int32,
+	parentID *int32,
+) int32 {
+	t.Helper()
+	var id int32
+	if err := pool.QueryRow(context.Background(), `
+		INSERT INTO system_permissions (
+			name, type, perm, route_name, route_path, component, sort, visible, params, parent_id
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, 1, '[]'::jsonb, $8)
+		RETURNING id
+	`, name, permissionType, perm, routeName, routePath, component, sort, parentID).Scan(&id); err != nil {
+		t.Fatalf("insert runtime permission %q: %v", name, err)
+	}
+	return id
+}
+
+func insertRuntimeOperationLog(
+	t *testing.T,
+	pool *pgxpool.Pool,
+	userID int32,
+	username, name, operation, method, path, requestID, requestBody string,
+	responseStatus int32,
+	responseBody, ip string,
+	executionTime int32,
+	status int32,
+	errorMsg string,
+	ageDays int,
+) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `
+		INSERT INTO system_operation_log (
+			user_id, username, name, operation, method, path, request_id,
+			request_body, response_status, response_body, ip, browser, os,
+			execution_time, status, error_msg, created_at, updated_at,
+			query_params, request_context, object_type, object_id
+		)
+		VALUES (
+			$1, $2, $3, $4, $5, $6, $7,
+			$8, $9, $10, $11, 'Chromium', 'macOS',
+			$12, $13, $14,
+			NOW() - make_interval(days => $15),
+			NOW() - make_interval(days => $15),
+			'', '{}'::jsonb, '', ''
+		)
+	`, userID, username, name, operation, method, path, requestID,
+		requestBody, responseStatus, responseBody, ip,
+		executionTime, status, errorMsg, ageDays); err != nil {
+		t.Fatalf("insert runtime operation log %q: %v", requestID, err)
 	}
 }
 
@@ -371,6 +661,8 @@ func verifyProductionServeRejectsUnavailableRedis(t *testing.T, binaryPath, data
 		"JWT_ALGORITHM":        "HS256",
 		"JWT_ISSUER":           "dvadmin",
 		"CORS_ALLOWED_ORIGINS": "https://admin.example.com",
+		"ALLOWED_HOSTS":        "localhost,127.0.0.1",
+		"MEDIA_ROOT":           filepath.Join(t.TempDir(), "production-media"),
 		"PASSWORD_MIN_LENGTH":  "15",
 		"PASSWORD_MAX_LENGTH":  "128",
 	})
@@ -386,33 +678,47 @@ func verifyProductionServeRejectsUnavailableRedis(t *testing.T, binaryPath, data
 	}
 }
 
-func runPhase1PlaywrightSmoke(t *testing.T, baseURL string) {
+func runFullPlaywrightSmoke(t *testing.T, baseURL string, fixtures liveBrowserFixtures) {
 	t.Helper()
 	frontendDir := filepath.Join(repositoryRoot(t), "frontend")
 	if _, err := os.Stat(filepath.Join(frontendDir, "node_modules")); err != nil {
 		t.Fatalf("frontend node_modules unavailable: %v", err)
 	}
+	script := filepath.Join(repositoryRoot(t), "scripts", "real_backend_playwright.py")
 	command := exec.CommandContext(
 		context.Background(),
-		filepath.Join(frontendDir, "node_modules", ".bin", "playwright"),
-		"test",
-		"e2e/go-phase1-auth-smoke.spec.ts",
-		"--config=playwright.real-backend.config.ts",
-		"--workers=1",
+		"python3",
+		script,
+		"--backend-name", "Go",
+		"--backend-url", baseURL,
+		"--username", fixtures.Username,
+		"--password", fixtures.Password,
+		"--notice-title", fixtures.NoticeTitle,
+		"--notice-content", fixtures.NoticeContent,
+		"--rbac-username", fixtures.RBACUsername,
+		"--rbac-password", fixtures.RBACPassword,
+		"--rbac-role-id", strconv.FormatInt(int64(fixtures.RBACRoleID), 10),
+		"--rbac-base-permission-ids", joinInt32List(fixtures.RBACBasePermissionIDs),
+		"--rbac-granted-permission-ids", joinInt32List(fixtures.RBACGrainedPermissionID),
+		"--lifecycle-role-name", fixtures.LifecycleRoleName,
+		"--lifecycle-dept-name", fixtures.LifecycleDeptName,
 	)
-	command.Dir = frontendDir
+	command.Dir = repositoryRoot(t)
 	command.Env = mergeEnvironment(map[string]string{
-		"REAL_BACKEND_URL":      baseURL,
-		"REAL_BACKEND_NAME":     "Go",
-		"REAL_BACKEND_USERNAME": integrationUsername,
-		"REAL_BACKEND_PASSWORD": integrationPassword,
-		"REAL_FRONTEND_PORT":    "9532",
-		"NO_PROXY":              "localhost,127.0.0.1,::1",
-		"no_proxy":              "localhost,127.0.0.1,::1",
+		"NO_PROXY": "localhost,127.0.0.1,::1",
+		"no_proxy": "localhost,127.0.0.1,::1",
 	})
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr
 	if err := command.Run(); err != nil {
 		t.Fatalf("real backend Playwright smoke failed: %v", err)
 	}
+}
+
+func joinInt32List(values []int32) string {
+	parts := make([]string, 0, len(values))
+	for _, value := range values {
+		parts = append(parts, strconv.FormatInt(int64(value), 10))
+	}
+	return strings.Join(parts, ",")
 }

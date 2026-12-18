@@ -462,7 +462,7 @@ func TestFilesUploadDeleteAndStaticSecurity(t *testing.T) {
 	assertJSONKeys(t, uploaded, "name", "url", "path")
 	if uploaded["name"] != "contract.txt" ||
 		!strings.HasPrefix(uploaded["path"].(string), fmt.Sprintf("files/%d/", ownerID)) ||
-		uploaded["url"] != "/media/"+uploaded["path"].(string) {
+		uploaded["url"] != env.server.URL+"/media/"+uploaded["path"].(string) {
 		t.Fatalf("unexpected upload response: %#v", uploaded)
 	}
 	spoofedUpload := env.uploadMultipartWithHost(
@@ -476,18 +476,10 @@ func TestFilesUploadDeleteAndStaticSecurity(t *testing.T) {
 		"",
 		"evil.example",
 	)
-	spoofedData := decodeEnvelopeData[map[string]any](t, spoofedUpload)
-	if spoofedData["url"] != "/media/"+spoofedData["path"].(string) ||
-		strings.Contains(string(spoofedUpload.Raw), "evil.example") {
-		t.Fatalf("upload url trusted Host header: %s", spoofedUpload.Raw)
+	requireErrorEnvelope(t, spoofedUpload, http.StatusBadRequest, http.StatusBadRequest)
+	if spoofedUpload.Envelope.Message != "非法 Host 请求头" {
+		t.Fatalf("forged upload Host message = %q", spoofedUpload.Envelope.Message)
 	}
-	requireSuccessEnvelope(t, env.request(
-		t,
-		http.MethodDelete,
-		"/api/v1/files/?filePath="+url.QueryEscape(spoofedData["path"].(string)),
-		ownerToken,
-		nil,
-	))
 	filePath := uploaded["path"].(string)
 	storedFile := filepath.Join(env.mediaRoot, filepath.FromSlash(filePath))
 	if string(readFileBytes(t, storedFile)) != "shared file contract" {
@@ -615,5 +607,91 @@ func TestFilesUploadDeleteAndStaticSecurity(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(ownerDir); len(entries) != 0 {
 		t.Fatalf("rejected uploads left files: %d", len(entries))
+	}
+
+	proxyCases := []struct {
+		name           string
+		forwardedProto string
+		remoteAddr     string
+		wantScheme     string
+	}{
+		{
+			name:           "trusted proxy https",
+			forwardedProto: "https",
+			remoteAddr:     "127.0.0.1:45678",
+			wantScheme:     "https",
+		},
+		{
+			name:           "trusted proxy multiple values",
+			forwardedProto: "https, http",
+			remoteAddr:     "127.0.0.1:45678",
+			wantScheme:     "https",
+		},
+		{
+			name:           "untrusted proxy ignores https",
+			forwardedProto: "https",
+			remoteAddr:     "203.0.113.5:45678",
+			wantScheme:     "http",
+		},
+		{
+			name:           "invalid forwarded proto is ignored",
+			forwardedProto: "javascript",
+			remoteAddr:     "127.0.0.1:45678",
+			wantScheme:     "http",
+		},
+	}
+	for _, testCase := range proxyCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			response := env.uploadMultipartDirect(
+				t,
+				"/api/v1/files/",
+				ownerToken,
+				"file",
+				"proxy.txt",
+				"text/plain",
+				[]byte("proxy content"),
+				"",
+				"127.0.0.1",
+				testCase.forwardedProto,
+				testCase.remoteAddr,
+			)
+			uploaded := decodeEnvelopeData[map[string]any](t, response)
+			path, _ := uploaded["path"].(string)
+			wantURL := testCase.wantScheme + "://127.0.0.1/media/" + path
+			if path == "" || uploaded["url"] != wantURL {
+				t.Fatalf("upload url = %#v, want %q", uploaded["url"], wantURL)
+			}
+		})
+	}
+}
+
+func TestFilesUploadIgnoresForwardedProtoWithoutTrustedProxyConfig(t *testing.T) {
+	emptyTrustedProxies := ""
+	env := newPhase3aEnvironmentWithOptions(t, phase3aOptions{
+		maxUploadSize:        1024,
+		filesTrustedProxyIPs: &emptyTrustedProxies,
+	})
+	rootDeptID := queryScalarInt32(t, env.pool, `SELECT id FROM system_departments WHERE parent_id IS NULL ORDER BY id LIMIT 1`)
+	insertPhase2User(t, env.pool, "file_proxy_user", "File Proxy Pass 2026", "代理协议用户", &rootDeptID, 1, false)
+	token := env.loginToken(t, "file_proxy_user", "File Proxy Pass 2026")
+
+	response := env.uploadMultipartDirect(
+		t,
+		"/api/v1/files/",
+		token,
+		"file",
+		"untrusted.txt",
+		"text/plain",
+		[]byte("untrusted proxy content"),
+		"",
+		"127.0.0.1",
+		"https",
+		"127.0.0.1:45678",
+	)
+	uploaded := decodeEnvelopeData[map[string]any](t, response)
+	path, _ := uploaded["path"].(string)
+	wantURL := "http://127.0.0.1/media/" + path
+	if path == "" || uploaded["url"] != wantURL {
+		t.Fatalf("unconfigured trusted proxy upload url = %#v, want %q", uploaded["url"], wantURL)
 	}
 }

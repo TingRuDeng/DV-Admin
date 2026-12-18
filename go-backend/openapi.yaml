@@ -1,0 +1,3071 @@
+openapi: "3.0.3"
+info:
+  title: "DV-Admin Go Backend API"
+  version: "1.0.0"
+  description: "DV-Admin Go 后端的权威业务 API 契约，统一使用 {code, message, data} 响应信封与驼峰 JSON 字段。"
+servers:
+  -
+    url: "/"
+tags:
+  -
+    name: "oauth"
+  -
+    name: "information"
+  -
+    name: "files"
+  -
+    name: "departments"
+  -
+    name: "menus"
+  -
+    name: "roles"
+  -
+    name: "users"
+  -
+    name: "notices"
+  -
+    name: "logs"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+      description: "Authorization: Bearer <accessToken>"
+  schemas:
+    Envelope:
+      type: "object"
+      required:
+        - "code"
+        - "message"
+        - "data"
+      properties:
+        code:
+          type: "integer"
+          example: 20000
+        message:
+          type: "string"
+          example: "success"
+        data:
+          nullable: true
+    PageResult:
+      type: "object"
+      required:
+        - "list"
+        - "total"
+      properties:
+        list:
+          type: "array"
+          items:
+            type: "object"
+        total:
+          type: "integer"
+    DeleteResult:
+      type: "object"
+      required:
+        - "status"
+        - "totalCount"
+        - "successCount"
+        - "failedCount"
+        - "processedCount"
+        - "successItems"
+        - "failures"
+      properties:
+        status: {}
+        totalCount: {}
+        successCount: {}
+        failedCount: {}
+        processedCount: {}
+        successItems: {}
+        failures: {}
+paths:
+  /api/v1/oauth/login/:
+    post:
+      tags:
+        - "oauth"
+      summary: "login"
+      operationId: "login"
+      security: []
+      x-permission-code: ""
+      x-contract-key: "auth_login"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          accessToken: {}
+                          refreshToken: {}
+                          tokenType: {}
+                          expiresIn: {}
+                          refreshExpiresIn: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                username: {}
+                password: {}
+              required:
+                - "username"
+                - "password"
+  /api/v1/oauth/captcha/:
+    get:
+      tags:
+        - "oauth"
+      summary: "getCaptcha"
+      operationId: "getCaptcha"
+      security: []
+      x-permission-code: ""
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/oauth/refresh-token/:
+    post:
+      tags:
+        - "oauth"
+      summary: "refreshToken"
+      operationId: "refreshToken"
+      security: []
+      x-permission-code: ""
+      x-contract-key: "auth_refresh"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          accessToken: {}
+                          refreshToken: {}
+                          tokenType: {}
+                          expiresIn: {}
+                          refreshExpiresIn: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                refreshToken: {}
+              required:
+                - "refreshToken"
+  /api/v1/oauth/logout/:
+    post:
+      tags:
+        - "oauth"
+      summary: "logout"
+      operationId: "logout"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/oauth/oidc/authorize/:
+    post:
+      tags:
+        - "oauth"
+      summary: "oidcAuthorize"
+      operationId: "oidcAuthorize"
+      security: []
+      x-permission-code: ""
+      x-contract-key: "auth_oidc_authorize"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          authorizationUrl: {}
+                          state: {}
+                          flowSecret: {}
+                        additionalProperties: true
+  /api/v1/oauth/oidc/login/:
+    post:
+      tags:
+        - "oauth"
+      summary: "oidcLogin"
+      operationId: "oidcLogin"
+      security: []
+      x-permission-code: ""
+      x-contract-key: "auth_oidc_login"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          accessToken: {}
+                          refreshToken: {}
+                          tokenType: {}
+                          expiresIn: {}
+                          refreshExpiresIn: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                authorizationCode: {}
+                state: {}
+                flowSecret: {}
+              required:
+                - "authorizationCode"
+                - "state"
+                - "flowSecret"
+  /api/v1/oauth/oidc/end-session/:
+    get:
+      tags:
+        - "oauth"
+      summary: "oidcEndSession"
+      operationId: "oidcEndSession"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "auth_oidc_end_session"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          endSessionUrl: {}
+                        additionalProperties: true
+  /api/v1/oauth/info/:
+    get:
+      tags:
+        - "oauth"
+      summary: "getCurrentUserInfo"
+      operationId: "getCurrentUserInfo"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "auth_info"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          username: {}
+                          roles: {}
+                          perms: {}
+                        additionalProperties: true
+  /api/v1/oauth/menus/routes/:
+    get:
+      tags:
+        - "oauth"
+      summary: "getUserRoutes"
+      operationId: "getUserRoutes"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "auth_routes"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          children: {}
+                          component: {}
+                          meta: {}
+                          path: {}
+                        additionalProperties: true
+  /api/v1/system/departments/:
+    get:
+      tags:
+        - "departments"
+      summary: "listDepartments"
+      operationId: "listDepartments"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:query"
+      x-contract-key: "depts_tree"
+      parameters:
+        -
+          name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          status: {}
+                        additionalProperties: true
+    post:
+      tags:
+        - "departments"
+      summary: "createDepartment"
+      operationId: "createDepartment"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:add"
+      x-contract-key: "depts_create"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          status: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                name: {}
+              required:
+                - "name"
+    delete:
+      tags:
+        - "departments"
+      summary: "batchDeleteDepartments"
+      operationId: "batchDeleteDepartments"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:delete"
+      x-contract-key: "depts_delete"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                ids: {}
+              required:
+                - "ids"
+  /api/v1/system/departments/options:
+    get:
+      tags:
+        - "departments"
+      summary: "listDepartmentOptionsNoSlash"
+      operationId: "listDepartmentOptionsNoSlash"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/departments/options/:
+    get:
+      tags:
+        - "departments"
+      summary: "listDepartmentOptions"
+      operationId: "listDepartmentOptions"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/departments/{id}/:
+    get:
+      tags:
+        - "departments"
+      summary: "getDepartment"
+      operationId: "getDepartment"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:query"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+    put:
+      tags:
+        - "departments"
+      summary: "updateDepartment"
+      operationId: "updateDepartment"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:edit"
+      x-contract-key: "depts_update"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          status: {}
+                        additionalProperties: true
+    delete:
+      tags:
+        - "departments"
+      summary: "deleteDepartment"
+      operationId: "deleteDepartment"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:departments:delete"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/menus/:
+    get:
+      tags:
+        - "menus"
+      summary: "listMenus"
+      operationId: "listMenus"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:query"
+      x-contract-key: "menus_tree"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          children: {}
+                          component: {}
+                          perm: {}
+                          routePath: {}
+                        additionalProperties: true
+    post:
+      tags:
+        - "menus"
+      summary: "createMenu"
+      operationId: "createMenu"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:add"
+      x-contract-key: "menus_create"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          type: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                name: {}
+                type: {}
+              required:
+                - "name"
+                - "type"
+  /api/v1/system/menus/options/:
+    get:
+      tags:
+        - "menus"
+      summary: "listMenuOptions"
+      operationId: "listMenuOptions"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/menus/perms:
+    get:
+      tags:
+        - "menus"
+      summary: "listMenuPerms"
+      operationId: "listMenuPerms"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/menus/perms/:
+    get:
+      tags:
+        - "menus"
+      summary: "listMenuPermsAlias"
+      operationId: "listMenuPermsAlias"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/menus/{id}/:
+    get:
+      tags:
+        - "menus"
+      summary: "getMenu"
+      operationId: "getMenu"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:query"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+    put:
+      tags:
+        - "menus"
+      summary: "updateMenu"
+      operationId: "updateMenu"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:edit"
+      x-contract-key: "menus_update"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          type: {}
+                        additionalProperties: true
+    delete:
+      tags:
+        - "menus"
+      summary: "deleteMenu"
+      operationId: "deleteMenu"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:permissions:delete"
+      x-contract-key: "menus_delete"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/roles/:
+    get:
+      tags:
+        - "roles"
+      summary: "listRoles"
+      operationId: "listRoles"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:query"
+      x-contract-key: "roles_page"
+      parameters:
+        -
+          name: "pageNum"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        required:
+                          - "list"
+                          - "total"
+                        properties:
+                          list:
+                            type: "array"
+                            items:
+                              type: "object"
+                              properties:
+                                list: {}
+                                total: {}
+                          total:
+                            type: "integer"
+    post:
+      tags:
+        - "roles"
+      summary: "createRole"
+      operationId: "createRole"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:add"
+      x-contract-key: "roles_create"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          code: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                name: {}
+              required:
+                - "name"
+    delete:
+      tags:
+        - "roles"
+      summary: "batchDeleteRoles"
+      operationId: "batchDeleteRoles"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:delete"
+      x-contract-key: "roles_delete"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          status: {}
+                          totalCount: {}
+                          successCount: {}
+                          failedCount: {}
+                          processedCount: {}
+                          successItems: {}
+                          failures: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                ids: {}
+              required:
+                - "ids"
+  /api/v1/system/roles/options/:
+    get:
+      tags:
+        - "roles"
+      summary: "listRoleOptions"
+      operationId: "listRoleOptions"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/roles/batch-delete/retry/:
+    post:
+      tags:
+        - "roles"
+      summary: "retryBatchDeleteRoles"
+      operationId: "retryBatchDeleteRoles"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:delete"
+      x-contract-key: "roles_delete_retry"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          status: {}
+                          totalCount: {}
+                          successCount: {}
+                          failedCount: {}
+                          processedCount: {}
+                          successItems: {}
+                          failures: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                ids: {}
+              required:
+                - "ids"
+  /api/v1/system/roles/{id}/:
+    get:
+      tags:
+        - "roles"
+      summary: "getRole"
+      operationId: "getRole"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:query"
+      x-contract-key: "roles_form"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          permissions: {}
+                        additionalProperties: true
+    put:
+      tags:
+        - "roles"
+      summary: "updateRole"
+      operationId: "updateRole"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:edit"
+      x-contract-key: "roles_update"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          name: {}
+                          code: {}
+                        additionalProperties: true
+    delete:
+      tags:
+        - "roles"
+      summary: "deleteRole"
+      operationId: "deleteRole"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:delete"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/roles/{id}/menu-ids/:
+    get:
+      tags:
+        - "roles"
+      summary: "getRoleMenuIds"
+      operationId: "getRoleMenuIds"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:query"
+      x-contract-key: "roles_menu_ids"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/roles/{id}/menus/:
+    put:
+      tags:
+        - "roles"
+      summary: "assignRoleMenus"
+      operationId: "assignRoleMenus"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:edit"
+      x-contract-key: "roles_menu_assign"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                menuIds: {}
+              required:
+                - "menuIds"
+    get:
+      tags:
+        - "roles"
+      summary: "getRoleMenus"
+      operationId: "getRoleMenus"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:roles:query"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/users/:
+    get:
+      tags:
+        - "users"
+      summary: "listUsers"
+      operationId: "listUsers"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:query"
+      x-contract-key: "users_page"
+      parameters:
+        -
+          name: "pageNum"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "search"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "isActive"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "dept"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        required:
+                          - "list"
+                          - "total"
+                        properties:
+                          list:
+                            type: "array"
+                            items:
+                              type: "object"
+                              properties:
+                                list: {}
+                                total: {}
+                          total:
+                            type: "integer"
+    post:
+      tags:
+        - "users"
+      summary: "createUser"
+      operationId: "createUser"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:add"
+      x-contract-key: "users_create"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          username: {}
+                          name: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                username: {}
+                name: {}
+                password: {}
+              required:
+                - "username"
+                - "name"
+                - "password"
+    delete:
+      tags:
+        - "users"
+      summary: "batchDeleteUsers"
+      operationId: "batchDeleteUsers"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:delete"
+      x-contract-key: "users_delete"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          status: {}
+                          totalCount: {}
+                          successCount: {}
+                          failedCount: {}
+                          processedCount: {}
+                          successItems: {}
+                          failures: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                ids: {}
+              required:
+                - "ids"
+  /api/v1/system/users/options:
+    get:
+      tags:
+        - "users"
+      summary: "listUserOptionsNoSlash"
+      operationId: "listUserOptionsNoSlash"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/users/options/:
+    get:
+      tags:
+        - "users"
+      summary: "listUserOptions"
+      operationId: "listUserOptions"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:query"
+      x-contract-key: "users_options"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          value: {}
+                          label: {}
+                          username: {}
+                          namePinyin: {}
+                          namePinyinInitials: {}
+                        additionalProperties: true
+  /api/v1/system/users/template:
+    get:
+      tags:
+        - "users"
+      summary: "downloadUserImportTemplate"
+      operationId: "downloadUserImportTemplate"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:import"
+      x-contract-key: "users_template"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          filename: {}
+                          content: {}
+                          contentType: {}
+                        additionalProperties: true
+  /api/v1/system/users/import:
+    post:
+      tags:
+        - "users"
+      summary: "importUsers"
+      operationId: "importUsers"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:import"
+      x-contract-key: "users_import"
+      parameters:
+        -
+          name: "deptId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          validCount: {}
+                          skippedCount: {}
+                          invalidCount: {}
+                          messageList: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: "object"
+              properties:
+                file:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "file"
+  /api/v1/system/users/export/:
+    post:
+      tags:
+        - "users"
+      summary: "exportUsers"
+      operationId: "exportUsers"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:export"
+      x-contract-key: "users_export"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          filename: {}
+                          content: {}
+                          contentType: {}
+                        additionalProperties: true
+  /api/v1/system/users/batch-delete/retry/:
+    post:
+      tags:
+        - "users"
+      summary: "retryBatchDeleteUsers"
+      operationId: "retryBatchDeleteUsers"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:delete"
+      x-contract-key: "users_delete_retry"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          status: {}
+                          totalCount: {}
+                          successCount: {}
+                          failedCount: {}
+                          processedCount: {}
+                          successItems: {}
+                          failures: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                ids: {}
+              required:
+                - "ids"
+  /api/v1/system/users/{id}/:
+    get:
+      tags:
+        - "users"
+      summary: "getUser"
+      operationId: "getUser"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:query"
+      x-contract-key: "users_form"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          username: {}
+                          roles: {}
+                        additionalProperties: true
+    put:
+      tags:
+        - "users"
+      summary: "updateUser"
+      operationId: "updateUser"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:edit"
+      x-contract-key: "users_update"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          username: {}
+                          name: {}
+                        additionalProperties: true
+    patch:
+      tags:
+        - "users"
+      summary: "partialUpdateUser"
+      operationId: "partialUpdateUser"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:edit"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+    delete:
+      tags:
+        - "users"
+      summary: "deleteUser"
+      operationId: "deleteUser"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:delete"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/users/{id}/password/reset/:
+    put:
+      tags:
+        - "users"
+      summary: "resetUserPassword"
+      operationId: "resetUserPassword"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:password:reset"
+      x-contract-key: "users_password_reset"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                password: {}
+                confirm_password: {}
+              required:
+                - "password"
+                - "confirm_password"
+    post:
+      tags:
+        - "users"
+      summary: "resetUserPasswordToDefault"
+      operationId: "resetUserPasswordToDefault"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:password:reset"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/users/{id}/permissions/:
+    get:
+      tags:
+        - "users"
+      summary: "getUserPermissions"
+      operationId: "getUserPermissions"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:users:query"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/logs/page:
+    get:
+      tags:
+        - "logs"
+      summary: "listLogs"
+      operationId: "listLogs"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:logs:query"
+      x-contract-key: "logs_page"
+      parameters:
+        -
+          name: "pageNum"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "operation"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "username"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "requestId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "objectType"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "objectId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "method"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "status"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "startTime"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "endTime"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        required:
+                          - "list"
+                          - "total"
+                        properties:
+                          list:
+                            type: "array"
+                            items:
+                              type: "object"
+                              properties:
+                                list: {}
+                                total: {}
+                          total:
+                            type: "integer"
+  /api/v1/system/logs/visit-trend:
+    get:
+      tags:
+        - "logs"
+      summary: "getLogVisitTrend"
+      operationId: "getLogVisitTrend"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:logs:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/logs/visit-stats:
+    get:
+      tags:
+        - "logs"
+      summary: "getLogVisitStats"
+      operationId: "getLogVisitStats"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:logs:query"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/logs/clear/{days}:
+    delete:
+      tags:
+        - "logs"
+      summary: "clearOldLogs"
+      operationId: "clearOldLogs"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:logs:delete"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "days"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/logs/{ids}:
+    delete:
+      tags:
+        - "logs"
+      summary: "deleteLogs"
+      operationId: "deleteLogs"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:logs:delete"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "ids"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/logs/{id}:
+    get:
+      tags:
+        - "logs"
+      summary: "getLogDetail"
+      operationId: "getLogDetail"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:logs:query"
+      x-contract-key: "logs_detail"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          method: {}
+                          path: {}
+                          requestId: {}
+                          objectType: {}
+                          objectId: {}
+                          responseStatus: {}
+                          status: {}
+                          errorMsg: {}
+                          requestContext: {}
+                        additionalProperties: true
+  /api/v1/system/notices/page:
+    get:
+      tags:
+        - "notices"
+      summary: "listNotices"
+      operationId: "listNotices"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:query"
+      x-contract-key: "notices_page"
+      parameters:
+        -
+          name: "pageNum"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "title"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "publishStatus"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        required:
+                          - "list"
+                          - "total"
+                        properties:
+                          list:
+                            type: "array"
+                            items:
+                              type: "object"
+                              properties:
+                                list: {}
+                                total: {}
+                          total:
+                            type: "integer"
+  /api/v1/system/notices/{id}/form:
+    get:
+      tags:
+        - "notices"
+      summary: "getNoticeForm"
+      operationId: "getNoticeForm"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:query"
+      x-contract-key: "notices_form"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          title: {}
+                          content: {}
+                        additionalProperties: true
+  /api/v1/system/notices:
+    post:
+      tags:
+        - "notices"
+      summary: "createNotice"
+      operationId: "createNotice"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:add"
+      x-contract-key: "notices_create"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          title: {}
+                          content: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                title: {}
+                content: {}
+                type: {}
+                level: {}
+                targetType: {}
+              required:
+                - "title"
+                - "content"
+                - "type"
+                - "level"
+                - "targetType"
+    delete:
+      tags:
+        - "notices"
+      summary: "batchDeleteNoticesNoSlash"
+      operationId: "batchDeleteNoticesNoSlash"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:delete"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/notices/:
+    post:
+      tags:
+        - "notices"
+      summary: "createNoticeAlias"
+      operationId: "createNoticeAlias"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:add"
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+    delete:
+      tags:
+        - "notices"
+      summary: "batchDeleteNotices"
+      operationId: "batchDeleteNotices"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:delete"
+      x-contract-key: "notices_delete"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          status: {}
+                          totalCount: {}
+                          successCount: {}
+                          failedCount: {}
+                          processedCount: {}
+                          successItems: {}
+                          failures: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                ids: {}
+              required:
+                - "ids"
+  /api/v1/system/notices/{id}:
+    put:
+      tags:
+        - "notices"
+      summary: "updateNotice"
+      operationId: "updateNotice"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:edit"
+      x-contract-key: "notices_update"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          title: {}
+                          content: {}
+                        additionalProperties: true
+  /api/v1/system/notices/batch-delete/retry/:
+    post:
+      tags:
+        - "notices"
+      summary: "retryBatchDeleteNotices"
+      operationId: "retryBatchDeleteNotices"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:delete"
+      x-contract-key: "notices_delete_retry"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          status: {}
+                          totalCount: {}
+                          successCount: {}
+                          failedCount: {}
+                          processedCount: {}
+                          successItems: {}
+                          failures: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                ids: {}
+              required:
+                - "ids"
+  /api/v1/system/notices/{ids}:
+    delete:
+      tags:
+        - "notices"
+      summary: "deleteNoticesLegacy"
+      operationId: "deleteNoticesLegacy"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:delete"
+      x-contract-key: ""
+      parameters:
+        -
+          name: "ids"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/notices/{id}/publish:
+    put:
+      tags:
+        - "notices"
+      summary: "publishNotice"
+      operationId: "publishNotice"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:publish"
+      x-contract-key: "notices_publish"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/notices/{id}/revoke:
+    put:
+      tags:
+        - "notices"
+      summary: "revokeNotice"
+      operationId: "revokeNotice"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: "system:notices:revoke"
+      x-contract-key: "notices_revoke"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/system/notices/my-page/:
+    get:
+      tags:
+        - "notices"
+      summary: "listMyNotices"
+      operationId: "listMyNotices"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "notices_my_page"
+      parameters:
+        -
+          name: "pageNum"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "pageSize"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
+          name: "title"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+        -
+          name: "isRead"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        required:
+                          - "list"
+                          - "total"
+                        properties:
+                          list:
+                            type: "array"
+                            items:
+                              type: "object"
+                              properties:
+                                list: {}
+                                total: {}
+                          total:
+                            type: "integer"
+  /api/v1/system/notices/{id}/detail:
+    get:
+      tags:
+        - "notices"
+      summary: "getNoticeDetail"
+      operationId: "getNoticeDetail"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "notices_detail"
+      parameters:
+        -
+          name: "id"
+          in: "path"
+          required: true
+          schema:
+            type: "integer"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          title: {}
+                          content: {}
+                        additionalProperties: true
+  /api/v1/system/notices/read-all:
+    put:
+      tags:
+        - "notices"
+      summary: "readAllNotices"
+      operationId: "readAllNotices"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "notices_read_all"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/information/password-policy:
+    get:
+      tags:
+        - "information"
+      summary: "getPasswordPolicy"
+      operationId: "getPasswordPolicy"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "information_password_policy"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          minLength: {}
+                          maxLength: {}
+                        additionalProperties: true
+  /api/v1/information/profile/:
+    get:
+      tags:
+        - "information"
+      summary: "getProfile"
+      operationId: "getProfile"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "information_profile"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          username: {}
+                          name: {}
+                          avatar: {}
+                          gender: {}
+                        additionalProperties: true
+    put:
+      tags:
+        - "information"
+      summary: "updateProfile"
+      operationId: "updateProfile"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "information_profile_update"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          id: {}
+                          username: {}
+                          name: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                name: {}
+                email: {}
+                mobile: {}
+                gender: {}
+              required:
+                - "name"
+                - "email"
+                - "mobile"
+                - "gender"
+  /api/v1/information/password:
+    put:
+      tags:
+        - "information"
+      summary: "changePassword"
+      operationId: "changePassword"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "information_password"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                oldPassword: {}
+                newPassword: {}
+                confirmPassword: {}
+              required:
+                - "oldPassword"
+                - "newPassword"
+                - "confirmPassword"
+  /api/v1/information/password/:
+    put:
+      tags:
+        - "information"
+      summary: "changePasswordAlias"
+      operationId: "changePasswordAlias"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: ""
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true
+  /api/v1/information/change-avatar/:
+    post:
+      tags:
+        - "information"
+      summary: "changeAvatar"
+      operationId: "changeAvatar"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "information_avatar"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          avatar: {}
+                          url: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: "object"
+              properties:
+                file:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "file"
+  /api/v1/files/:
+    post:
+      tags:
+        - "files"
+      summary: "uploadFile"
+      operationId: "uploadFile"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "files_upload"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        properties:
+                          name: {}
+                          url: {}
+                          path: {}
+                        additionalProperties: true
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: "object"
+              properties:
+                file:
+                  type: "string"
+                  format: "binary"
+              required:
+                - "file"
+    delete:
+      tags:
+        - "files"
+      summary: "deleteFile"
+      operationId: "deleteFile"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "files_delete"
+      parameters:
+        -
+          name: "filePath"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+      responses:
+        200:
+          description: "统一响应信封"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        nullable: true
+                        additionalProperties: true

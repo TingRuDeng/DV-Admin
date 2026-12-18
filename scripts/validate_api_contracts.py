@@ -75,7 +75,10 @@ def validate(root: Path) -> list[str]:
         assert_runtime_route_registry()
     except AssertionError as exc:
         issues.append(f"scripts/api_runtime_route_contracts.py: 路由登记无效：{exc}")
-    for path in ("fastapi/tests/test_runtime_route_inventory.py", "backend/drf_admin/utils/test_runtime_route_inventory.py"):
+    for path in (
+        "go-backend/cmd/server/openapi_routes_test.go",
+        "backend/drf_admin/utils/test_runtime_route_inventory.py",
+    ):
         if not (root / path).is_file():
             issues.append(f"{path}: 缺少实际注册路由枚举测试")
     return issues
@@ -148,14 +151,14 @@ def validate_api_capability_contracts(root: Path) -> list[str]:
         return [f"scripts/api_capability_contracts.py: 能力边界契约目录无效：{exc}"]
 
     for contract in contracts:
-        fastapi_path = root / contract.fastapi_source
-        if not fastapi_path.exists():
-            issues.append(f"{contract.key}: FastAPI 能力来源文件不存在 {contract.fastapi_source}")
+        go_path = root / contract.go_source
+        if not go_path.exists():
+            issues.append(f"{contract.key}: Go 能力来源文件不存在 {contract.go_source}")
             continue
-        fastapi_text = read_text(fastapi_path)
-        for snippet in contract.fastapi_snippets:
-            if snippet not in fastapi_text:
-                issues.append(f"{contract.key}: {contract.fastapi_source} 缺少 FastAPI 能力证据 {snippet}")
+        go_text = read_text(go_path)
+        for snippet in contract.go_snippets:
+            if snippet not in go_text:
+                issues.append(f"{contract.key}: {contract.go_source} 缺少 Go 能力证据 {snippet}")
 
         django_path = root / contract.django_absent_source
         if not django_path.exists():
@@ -187,8 +190,6 @@ def resolve_dotted_source(root: Path, dotted_path: str) -> tuple[Path, str]:
     module_name, class_name = dotted_path.rsplit(".", 1)
     if module_name.startswith("drf_admin."):
         return root / "backend" / Path(*module_name.split(".")).with_suffix(".py"), class_name
-    if module_name.startswith("app."):
-        return root / "fastapi" / Path(*module_name.split(".")).with_suffix(".py"), class_name
     return root / Path(*module_name.split(".")).with_suffix(".py"), class_name
 
 

@@ -49,7 +49,7 @@ func newTestHTTPApp(t *testing.T) *testHTTPApp {
 	limiter := newFakeLimiter()
 	service, _ := newTestService(repo, store, limiter)
 	router := httpapi.NewRouter(httpapi.RouterDeps{})
-	NewHandler(service).RegisterRoutes(router)
+	NewHandler(service).RegisterRoutes(httpapi.NewRouteRegistry(router))
 	server := httptest.NewServer(router)
 	t.Cleanup(server.Close)
 	return &testHTTPApp{server: server, repo: repo, store: store, limiter: limiter, service: service}

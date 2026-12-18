@@ -15,11 +15,11 @@ ai_summary:
     - "docs/DATABASE_SCHEMA.md"
     - "frontend/package.json"
     - "backend/pyproject.toml"
-    - "fastapi/pyproject.toml"
+    - "go-backend/go.mod"
     - "scripts/validate_api_contracts.py"
     - "scripts/api_route_coverage_validation.py"
     - "scripts/validate_django_migrations.py"
-    - "fastapi/scripts/validate_migrations.py"
+    - "go-backend/internal/db/db.go"
   verify_with:
     - "python3 scripts/validate_docs.py . --profile generic"
     - "python3 scripts/validate_api_contracts.py ."
@@ -27,32 +27,32 @@ ai_summary:
     - "python3 -m py_compile scripts/validate_docs.py scripts/validate_api_contracts.py scripts/api_route_coverage_validation.py scripts/validate_django_migrations.py"
   stale_when:
     - "项目技术栈、目录结构、端口或质量门禁变化"
-    - "Django/FastAPI 替代关系、API 契约或文档入口变化"
+    - "Django/Go 替代关系、API 契约或文档入口变化"
     - "前端现代化 ADR 状态、实施阶段或壳层边界变化"
 ---
 # AI Context
 
-> DV-Admin 是 Vue 前端加 Django/FastAPI 双后端替代实现仓库；本文件只做短上下文路由，不替代源码和权威文档。
+> DV-Admin 是 Vue 前端加 Django/Go 双后端替代实现仓库；本文件只做短上下文路由，不替代源码和权威文档。
 
 ## Project Snapshot
 
 - 项目形态：前后端分离的管理后台，前端统一接入一个选中的后端实现。
 - 前端技术栈：Vue 3、TypeScript、Element Plus、Vite 8、Pinia、Vue Router 5；ADR-0001 七阶段已完成并停止批量页面迁移，后续特殊页只按明确问题逐页处理。
-- 后端实现：`backend/` 是 Django/DRF；`fastapi/` 是 FastAPI/Tortoise ORM；二者是同域替代实现。
+- 后端实现：`backend/` 是 Django/DRF；`go-backend/` 是 Go 1.24 + pgx/sqlc；二者是同域替代实现。
 - 本仓库不是 Android 项目；未检测到 Gradle、AndroidManifest 或 Android 插件信号，因此使用 generic profile。
 
 ## Core Directories
 
 - `frontend/src/`：前端页面、组件、路由、状态管理、请求封装和样式治理入口。
 - `backend/drf_admin/`：Django 后端应用、设置、中间件、认证、权限和系统模块。
-- `fastapi/app/`：FastAPI 后端 API、模型、schema、配置、异常与响应包裹。
+- `go-backend/internal/`：Go 后端 API、模型、schema、配置、异常与响应包裹。
 - `docs/`：项目文档导航、架构、API、数据库、坑点、债务和上下文索引。
 - `scripts/validate_docs.py`：project-context-bootstrap 上下文包校验脚本。
 - `scripts/validate_api_contracts.py`：共享 API 契约入口、测试和文档同步校验脚本。
-- `scripts/api_route_coverage_validation.py`：关键端点 `method + path` 到 Django/FastAPI 路由的静态覆盖校验脚本。
-- `scripts/real_backend_playwright.py`：复用同一份 Playwright 用例连接 Django LiveServer 或 FastAPI Uvicorn 的真实浏览器 smoke 入口。
+- `scripts/api_route_coverage_validation.py`：关键端点 `method + path` 到 Django/Go 路由的静态覆盖校验脚本。
+- `scripts/real_backend_playwright.py`：复用同一份完整 `real-backend-smoke.spec.ts` 连接 Django LiveServer 或 Go 真实 HTTP 服务的浏览器 smoke 入口。
 - `scripts/validate_django_migrations.py`：Django 迁移链跟踪校验脚本。
-- `fastapi/scripts/validate_migrations.py`：FastAPI 空库、带既有数据的增量升级、迁移基线接管、模型漂移和数据库 smoke 校验脚本。
+- `go-backend/internal/db/migrations/00001_init.sql` 与 `go-backend/internal/db/sqlcgen/models.go`：Go 数据库迁移基线与 sqlc 生成模型。
 
 ## Documentation Map
 
@@ -74,18 +74,18 @@ ai_summary:
 - 前端现代化：`docs/ARCHITECTURE.md` -> `docs/ADR-0001-FRONTEND-MODERNIZATION.md` -> `docs/FRONTEND_OPTIMIZATION_BACKLOG.md` -> 当前实现。
 - 前端视觉（配色、玻璃、字体、动效）：`docs/ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md` -> `frontend/src/styles/README.md` -> `frontend/src/styles/tokens/` -> 目标 skin 或页面样式。
 - Django 后端：`AGENTS.md` -> `docs/README.md` -> `backend/README.md` -> `docs/API_ENDPOINTS.md` 或 `docs/DATABASE_SCHEMA.md` -> 目标代码。
-- FastAPI 后端：`AGENTS.md` -> `docs/README.md` -> `fastapi/README.md` -> `docs/API_ENDPOINTS.md` 或 `docs/DATABASE_SCHEMA.md` -> 目标代码。
+- Go 后端：`AGENTS.md` -> `docs/README.md` -> `go-backend/openapi.yaml` -> `docs/API_ENDPOINTS.md` 或 `docs/DATABASE_SCHEMA.md` -> 目标代码。
 - 文档上下文包：`docs/README.md` -> `docs/AI_CONTEXT.md` -> `scripts/validate_docs.py`。
-- API 契约治理：`docs/API_ENDPOINTS.md` -> `scripts/api_contracts.py` -> `scripts/api_endpoint_contracts.py` -> `scripts/api_route_coverage_validation.py` -> Django/FastAPI/前端契约测试。
+- API 契约治理：`docs/API_ENDPOINTS.md` -> `scripts/api_contracts.py` -> `scripts/api_endpoint_contracts.py` -> `scripts/api_route_coverage_validation.py` -> Django/Go/前端契约测试。
 
 ## High-Risk Areas
 
-- 不要把 `backend/` 与 `fastapi/` 理解成同一请求链路的上下游服务；本地联调通常二选一。
-- 共享 API、分页、认证和错误响应变化需要同时核对前端、Django 和 FastAPI。
+- 不要把 `backend/` 与 `go-backend/` 理解成同一请求链路的上下游服务；本地联调通常二选一。
+- 共享 API、分页、认证和错误响应变化需要同时核对前端、Django 和 Go。
 - 共享响应或关键端点契约变化必须同步 `scripts/api_contracts.py`、`scripts/api_endpoint_contracts.py`、`scripts/validate_api_contracts.py` 和三端契约测试。
-- 新增 FastAPI 路由文件或移动路由装饰器时，必须同步 `scripts/api_route_coverage_validation.py` 的路由文件清单，避免关键端点逃逸 `method + path` 覆盖校验。
+- 新增或调整 Go 路由时，必须通过 `httpapi.RouteRegistry` 注册元数据并同步 `go-backend/openapi.yaml`；`go test ./cmd/server` 会校验真实 `chi.Walk` 路由与 OpenAPI/关键端点双向一致。
 - Django 模型变化必须提交完整 migration 链，并运行 `scripts/validate_django_migrations.py`。
-- FastAPI 模型变化必须提交 `app/db/migrations/` 版本化迁移，并运行 `make -C fastapi migration-check`；生产环境不得用 `generate_schemas()` 替代迁移，必须通过一次性迁移容器或单例 Job 成功迁移后再启动 API。
+- Go 模型变化必须更新 `go-backend/internal/db/migrations/`、`sqlcgen/models.go` 与 `internal/importdjango/` 约束，并运行 `python3 scripts/validate_model_contracts.py .`；生产环境通过独立 `migrate` 服务或单例 Job 成功迁移后再启动 API。
 - 前端 Vite 端口来自 `frontend/.env.development`，Playwright 或脚本端口不能凭默认值推断。
 - 双后端可替换性同时由静态契约、各后端真实 HTTP 测试和无 API Mock 的双后端 Playwright smoke 证明；普通 Mock E2E 不能替代真实栈门禁。
 - 页面层 ProTable、RouteMeta、KeepAlive 缓存键已有治理约束，改动前先读架构文档。
@@ -97,12 +97,12 @@ ai_summary:
 - quick: `python3 scripts/validate_docs.py . --profile generic`
 - quick: `python3 scripts/validate_api_contracts.py .`
 - quick: `python3 scripts/validate_django_migrations.py .`
-- quick: `make -C fastapi migration-check`
-- quick: `python3 -m py_compile scripts/validate_docs.py scripts/api_contracts.py scripts/api_endpoint_contracts.py scripts/api_route_coverage_validation.py scripts/validate_api_contracts.py scripts/validate_django_migrations.py`
+- quick: `python3 scripts/validate_model_contracts.py .`
+- quick: `cd go-backend && go test ./cmd/server`
 - full: `pnpm --dir frontend run quality`
 - full: `cd backend && uv run ruff check .`
 - full: `cd backend && uv run pytest`
-- full: `make -C fastapi quality`
+- full: `cd go-backend && go vet ./... && go test -race -count=1 ./... && golangci-lint run`
 
 ## Stale when
 

@@ -4,24 +4,24 @@ from dataclasses import dataclass
 
 
 @dataclass(frozen=True)
-class FastapiModelIndexContract:
-    """FastAPI 模型索引契约，锁定 Meta.indexes 声明。"""
+class GoModelIndexContract:
+    """Go 迁移模型索引契约，锁定 migration CREATE INDEX 声明。"""
 
-    fastapi_model: str
+    go_model: str
     indexes: tuple[tuple[str, ...], ...]
 
 
 @dataclass(frozen=True)
-class FastapiUniqueTogetherContract:
-    """FastAPI 模型唯一组合契约，锁定 Meta.unique_together 声明。"""
+class GoUniqueTogetherContract:
+    """Go 迁移模型唯一组合契约，锁定 migration UNIQUE 约束。"""
 
-    fastapi_model: str
+    go_model: str
     fields: tuple[str, ...]
 
 
-FASTAPI_MODEL_INDEX_CONTRACTS: tuple[FastapiModelIndexContract, ...] = (
-    FastapiModelIndexContract(
-        fastapi_model="Permissions",
+GO_MODEL_INDEX_CONTRACTS: tuple[GoModelIndexContract, ...] = (
+    GoModelIndexContract(
+        go_model="SystemPermission",
         indexes=(
             ("type",),
             ("route_name",),
@@ -29,8 +29,8 @@ FASTAPI_MODEL_INDEX_CONTRACTS: tuple[FastapiModelIndexContract, ...] = (
             ("parent_id", "sort"),
         ),
     ),
-    FastapiModelIndexContract(
-        fastapi_model="Roles",
+    GoModelIndexContract(
+        go_model="SystemRole",
         indexes=(
             ("code",),
             ("status",),
@@ -38,29 +38,27 @@ FASTAPI_MODEL_INDEX_CONTRACTS: tuple[FastapiModelIndexContract, ...] = (
             ("data_scope",),
         ),
     ),
-    FastapiModelIndexContract(
-        fastapi_model="Departments",
+    GoModelIndexContract(
+        go_model="SystemDepartment",
         indexes=(
             ("status",),
             ("parent_id", "sort"),
         ),
     ),
-    FastapiModelIndexContract(
-        fastapi_model="Notices",
+    GoModelIndexContract(
+        go_model="SystemNotice",
         indexes=(
             ("publish_status",),
             ("publisher_id",),
             ("publish_status", "publish_time"),
         ),
     ),
-    FastapiModelIndexContract(
-        fastapi_model="NoticeReads",
+    GoModelIndexContract(
+        go_model="SystemNoticeRead",
         indexes=(("user_id",),),
     ),
-
-
-    FastapiModelIndexContract(
-        fastapi_model="Users",
+    GoModelIndexContract(
+        go_model="SystemUser",
         indexes=(
             ("username",),
             ("mobile",),
@@ -69,53 +67,47 @@ FASTAPI_MODEL_INDEX_CONTRACTS: tuple[FastapiModelIndexContract, ...] = (
             ("dept_id", "is_active"),
         ),
     ),
-    FastapiModelIndexContract(
-        fastapi_model="OidcIdentity",
+    GoModelIndexContract(
+        go_model="OauthOidcIdentity",
         indexes=(("user_id",),),
     ),
 )
 
-FASTAPI_UNIQUE_TOGETHER_CONTRACTS: tuple[FastapiUniqueTogetherContract, ...] = (
-    FastapiUniqueTogetherContract(
-        fastapi_model="NoticeReads",
-        fields=("notice", "user_id"),
+GO_UNIQUE_TOGETHER_CONTRACTS: tuple[GoUniqueTogetherContract, ...] = (
+    GoUniqueTogetherContract(
+        go_model="SystemNoticeRead",
+        fields=("notice_id", "user_id"),
     ),
-    FastapiUniqueTogetherContract(
-        fastapi_model="OidcIdentity",
+    GoUniqueTogetherContract(
+        go_model="OauthOidcIdentity",
         fields=("issuer", "subject"),
     ),
 )
 
 
-def iter_fastapi_model_index_contracts() -> tuple[FastapiModelIndexContract, ...]:
-    """返回只读 FastAPI 模型索引契约目录。"""
-    return FASTAPI_MODEL_INDEX_CONTRACTS
+def iter_go_model_index_contracts() -> tuple[GoModelIndexContract, ...]:
+    """返回只读 Go 模型索引契约目录。"""
+    return GO_MODEL_INDEX_CONTRACTS
 
 
-def iter_fastapi_unique_together_contracts() -> tuple[FastapiUniqueTogetherContract, ...]:
-    """返回只读 FastAPI 模型唯一组合契约目录。"""
-    return FASTAPI_UNIQUE_TOGETHER_CONTRACTS
+def iter_go_unique_together_contracts() -> tuple[GoUniqueTogetherContract, ...]:
+    """返回只读 Go 模型唯一组合契约目录。"""
+    return GO_UNIQUE_TOGETHER_CONTRACTS
 
 
 def assert_model_index_contract_catalog() -> None:
     """校验模型索引契约目录自身完整。"""
-    model_names = {
-        contract.fastapi_model
-        for contract in FASTAPI_MODEL_INDEX_CONTRACTS
-    }
-    assert len(model_names) == len(FASTAPI_MODEL_INDEX_CONTRACTS)
-    unique_model_names = {
-        contract.fastapi_model
-        for contract in FASTAPI_UNIQUE_TOGETHER_CONTRACTS
-    }
-    assert len(unique_model_names) == len(FASTAPI_UNIQUE_TOGETHER_CONTRACTS)
-    for contract in FASTAPI_MODEL_INDEX_CONTRACTS:
-        assert contract.fastapi_model
+    model_names = {contract.go_model for contract in GO_MODEL_INDEX_CONTRACTS}
+    assert len(model_names) == len(GO_MODEL_INDEX_CONTRACTS)
+    unique_model_names = {contract.go_model for contract in GO_UNIQUE_TOGETHER_CONTRACTS}
+    assert len(unique_model_names) == len(GO_UNIQUE_TOGETHER_CONTRACTS)
+    for contract in GO_MODEL_INDEX_CONTRACTS:
+        assert contract.go_model
         assert contract.indexes
         for index_fields in contract.indexes:
             assert index_fields
             assert all(field_name for field_name in index_fields)
-    for contract in FASTAPI_UNIQUE_TOGETHER_CONTRACTS:
-        assert contract.fastapi_model
+    for contract in GO_UNIQUE_TOGETHER_CONTRACTS:
+        assert contract.go_model
         assert contract.fields
         assert all(field_name for field_name in contract.fields)

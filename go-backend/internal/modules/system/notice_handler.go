@@ -25,21 +25,21 @@ func (h *Handler) personalMiddlewares() []func(http.Handler) http.Handler {
 	return middlewares
 }
 
-func (h *Handler) registerNoticeRoutes(router chi.Router) {
-	router.With(h.middlewares("system:notices:query")...).Get("/api/v1/system/notices/page", h.listNotices)
-	router.With(h.middlewares("system:notices:query")...).Get("/api/v1/system/notices/{id}/form", h.getNoticeForm)
-	router.With(h.middlewares("system:notices:add")...).Post("/api/v1/system/notices", h.createNotice)
-	router.With(h.middlewares("system:notices:add")...).Post("/api/v1/system/notices/", h.createNotice)
-	router.With(h.middlewares("system:notices:edit")...).Put("/api/v1/system/notices/{id}", h.updateNotice)
-	router.With(h.middlewares("system:notices:delete")...).Delete("/api/v1/system/notices", h.batchDeleteNotices)
-	router.With(h.middlewares("system:notices:delete")...).Delete("/api/v1/system/notices/", h.batchDeleteNotices)
-	router.With(h.middlewares("system:notices:delete")...).Post("/api/v1/system/notices/batch-delete/retry/", h.retryBatchDeleteNotices)
-	router.With(h.middlewares("system:notices:delete")...).Delete("/api/v1/system/notices/{ids}", h.deleteNoticesLegacy)
-	router.With(h.middlewares("system:notices:publish")...).Put("/api/v1/system/notices/{id}/publish", h.publishNotice)
-	router.With(h.middlewares("system:notices:revoke")...).Put("/api/v1/system/notices/{id}/revoke", h.revokeNotice)
-	router.With(h.personalMiddlewares()...).Get("/api/v1/system/notices/my-page/", h.listMyNotices)
-	router.With(h.personalMiddlewares()...).Get("/api/v1/system/notices/{id}/detail", h.getNoticeDetail)
-	router.With(h.personalMiddlewares()...).Put("/api/v1/system/notices/read-all", h.readAllNotices)
+func (h *Handler) registerNoticeRoutes(routes *httpapi.RouteRegistry) {
+	routes.Get("/api/v1/system/notices/page", "listNotices", "notices_page", true, "system:notices:query", h.listNotices, h.middlewares("system:notices:query")...)
+	routes.Get("/api/v1/system/notices/{id}/form", "getNoticeForm", "notices_form", true, "system:notices:query", h.getNoticeForm, h.middlewares("system:notices:query")...)
+	routes.Post("/api/v1/system/notices", "createNotice", "notices_create", true, "system:notices:add", h.createNotice, h.middlewares("system:notices:add")...)
+	routes.Post("/api/v1/system/notices/", "createNoticeAlias", "", true, "system:notices:add", h.createNotice, h.middlewares("system:notices:add")...)
+	routes.Put("/api/v1/system/notices/{id}", "updateNotice", "notices_update", true, "system:notices:edit", h.updateNotice, h.middlewares("system:notices:edit")...)
+	routes.Delete("/api/v1/system/notices", "batchDeleteNoticesNoSlash", "", true, "system:notices:delete", h.batchDeleteNotices, h.middlewares("system:notices:delete")...)
+	routes.Delete("/api/v1/system/notices/", "batchDeleteNotices", "notices_delete", true, "system:notices:delete", h.batchDeleteNotices, h.middlewares("system:notices:delete")...)
+	routes.Post("/api/v1/system/notices/batch-delete/retry/", "retryBatchDeleteNotices", "notices_delete_retry", true, "system:notices:delete", h.retryBatchDeleteNotices, h.middlewares("system:notices:delete")...)
+	routes.Delete("/api/v1/system/notices/{ids}", "deleteNoticesLegacy", "", true, "system:notices:delete", h.deleteNoticesLegacy, h.middlewares("system:notices:delete")...)
+	routes.Put("/api/v1/system/notices/{id}/publish", "publishNotice", "notices_publish", true, "system:notices:publish", h.publishNotice, h.middlewares("system:notices:publish")...)
+	routes.Put("/api/v1/system/notices/{id}/revoke", "revokeNotice", "notices_revoke", true, "system:notices:revoke", h.revokeNotice, h.middlewares("system:notices:revoke")...)
+	routes.Get("/api/v1/system/notices/my-page/", "listMyNotices", "notices_my_page", true, "", h.listMyNotices, h.personalMiddlewares()...)
+	routes.Get("/api/v1/system/notices/{id}/detail", "getNoticeDetail", "notices_detail", true, "", h.getNoticeDetail, h.personalMiddlewares()...)
+	routes.Put("/api/v1/system/notices/read-all", "readAllNotices", "notices_read_all", true, "", h.readAllNotices, h.personalMiddlewares()...)
 }
 
 type noticePayload struct {

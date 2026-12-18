@@ -11,13 +11,13 @@ import (
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/media"
-	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
 	service         *Service
 	authenticator   auth.TokenAuthenticator
 	auditMiddleware func(http.Handler) http.Handler
+	trustedProxyIPs string
 }
 
 func NewHandler(service *Service, authenticator auth.TokenAuthenticator) *Handler {
@@ -26,6 +26,12 @@ func NewHandler(service *Service, authenticator auth.TokenAuthenticator) *Handle
 
 func (h *Handler) WithAudit(middleware func(http.Handler) http.Handler) *Handler {
 	h.auditMiddleware = middleware
+	return h
+}
+
+// WithTrustedProxyIPs 配置允许采信 X-Forwarded-Proto 的受信代理 IP/CIDR。
+func (h *Handler) WithTrustedProxyIPs(trustedProxyIPs string) *Handler {
+	h.trustedProxyIPs = trustedProxyIPs
 	return h
 }
 
@@ -39,9 +45,10 @@ func (h *Handler) middlewares() []func(http.Handler) http.Handler {
 	return middlewares
 }
 
-func (h *Handler) RegisterRoutes(router chi.Router) {
-	router.With(h.middlewares()...).Post("/api/v1/files/", h.upload)
-	router.With(h.middlewares()...).Delete("/api/v1/files/", h.delete)
+func (h *Handler) RegisterRoutes(routes *httpapi.RouteRegistry) {
+	middlewares := h.middlewares()
+	routes.Post("/api/v1/files/", "uploadFile", "files_upload", true, "", h.upload, middlewares...)
+	routes.Delete("/api/v1/files/", "deleteFile", "files_delete", true, "", h.delete, middlewares...)
 }
 
 func (h *Handler) upload(writer http.ResponseWriter, request *http.Request) {
@@ -102,13 +109,34 @@ func (h *Handler) upload(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 	audit.SetObject(request, "files", relativePath, audit.WithChangedFields("file"))
-	fileURL := "/media/" + relativePath
+	fileURL := h.absoluteMediaURL(request, relativePath)
 	result := FileUploadOut{
 		Name: originalName,
 		URL:  fileURL,
 		Path: relativePath,
 	}
 	httpapi.WriteSuccessMessage(writer, "文件上传成功", result)
+}
+
+// absoluteMediaURL 与 Django build_absolute_uri 一致，使用经 AllowedHosts 校验后的 Host。
+func (h *Handler) absoluteMediaURL(request *http.Request, relativePath string) string {
+	scheme := "http"
+	if request.TLS != nil {
+		scheme = "https"
+	} else if auth.IsTrustedProxy(request.RemoteAddr, h.trustedProxyIPs) {
+		forwarded := strings.SplitN(request.Header.Get("X-Forwarded-Proto"), ",", 2)[0]
+		switch strings.ToLower(strings.TrimSpace(forwarded)) {
+		case "https":
+			scheme = "https"
+		case "http":
+			scheme = "http"
+		}
+	}
+	host := strings.TrimSpace(request.Host)
+	if host == "" {
+		return "/media/" + relativePath
+	}
+	return scheme + "://" + host + "/media/" + relativePath
 }
 
 func (h *Handler) delete(writer http.ResponseWriter, request *http.Request) {

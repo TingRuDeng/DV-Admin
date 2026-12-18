@@ -13,14 +13,12 @@ DEPT_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "status"),
         permissions=("system:departments:query",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/departments/", "depts_tree")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/departments/:", 'x-contract-key: "depts_tree"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("departments", "DepartmentsViewSet")),
             ContractEvidence(
                 "backend/drf_admin/apps/system/views/departments.py",
                 ("DepartmentsViewSet", "search_fields", "filterset_fields"),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/depts.py",
-                ("/", "system:departments:query", "search", "status"),
             ),
             ContractEvidence("frontend/src/api/system/dept-api.ts", ("getList", "/api/system/departments")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/departments/",)),
@@ -35,8 +33,9 @@ DEPT_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "status"),
         permissions=("system:departments:add",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/departments/", "depts_create")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/departments/:", 'x-contract-key: "depts_create"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("departments", "DepartmentsViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/depts.py", ("@router.post", "system:departments:add")),
             ContractEvidence("frontend/src/api/system/dept-api.ts", ("create", 'method: "post"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("POST   /api/v1/system/departments/",)),
         ),
@@ -49,8 +48,9 @@ DEPT_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "status"),
         permissions=("system:departments:edit",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/departments/{id}/", "depts_update")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/departments/{id}/:", 'x-contract-key: "depts_update"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("departments", "DepartmentsViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/depts.py", ("@router.put", "system:departments:edit")),
             ContractEvidence("frontend/src/api/system/dept-api.ts", ("update", 'method: "put"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("PUT    /api/v1/system/departments/{id}/",)),
         ),
@@ -63,8 +63,9 @@ DEPT_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("ids",),
         permissions=("system:departments:delete",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/departments/", "depts_delete")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/departments/:", 'x-contract-key: "depts_delete"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("departments", "DepartmentsViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/depts.py", ("@router.delete", "system:departments:delete")),
             ContractEvidence("frontend/src/api/system/dept-api.ts", ("deleteByIds", 'method: "delete"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("DELETE /api/v1/system/departments/",)),
         ),

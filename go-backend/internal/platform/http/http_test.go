@@ -57,7 +57,7 @@ func TestHealthEndpointsShortJSONAndDependencyChecks(t *testing.T) {
 	healthyDB := &stubPinger{}
 	healthyRedis := &stubPinger{}
 	handler := NewHealthHandler(healthyDB, healthyRedis)
-	router := NewRouter(RouterDeps{Health: handler})
+	router := NewRouter(RouterDeps{Health: handler, AllowedHosts: []string{"example.com"}})
 
 	for _, path := range []string{"/health", "/health/live"} {
 		recorder := httptest.NewRecorder()
@@ -85,14 +85,14 @@ func TestHealthEndpointsShortJSONAndDependencyChecks(t *testing.T) {
 
 	failingDB := &stubPinger{err: errors.New("down")}
 	failingReady := httptest.NewRecorder()
-	NewRouter(RouterDeps{Health: NewHealthHandler(failingDB, &stubPinger{})}).ServeHTTP(
+	NewRouter(RouterDeps{Health: NewHealthHandler(failingDB, &stubPinger{}), AllowedHosts: []string{"example.com"}}).ServeHTTP(
 		failingReady, httptest.NewRequest(http.MethodGet, "/health/ready", nil),
 	)
 	if failingReady.Code != http.StatusServiceUnavailable {
 		t.Fatalf("db failure ready status = %d", failingReady.Code)
 	}
 	failingRedis := httptest.NewRecorder()
-	NewRouter(RouterDeps{Health: NewHealthHandler(&stubPinger{}, &stubPinger{err: errors.New("down")})}).ServeHTTP(
+	NewRouter(RouterDeps{Health: NewHealthHandler(&stubPinger{}, &stubPinger{err: errors.New("down")}), AllowedHosts: []string{"example.com"}}).ServeHTTP(
 		failingRedis, httptest.NewRequest(http.MethodGet, "/health/ready", nil),
 	)
 	if failingRedis.Code != http.StatusServiceUnavailable {
@@ -101,7 +101,10 @@ func TestHealthEndpointsShortJSONAndDependencyChecks(t *testing.T) {
 }
 
 func TestCORSAndTrailingSlashDoesNotRedirect(t *testing.T) {
-	router := NewRouter(RouterDeps{CORSAllowedOrigins: []string{"http://localhost:9527"}})
+	router := NewRouter(RouterDeps{
+		AllowedHosts:       []string{"example.com"},
+		CORSAllowedOrigins: []string{"http://localhost:9527"},
+	})
 	request := httptest.NewRequest(http.MethodOptions, "/health", nil)
 	request.Header.Set("Origin", "http://localhost:9527")
 	request.Header.Set("Access-Control-Request-Headers", "Authorization, Content-Type")
@@ -132,7 +135,7 @@ func TestCORSAndTrailingSlashDoesNotRedirect(t *testing.T) {
 }
 
 func TestRecovererReturnsJSONEnvelope(t *testing.T) {
-	router := NewRouter(RouterDeps{})
+	router := NewRouter(RouterDeps{AllowedHosts: []string{"example.com"}})
 	router.Get("/panic", func(http.ResponseWriter, *http.Request) { panic("boom") })
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/panic", nil))
@@ -145,5 +148,47 @@ func TestRecovererReturnsJSONEnvelope(t *testing.T) {
 	}
 	if body["code"] != float64(500) || body["data"] != nil {
 		t.Fatalf("unexpected panic envelope: %#v", body)
+	}
+}
+
+func TestAllowedHostsRejectsForgedHostAndParsesIPv6Ports(t *testing.T) {
+	router := NewRouter(RouterDeps{
+		AllowedHosts: []string{"localhost", "127.0.0.1", "::1"},
+		Health:       NewHealthHandler(&stubPinger{}, &stubPinger{}),
+	})
+	allowedHosts := []string{"127.0.0.1:8080", "localhost:8769", "[::1]:9000", "localhost", "[::1]"}
+	for _, host := range allowedHosts {
+		request := httptest.NewRequest(http.MethodGet, "/health/live", nil)
+		request.Host = host
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("allowed Host %q status = %d", host, recorder.Code)
+		}
+	}
+	for _, host := range []string{"evil.example.invalid", "127.0.0.1.evil", "", "[::2]:9000"} {
+		request := httptest.NewRequest(http.MethodGet, "/health/live", nil)
+		request.Host = host
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("forged Host %q status = %d, want 400", host, recorder.Code)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+			t.Fatalf("unmarshal forged host response: %v", err)
+		}
+		if body["code"] != float64(http.StatusBadRequest) || body["message"] != "非法 Host 请求头" {
+			t.Fatalf("unexpected forged host envelope: %#v", body)
+		}
+	}
+	emptyListRouter := NewRouter(RouterDeps{
+		AllowedHosts: []string{},
+		Health:       NewHealthHandler(&stubPinger{}, &stubPinger{}),
+	})
+	recorder := httptest.NewRecorder()
+	emptyListRouter.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health/live", nil))
+	if recorder.Code != http.StatusBadRequest {
+		t.Fatalf("empty explicit allowlist status = %d, want 400", recorder.Code)
 	}
 }

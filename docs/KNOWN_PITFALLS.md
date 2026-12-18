@@ -83,7 +83,7 @@ return Response({
 
 **相关配置：**
 - Django: `djangorestframework_camel_case.middleware.CamelCaseMiddleWare`
-- FastAPI: 响应格式统一为 `{code, message, data}`
+- Go: 响应格式统一为 `{code, message, data}`
 
 ---
 
@@ -162,27 +162,23 @@ uv run python manage.py migrate --env dev
 
 ---
 
-### 陷阱 4.2：FastAPI 迁移基线被自动建表掩盖
+### 陷阱 4.2：Go 迁移脚本、sqlc 模型与导入约束漂移
 
 **问题描述：**
-开发环境通过 `generate_schemas()` 能正常启动，但模型变更没有对应版本化迁移，部署到既有数据库后出现字段、索引或约束漂移。
+直接修改 Go 迁移或 sqlc 模型而不同步 importdjango 约束，部署后会出现列长度、可空、唯一约束或多对多关系与 Django 不一致。
 
 **已验证事实：**
-- FastAPI 使用 Tortoise ORM 1.1.7 内置迁移能力，迁移配置位于 `app.db.migration_config.TORTOISE_ORM`
-- `app/db/migrations/0001_initial.py` 是当前 schema 基线
-- 新增非空列时，仅设置 ORM `default` 不一定会生成数据库默认值；已有数据的 SQLite 升级会报 `Cannot add a NOT NULL column with default value NULL`
-- 当前 MySQL 8 迁移目标不接受 JSON 列的普通数据库默认值；JSON 非空列应先按可空列新增、回填既有行，再收紧为非空，并仅在 ORM 层保留 `default`
-- Tortoise ORM 1.1.7 在 SQLite 上通过重建表执行 `AlterField`，重建后不会自动恢复已有普通索引；迁移必须显式恢复并由增量校验确认索引仍存在
-- Tortoise 迁移写入器要求 `Meta.indexes` 使用 `Index` 对象；元组写法不能可靠生成迁移
-- SQLite 原子迁移按 ASCII 分号拆分 SQL；字段 description 中不能包含 ASCII `;`，中文说明应使用全角 `；`
+- Go 当前迁移基线为 `go-backend/internal/db/migrations/00001_init.sql`，模型为 `go-backend/internal/db/sqlcgen/models.go`
+- `go-backend/internal/importdjango/bundle.go` 声明导入表列、可空、长度、唯一约束与关系表约束
+- `scripts/model_go_validation.py` 对迁移 SQL、sqlc 模型与 importdjango 做表/字段/可空/默认值/唯一/索引/多对多全维度校验
+- Go 启动不会自动建表；`migrate` 是独立命令且只依赖 `DATABASE_URL`
+- 生产启动对数据库协议、Redis、密钥、`ALLOWED_HOSTS`、媒体目录和弱密码配置 fail-closed
 
 **解决方案：**
-1. 模型变更同时生成并提交迁移，运行 `make -C fastapi migration-check`
-2. 新增非空列必须用带既有数据的增量测试验证；非 JSON 字段确需数据库默认值时显式设置 `db_default`，JSON 字段使用“可空新增 → 回填 → 收紧非空”迁移
-3. 全新数据库直接执行 `migrate`
-4. 既有库接管前先备份并核对 schema，确认一致后仅执行一次 `migrate --fake`
-5. CI 同时保留 SQLite 全路径校验，以及 MySQL 8 空库与增量迁移 smoke
-6. 部署使用一次性迁移容器或单例 Job，成功后再启动 API；禁止每个 Uvicorn Worker 自行迁移
+1. 模型变更同时更新 goose 迁移、sqlc 模型与 importdjango 约束，并运行 `python3 scripts/validate_model_contracts.py .`
+2. 迁移必须先在空 PostgreSQL 16 上验证，再验证既有数据升级；`seed` 仅允许 development/test
+3. 生产通过独立 `migrate` 服务或单例 Job 执行，成功后再启动 `api`/`serve`
+4. 不允许多副本应用入口并发迁移；迁移失败时阻断发布并保留旧应用版本
 
 ---
 
@@ -201,7 +197,7 @@ uv run python manage.py migrate --env dev
 5. 原请求只重试一次
 6. 如果刷新失败或重试后仍返回 `40001`，跳转登录页
 
-FastAPI 多实例部署必须保持 Redis 可用，才能跨进程原子消费 Refresh Token；Redis 未初始化时的内存降级只用于非生产单进程。生产环境 Redis 未初始化或命令执行失败时，刷新流程都失败关闭，不签发新令牌。
+Go 多实例部署必须保持 Redis 可用，才能跨进程原子消费 Refresh Token；Redis 未初始化时的内存降级只用于非生产单进程。生产环境 Redis 未初始化或命令执行失败时，刷新流程都失败关闭，不签发新令牌。
 
 **相关代码：**
 - 前端：`frontend/src/composables/auth/useTokenRefresh.ts`
@@ -285,7 +281,7 @@ WHITE_LIST = [
 
 **相关代码：**
 - Django：`drf_admin/apps/system/services/data_scope.py`、`views/users.py`、`views/logs.py`
-- FastAPI：`app/services/system/data_scope.py`、`user_services/`、`log_service.py`
+- Go：`app/services/system/data_scope.py`、`user_services/`、`log_service.py`
 
 ---
 
@@ -307,16 +303,16 @@ WHITE_LIST = [
 管理员已经为角色授权或撤权，重新登录后动态菜单已经变化，但关联用户访问接口时仍沿用变更前的权限，造成错误的 403 或撤权后仍返回 200。
 
 **原因：**
-权限判断缓存以用户为单位，而授权入口修改的是角色与权限的多对多关系。若 Django 没有加载对应 signal，或 FastAPI 只更新角色关系而未清理关联用户缓存，数据库与运行时权限会短暂或持续不一致。
+权限判断缓存以用户为单位，而授权入口修改的是角色与权限的多对多关系。若 Django 没有加载对应 signal，或 Go 只更新角色关系而未清理关联用户缓存，数据库与运行时权限会短暂或持续不一致。
 
 **正确做法：**
 1. Django 的 `SystemConfig.ready()` 必须加载 `apps/system/signals.py`，由 `m2m_changed` 清理关联用户权限缓存。
-2. FastAPI 的角色授权服务必须清理所有关联用户的权限与菜单缓存。
+2. Go 的角色授权服务必须清理所有关联用户的权限与菜单缓存。
 3. 权限闭环测试必须使用新登录会话，并同时验证动态菜单、按钮和受保护 API；不能只断言数据库关系已更新。
 
 **相关代码：**
 - Django：`backend/drf_admin/apps/system/apps.py`、`backend/drf_admin/apps/system/signals.py`
-- FastAPI：`fastapi/app/services/system/role_service.py`
+- Go：`go-backend/internal/modules/system/role_service.go`
 - 双后端浏览器闭环：`frontend/e2e/real-backend-smoke.spec.ts`
 
 ---
@@ -327,16 +323,16 @@ WHITE_LIST = [
 管理员修改菜单标题后，用户重新登录仍看到旧标题；删除菜单或其按钮权限后，动态路由虽然可能消失，但受保护 API 仍可能返回 200。
 
 **原因：**
-菜单更新和权限对象删除并不等同于角色授权接口变更。Django 级联删除角色-权限中间表时不会可靠触发 `m2m_changed`；FastAPI 若只在 `RoleService` 清缓存，`MenuService` 更新或删除已授权对象时会保留旧的用户菜单和权限缓存。
+菜单更新和权限对象删除并不等同于角色授权接口变更。Django 级联删除角色-权限中间表时不会可靠触发 `m2m_changed`；Go 若只在 `RoleService` 清缓存，`MenuService` 更新或删除已授权对象时会保留旧的用户菜单和权限缓存。
 
 **正确做法：**
 1. Django 在权限对象删除前查询关联角色用户，并清除这些用户的权限缓存。
-2. FastAPI 在已授权菜单或按钮更新、删除前确定受影响用户，写入成功后同时清除权限和动态菜单缓存。
+2. Go 在已授权菜单或按钮更新、删除前确定受影响用户，写入成功后同时清除权限和动态菜单缓存。
 3. 菜单写入闭环使用新登录会话验证改名后的侧栏标题，并在删除菜单及子按钮后同时验证路由消失和受保护 API 返回 403。
 
 **相关代码：**
 - Django：`backend/drf_admin/apps/system/signals.py`
-- FastAPI：`fastapi/app/services/system/access_cache.py`、`fastapi/app/services/system/menu_service.py`
+- Go：`go-backend/internal/platform/auth/access_cache.go`、`go-backend/internal/modules/system/menu_service.go`
 - 双后端浏览器闭环：`frontend/e2e/real-backend-smoke.spec.ts`
 
 ---
@@ -353,7 +349,7 @@ WHITE_LIST = [
 在身份提供方登记前端回调地址 `<前端域名>/oidc/callback`，并把同一个值写入 `OIDC_REDIRECT_URI`。前端不传 `redirect_uri`，所以不能靠前端配置修正。
 
 **相关代码：**
-- `backend/drf_admin/apps/oauth/oidc_policy.py`、`fastapi/app/core/oidc_policy.py`
+- `backend/drf_admin/apps/oauth/oidc_policy.py`、`go-backend/internal/modules/oauth/oidc_policy.go`
 - `frontend/src/router/index.ts`
 
 ---
@@ -371,7 +367,7 @@ WHITE_LIST = [
 
 **相关代码：**
 - `backend/drf_admin/utils/middleware.py`、`backend/drf_admin/utils/audit.py`
-- `fastapi/app/utils/audit.py`
+- `go-backend/internal/platform/audit/middleware.go`
 
 ---
 
@@ -388,23 +384,23 @@ WHITE_LIST = [
 
 **相关代码：**
 - `frontend/src/store/modules/user-store.ts`
-- `backend/drf_admin/apps/oauth/oidc_policy.py`、`fastapi/app/core/oidc_policy.py` 的 `end_session_url`
+- `backend/drf_admin/apps/oauth/oidc_policy.py`、`go-backend/internal/modules/oauth/oidc_policy.go` 的 `end_session_url`
 
 ---
 
 ### 迁移数据时漏掉单点登录绑定
 
 **问题描述：**
-用 `dumpdata system` 导出 Django 数据再导入 FastAPI（或反过来）后，已经绑定过的单点登录用户首次登录又被当成新用户，开通了一个带后缀的重复账号。
+用 `dumpdata system` 导出 Django 数据再导入 Go（或反过来）后，已经绑定过的单点登录用户首次登录又被当成新用户，开通了一个带后缀的重复账号。
 
 **原因：**
 身份绑定表 `oauth_oidc_identities` 属于 `oauth` 应用，只导出 `system` 应用会漏掉它。
 
 **解决方案：**
-导出时同时包含 `oauth` 应用（`dumpdata system oauth`）；FastAPI 导入顺序已把 `oauth.oidcidentity` 排在 `system.users` 之后。
+导出时同时包含 `oauth` 应用（`dumpdata system oauth`）；Go 导入顺序已把 `oauth.oidcidentity` 排在 `system.users` 之后。
 
 **相关代码：**
-- `fastapi/app/db/django_import_config.py`
+- `go-backend/internal/importdjango/bundle.go`
 
 ---
 
@@ -640,10 +636,10 @@ Element Plus 的 popper 默认 `role="tooltip"`，并把 `role`、`aria-label`�
 
 ## 后端开发陷阱
 
-### 陷阱 10：Django 和 FastAPI API 不一致
+### 陷阱 10：Django 和 Go API 不一致
 
 **问题描述：**
-修改了 Django 后端的 API，但 FastAPI 后端没有同步修改，导致前端调用 FastAPI 时出错。
+修改了 Django 后端的 API，但 Go 后端没有同步修改，导致前端调用 Go 时出错。
 
 **预防措施：**
 1. 修改 API 时，同时修改两个后端
@@ -670,7 +666,7 @@ Element Plus 的 popper 默认 `role="tooltip"`，并把 `role`、`aria-label`�
 
 **降级行为：**
 - Django: 使用 `LocMemCache`
-- FastAPI: 使用内存缓存
+- Go: 使用内存缓存
 - WebSocket: 使用 `InMemoryChannelLayer`
 
 ---
@@ -692,16 +688,12 @@ CORS_ALLOWED_ORIGINS = [
 CORS_ALLOW_CREDENTIALS = True
 ```
 
-**FastAPI 配置：**
-```python
-# fastapi/app/main.py
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.allowed_origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+**Go 配置：**
+```bash
+# 环境变量配置 CORS 与 Host 白名单
+CORS_ALLOWED_ORIGINS=http://localhost:9527,http://127.0.0.1:9527
+ALLOWED_HOSTS=localhost,127.0.0.1
+```
 ```
 
 **前端代理配置：**
@@ -735,11 +727,15 @@ server: {
 uv run python manage.py runserver --env dev
 ```
 
-**FastAPI：**
+**Go：**
 ```bash
-# 确保 .env 文件在 fastapi/ 目录下
-cd fastapi
-cp .env.example .env
+# 在 go-backend/ 目录设置运行所需环境变量后启动
+cd go-backend
+export DATABASE_URL=postgresql://dv_admin:dv_admin_password@127.0.0.1:5432/dv_admin
+export REDIS_URL=redis://127.0.0.1:6379/0
+export SECRET_KEY=compose-dev-change-me
+export ALLOWED_HOSTS=localhost,127.0.0.1
+go run ./cmd/server serve
 ```
 
 ---
@@ -751,7 +747,7 @@ cp .env.example .env
 
 **要求：**
 - Django 后端：Python >= 3.11
-- FastAPI 后端：Python >= 3.10
+- Go 后端：Python >= 3.10
 
 **解决方案：**
 使用 pyenv 管理多个 Python 版本：
@@ -789,7 +785,7 @@ pyenv local 3.11.0
 
 **配置（已验证）：**
 ```python
-# FastAPI: fastapi/app/core/config.py
+# Go: go-backend/internal/config/config.go
 max_upload_size: int = Field(default=10 * 1024 * 1024, alias="MAX_UPLOAD_SIZE")  # 10MB
 ```
 
@@ -817,7 +813,7 @@ Django 测试框架会自动使用测试数据库，确保：
 ### 陷阱 18：异步测试未正确处理
 
 **问题描述：**
-FastAPI 异步测试报错。
+Go 异步测试报错。
 
 **解决方案：**
 ```python
@@ -874,16 +870,16 @@ async def test_async_function():
 `/media/...`，但浏览器错误地从前端 Vite 端口加载，导致图片破损。
 
 **已验证事实：**
-- Django/FastAPI 的资料与头像接口可能返回绝对 URL，也可能返回 `/media/...` 相对路径
+- Django/Go 的资料与头像接口可能返回绝对 URL，也可能返回 `/media/...` 相对路径
 - 前端通过 `resolveStaticAssetUrl` 使用 `VITE_APP_STATIC_URL` 解析相对路径，绝对 URL 保持不变
 - 双后端真实 Playwright smoke 会校验上传后的头像 `naturalWidth > 0`，不仅检查接口成功或 `src` 文本
 - Django 的 `static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)` 仅在 `DEBUG=True` 时注册媒体路由；生产环境不能依赖把 `/media/` 代理给 Django 来提供文件
-- FastAPI 在 `app/main.py` 中通过 `StaticFiles` 挂载 `/media`，目录来自 `settings.upload_dir`（`UPLOAD_DIR`）；可以代理给 FastAPI，也可以由 Nginx 读取同一上传目录
+- Go 在 `app/main.py` 中通过 `StaticFiles` 挂载 `/media`，目录来自 `settings.upload_dir`（`UPLOAD_DIR`）；可以代理给 Go，也可以由 Nginx 读取同一上传目录
 
 **解决方案：**
 1. 执行前端构建：`pnpm run build`
 2. 将 `dist/` 目录部署到 Nginx
-3. 开发环境配置 `VITE_APP_STATIC_URL` 指向当前后端；生产同源部署时，Django 使用 Nginx `alias` 读取媒体目录，FastAPI 可使用反向代理或同样的共享目录方案
+3. 开发环境配置 `VITE_APP_STATIC_URL` 指向当前后端；生产同源部署时，Django 使用 Nginx `alias` 读取媒体目录，Go 可使用反向代理或同样的共享目录方案
 4. 新增头像或文件展示入口时复用 `frontend/src/utils/static-asset-url.ts`，不要直接拼接后端地址
 
 **Django 生产 Nginx 配置示例：**
@@ -915,7 +911,7 @@ server {
 `location` 和 `alias` 的末尾都保留 `/`，例如 `/media/files/1/a.txt` 应映射为
 `/data/media/files/1/a.txt`。不要将项目根目录或配置目录作为媒体目录公开。
 
-若选择 FastAPI 且由应用提供媒体文件，可将上述媒体 `location` 替换为：
+若选择 Go 且由应用提供媒体文件，可将上述媒体 `location` 替换为：
 
 ```nginx
 location /media/ {
@@ -923,7 +919,7 @@ location /media/ {
 }
 ```
 
-这里的 `backend:8769` 必须指向选中的 FastAPI 服务；若改用 `alias`，则共享该服务
+这里的 `backend:8769` 必须指向选中的 Go 服务；若改用 `alias`，则共享该服务
 实际的 `UPLOAD_DIR`，不能直接套用 Django 的 `MEDIA_ROOT` 路径。以上示例沿用现有公开
 媒体 URL 行为，不提供私有文件下载鉴权。
 
@@ -943,7 +939,7 @@ location /media/ {
 ### JWT 签发时间精度必须与撤销时间兼容
 
 - 旧实现 python-jose 会将 datetime 类型的 `iat` 截断为整秒，而用户令牌撤销时间包含微秒，可能误拒绝同秒撤销后重新登录签发的令牌。
-- FastAPI 已迁移至 PyJWT，但仍以浮点 `timestamp()` 写入 `iat`，保留真实签发顺序；不能通过截断撤销时间放行同秒旧令牌。
+- Go 已迁移至 PyJWT，但仍以浮点 `timestamp()` 写入 `iat`，保留真实签发顺序；不能通过截断撤销时间放行同秒旧令牌。
 - 修改密码必须先成功撤销旧令牌，再更新密码；验证既要确认旧令牌返回 401，也要确认新密码重新登录后可以访问受保护接口。
 
 ---

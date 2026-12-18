@@ -214,7 +214,7 @@ func joinVariantsWithLimit(variants []string, limit int) string {
 	return text
 }
 
-// BuildUserPinyin 返回姓名全拼与首字母的多音变体串，对齐 FastAPI pinyin.py 契约。
+// BuildUserPinyin 返回姓名全拼与首字母的多音变体串，遵循共享拼音契约。
 func BuildUserPinyin(name string) (string, string) {
 	normalized := strings.TrimSpace(norm.NFKC.String(name))
 	if normalized == "" {

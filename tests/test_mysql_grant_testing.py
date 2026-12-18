@@ -53,7 +53,7 @@ class MySQLGrantTestingTests(unittest.TestCase):
                     patch.dict(sys.modules, {"pymysql": SimpleNamespace(connect=connect)}),
                     patch.dict(os.environ, {"GRANT_MYSQL_PASSWORD": "test-only", "PYTHONOPTIMIZE": ""}),
                     patch.object(runner, "credentials", return_value={}),
-                    patch.object(sys, "argv", ["runner", "--backend", "fastapi", "--isolation", "READ COMMITTED"]),
+                    patch.object(sys, "argv", ["runner", "--backend", "django", "--isolation", "READ COMMITTED"]),
                     patch.object(runner.subprocess, "run", side_effect=failure) as run,
                 ):
                     if failure:
@@ -71,6 +71,11 @@ class MySQLGrantTestingTests(unittest.TestCase):
                 ])
                 self.assertTrue(run.call_args.kwargs["check"])
                 self.assertEqual(run.call_args.kwargs["timeout"], 120)
+
+    def test_runner_only_keeps_django_mysql_gate(self):
+        source = (ROOT / "scripts/verify_mysql_grants.py").read_text(encoding="utf-8")
+        self.assertIn('choices=("django",)', source)
+        self.assertNotIn("fastapi", source.lower())
 
 
 if __name__ == "__main__":

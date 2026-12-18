@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import json
-import runpy
 from pathlib import Path
 from typing import Any
 
 
 def validate_field_permission_contracts(root: Path) -> list[str]:
-    """校验字段权限码在运行时代码、Django seed 和 FastAPI fixture 中完整登记。"""
+    """校验字段权限码在 Django 与 Go 运行时代码、Django seed 中完整登记。"""
     try:
         contracts = load_field_permission_contracts(root)
     except (AssertionError, ImportError) as exc:
@@ -16,21 +15,21 @@ def validate_field_permission_contracts(root: Path) -> list[str]:
     issues: list[str] = []
     issues.extend(validate_runtime_sources(root, contracts))
     issues.extend(validate_django_seed(root, contracts))
-    issues.extend(validate_fastapi_fixture(root, contracts))
+    issues.extend(validate_go_runtime_sources(root, contracts))
     return issues
 
 
 def validate_runtime_sources(root: Path, contracts) -> list[str]:
-    """校验双后端字段权限运行时代码都声明了契约权限码。"""
+    """校验 Django 字段权限运行时代码声明了契约权限码。"""
     issues: list[str] = []
     for contract in contracts:
-        for backend, rel in (("Django", contract.django_source), ("FastAPI", contract.fastapi_source)):
-            source_path = root / rel
-            if not source_path.exists():
-                issues.append(f"{contract.key}: {backend} 字段权限来源文件不存在 {rel}")
-                continue
-            if contract.perm not in source_path.read_text(encoding="utf-8"):
-                issues.append(f"{contract.key}: {rel} 缺少字段权限码 {contract.perm}")
+        rel = contract.django_source
+        source_path = root / rel
+        if not source_path.exists():
+            issues.append(f"{contract.key}: Django 字段权限来源文件不存在 {rel}")
+            continue
+        if contract.perm not in source_path.read_text(encoding="utf-8"):
+            issues.append(f"{contract.key}: {rel} 缺少字段权限码 {contract.perm}")
     return issues
 
 
@@ -65,23 +64,16 @@ def validate_django_seed(root: Path, contracts) -> list[str]:
     return issues
 
 
-def validate_fastapi_fixture(root: Path, contracts) -> list[str]:
-    """校验 FastAPI 测试权限 fixture 收录了所有字段权限码。"""
-    fixture_path = root / "fastapi/tests/fixtures/permissions.py"
-    namespace = runpy.run_path(str(fixture_path))
-    button_specs = namespace.get("BUTTON_SPECS", ())
-    by_perm: dict[str, tuple[Any, ...]] = {spec[3]: spec for spec in button_specs}
-
+def validate_go_runtime_sources(root: Path, contracts) -> list[str]:
+    """校验 Go 字段权限运行时代码声明了所有契约权限码。"""
     issues: list[str] = []
     for contract in contracts:
-        spec = by_perm.get(contract.perm)
-        if spec is None:
-            issues.append(f"fastapi/tests/fixtures/permissions.py: 缺少字段权限码 {contract.perm}")
+        source_path = root / contract.go_source
+        if not source_path.exists():
+            issues.append(f"{contract.key}: Go 字段权限来源文件不存在 {contract.go_source}")
             continue
-        if spec[0] != contract.key:
-            issues.append(f"fastapi/tests/fixtures/permissions.py: {contract.perm} key 应为 {contract.key}")
-        if spec[1] != contract.name:
-            issues.append(f"fastapi/tests/fixtures/permissions.py: {contract.perm} 名称应为 {contract.name}")
+        if contract.perm not in source_path.read_text(encoding="utf-8"):
+            issues.append(f"{contract.key}: {contract.go_source} 缺少字段权限码 {contract.perm}")
     return issues
 
 

@@ -11,7 +11,7 @@ ai_summary:
     - ".github/workflows/quality-gates.yml"
     - "frontend/.env.development"
     - "backend/dev.sh"
-    - "fastapi/scripts/dev.sh"
+    - "go-backend/Makefile"
     - "scripts/validate_api_contracts.py"
     - "scripts/api_route_coverage_validation.py"
     - "scripts/validate_dependency_audit.py"
@@ -40,12 +40,12 @@ ai_summary:
 - `.github/workflows/quality-gates.yml`
 - `frontend/.env.development`
 - `backend/dev.sh`
-- `fastapi/scripts/dev.sh`
+- `go-backend/Makefile`
 
 ## Key facts
 
 - 会产生改动的任务默认不能直接在 `master` / `main` 分支开发。
-- `backend/` 与 `fastapi/` 是面向同一前端的替代实现，不是上下游服务。
+- `backend/` 与 `go-backend/` 是面向同一前端的替代实现，不是上下游服务。
 - 交付前需要按受影响技术栈执行最小充分验证，并同步相关文档。
 - 共享 API 契约门禁覆盖响应包裹、分页、字段、前端字段、错误码、能力边界和关键端点 `method + path` 路由覆盖。
 - 前端生产依赖审计阻断未豁免的 high/critical 公告；临时豁免必须限定公告、包、依赖路径和到期日期。
@@ -70,10 +70,10 @@ DV-Admin 是一个基于 RBAC 模型权限控制的中小型应用基础开发�
 **核心组件：**
 - **前端**：Vue 3 + TypeScript + Element Plus + Vite 8
 - **后端实现 A（Django）**：Django 5.2 + DRF + JWT + Channels（WebSocket）
-- **后端实现 B（FastAPI）**：FastAPI + Tortoise ORM（异步，与 Django API 兼容）
+- **后端实现 B（Go）**：Go 1.24 + pgx/sqlc（异步，与 Django API 兼容）
 
 **后端实现关系：**
-- `backend/`（Django）与 `fastapi/`（FastAPI）是面向同一业务域和同一前端的两套**替代实现**
+- `backend/`（Django）与 `go-backend/`（Go）是面向同一业务域和同一前端的两套**替代实现**
 - 日常开发、联调和部署通常**二选一**，不需要同时启动两套后端
 - 为了保证前端可在两套实现之间切换，涉及对外 API / 数据契约的变更时仍需保持兼容
 
@@ -106,16 +106,16 @@ cp .env.example .env.dev
 ./dev.sh start        # 启动开发服务器
 ```
 
-**后端环境（FastAPI）：**
+**后端环境（Go）：**
 ```bash
-cd fastapi
-uv venv && source .venv/bin/activate
-uv sync
-cp .env.example .env
-./scripts/dev.sh      # 或 uv run uvicorn app.main:app --reload --port 8769
+cd go-backend
+go mod download
+go run ./cmd/server migrate   # 需要 DATABASE_URL
+go run ./cmd/server seed      # 仅 APP_ENV=development/test
+go run ./cmd/server serve     # 默认 0.0.0.0:8769
 ```
 
-> Django 和 FastAPI 是替代关系。开发环境通常只选择其中一种后端启动；除非你在做兼容性对比或双实现同步，否则不需要两套后端同时运行。
+> Django 和 Go 是替代关系。开发环境通常只选择其中一种后端启动；除非你在做兼容性对比或双实现同步，否则不需要两套后端同时运行。
 
 > 本地开发环境默认数据库通常为 SQLite。当前仓库的 Django 开发库通常位于 `backend/drf_admin/db.sqlite3`，代理在本地调试时可通过 SQLite MCP 连接该文件，但不要把本地 SQLite 的行为直接外推为生产 MySQL 行为。
 
@@ -127,7 +127,7 @@ cp .env.example .env
 |---------|---------|
 | 前端开发 | `docs/README.md` → `frontend/src/` 目标模块 → 本文件 |
 | 后端开发（Django） | `docs/README.md` → `backend/drf_admin/apps/` 目标模块 → 本文件 |
-| 后端开发（FastAPI） | `docs/README.md` → `fastapi/app/api/v1/` 目标模块 → 本文件 |
+| 后端开发（Go） | `docs/README.md` → `go-backend/internal/modules/` 目标模块 → 本文件 |
 | API 修改 | `docs/API_ENDPOINTS.md` → `docs/DATABASE_SCHEMA.md` → 目标代码 |
 | 权限相关 | `docs/ARCHITECTURE.md` 权限章节 → `backend/drf_admin/apps/system/models.py` |
 
@@ -154,16 +154,15 @@ cp .env.example .env
 1. **API 契约不可随意变更**
    - 修改 API 路径、参数、响应格式前，必须检查前端调用点
    - 使用 `grep -r "api/xxx" frontend/src/` 搜索前端调用
-   - Django 和 FastAPI 是替代实现；只要变更影响共享对外契约，就必须保持两套实现的 API 兼容性
+   - Django 和 Go 是替代实现；只要变更影响共享对外契约，就必须保持两套实现的 API 兼容性
 
 2. **数据库模型变更**
    - 修改模型后必须创建并执行迁移
    - Django：`uv run python manage.py makemigrations --env dev`
-   - FastAPI：`uv run python -m tortoise -c app.db.migration_config.TORTOISE_ORM makemigrations models`
-   - FastAPI 模型变更必须提交 `app/db/migrations/` 中的版本化迁移，并运行 `make migration-check`
-   - 开发环境的 `generate_schemas()` 只用于新建缺失表，不替代生产迁移
-   - 生产部署必须通过一次性迁移容器或单例 Job 先运行 `uv run python -m tortoise -c app.db.migration_config.TORTOISE_ORM migrate`，成功后再启动 API；不得在每个 Uvicorn Worker 中并发迁移
-   - 首次接管迁移基线的既有 FastAPI 数据库，必须先备份并核对 schema，再仅执行一次 `migrate --fake`
+   - Go：更新 `go-backend/internal/db/migrations/` 中的 goose 迁移与 `go-backend/internal/db/sqlcgen/models.go`（或运行 `make sqlc`），并运行 `go test ./...` 与 `python3 scripts/validate_model_contracts.py .`
+   - 生产部署必须通过一次性迁移服务或单例 Job 先运行 `/app/server migrate`，成功后再启动 `/app/server serve`；不得在应用进程内并发迁移
+   - 首次接管迁移基线的既有 Go 数据库，必须先备份并核对 schema 后再执行显式迁移
+   - Go 导入约束与迁移基线由 `scripts/model_go_validation.py` 对照 `internal/importdjango/`、`00001_init.sql` 与 `sqlcgen/models.go` 校验
    - 如通过 MCP 访问本地 SQLite 数据库进行排查，默认仅用于查询与验证；执行写操作前要明确当前连接的是哪套后端实现对应的本地库
 
 3. **权限相关变更**
@@ -204,12 +203,14 @@ uv run ruff check .    # 代码风格检查
 uv run pytest          # 运行测试
 ```
 
-**后端测试（FastAPI）：**
-FastAPI 已提供可执行的质量门禁入口 `make quality`；当前类型检查覆盖 `app` 包。其分页响应契约已与 frontend / Django 对齐为 `list/total`。
+**后端测试（Go）：**
+Go 后端门禁使用 `go vet`、`golangci-lint` v2、`go test -race` 与真实 PostgreSQL/Redis 集成测试。
 ```bash
-cd fastapi
-uv sync --group dev
-make quality           # 聚合质量检查 (ruff + mypy + migration-check + pytest + coverage)
+cd go-backend
+go vet ./...
+go test -race -count=1 ./...
+golangci-lint run
+go test -tags=integration -race -count=1 ./internal/integration/...
 ```
 
 ### 提交规则
@@ -229,14 +230,14 @@ make quality           # 聚合质量检查 (ruff + mypy + migration-check + pyt
    - 前端使用驼峰命名（camelCase）
    - **自动转换由中间件处理**，不要手动转换
    - Django：`djangorestframework_camel_case.middleware.CamelCaseMiddleWare`
-   - FastAPI：响应格式统一为 `{code, message, data}`
+   - Go：响应格式统一为 `{code, message, data}`
 
 2. **认证机制**
    - 使用 JWT 双 token 机制（access + refresh）
-   - FastAPI 默认 Access Token 30 分钟、Refresh Token 7 天过期（均可配置）
+   - Go 默认 Access Token 30 分钟、Refresh Token 7 天过期（均可配置）
    - Django 默认 Access Token 30 分钟、Refresh Token 1 天过期（均可配置）
    - Token 存储在前端 `AuthStorage` 中
-   - OIDC 单点登录（默认关闭）签发同一套本地 token；协议判断在两端逐字节一致的 `oidc_policy.py`（`backend/drf_admin/apps/oauth/` ↔ `fastapi/app/core/`），修改时两份同改，`tests/test_oidc_policy_contract.py` 比对字节
+   - OIDC 单点登录（默认关闭）签发同一套本地 token；协议判断由 Django `oidc_policy.py` 与 Go `oidc_policy.go` 共同遵循 `tests/fixtures/oidc_policy_golden.json`（130 条向量），`tests/test_oidc_policy_contract.py` 校验 Django 向量与 Go Golden 测试
 
 3. **RBAC 权限模型**
    - 用户 → 角色 → 权限 三层关系
@@ -250,7 +251,7 @@ make quality           # 聚合质量检查 (ruff + mypy + migration-check + pyt
 ### 必须保持兼容的内容
 
 1. **两个后端的 API 兼容性**
-   - Django 和 FastAPI 后端是替代实现，前端应可切换使用
+   - Django 和 Go 后端是替代实现，前端应可切换使用
    - 共享业务接口的 URL 路径、请求参数、响应格式必须保持一致
 
 2. **前端 API 调用**
@@ -268,10 +269,10 @@ make quality           # 聚合质量检查 (ruff + mypy + migration-check + pyt
    - 在 `urls.py` 注册路由
    - 如需权限控制，在 `permissions` 表添加记录
 
-2. **FastAPI 后端：**
-   - 在 `fastapi/app/api/v1/` 对应模块创建端点
-   - 在 `__init__.py` 注册路由
-   - 在 `app/schemas/` 定义请求/响应模型
+2. **Go 后端：**
+   - 在 `go-backend/internal/modules/` 对应模块实现 handler
+   - 通过 `httpapi.RouteRegistry` 注册路由元数据并同步 `go-backend/openapi.yaml`
+   - 运行 `go test ./cmd/server` 与 `python3 scripts/validate_api_contracts.py .`
 
 3. **前端调用：**
    - 在 `frontend/src/api/` 创建或更新 API 文件
@@ -284,9 +285,9 @@ make quality           # 聚合质量检查 (ruff + mypy + migration-check + pyt
    - 运行 `makemigrations` 和 `migrate`
    - 在 `admin.py` 注册管理界面（可选）
 
-2. **FastAPI：**
-   - 在 `fastapi/app/db/models/` 定义模型
-   - 在 `app/schemas/` 定义对应的 Pydantic 模型
+2. **Go：**
+   - 在 `go-backend/internal/db/migrations/` 与 `go-backend/internal/db/sqlcgen/models.go` 更新模型
+   - 同步 `internal/importdjango/` 导入约束并运行 `python3 scripts/validate_model_contracts.py .`
 
 ### 新增前端页面
 
@@ -338,7 +339,7 @@ uv run python manage.py migrate --env dev
 
 ### Redis 连接失败
 
-- 非安全缓存可使用内存后备；登录限速必须使用 Redis，不可用返回 503。FastAPI 生产令牌撤销不允许内存后备。
+- 非安全缓存可使用内存后备；登录限速必须使用 Redis，不可用返回 503。Go 生产令牌撤销不允许内存后备。
 - 检查 Redis 服务状态：`redis-cli ping`
 
 **最后更新：** 2026-09-06

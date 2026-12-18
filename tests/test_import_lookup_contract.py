@@ -1,12 +1,16 @@
-"""Import key collection and chunk size stay identical across deployments."""
+"""Django 与 Go 的导入键收集、分批与行数边界保持同一契约。"""
+
+from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "fastapi/app/core/import_lookup.py"
+SOURCE = ROOT / "backend/drf_admin/utils/import_lookup.py"
+GO_SOURCE = ROOT / "go-backend/internal/modules/system/user_import_export.go"
 spec = importlib.util.spec_from_file_location("import_lookup_contract", SOURCE)
 lookup = importlib.util.module_from_spec(spec)
 sys.modules[spec.name] = lookup
@@ -14,8 +18,35 @@ spec.loader.exec_module(lookup)
 
 
 class ImportLookupContractTests(unittest.TestCase):
-    def test_packaged_copies_match(self):
-        self.assertEqual(SOURCE.read_bytes(), (ROOT / "backend/drf_admin/utils/import_lookup.py").read_bytes())
+    def test_go_import_lookup_and_boundaries_match_and_pass(self):
+        source = GO_SOURCE.read_text(encoding="utf-8")
+        for snippet in (
+            "importQueryBatchSize   = 500",
+            "maxImportDataRows      = 500",
+            "parseImportWorkbook",
+            "ImportUsers",
+            "已存在，已跳过",
+        ):
+            self.assertIn(snippet, source)
+        result = subprocess.run(
+            [
+                "go",
+                "test",
+                "./internal/modules/system",
+                "-run",
+                "^TestImportTemplateAndWorkbookParsing$",
+                "-count=1",
+            ],
+            cwd=ROOT / "go-backend",
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        self.assertEqual(
+            result.returncode,
+            0,
+            msg=f"Go 导入解析测试失败:\n{result.stdout}\n{result.stderr}",
+        )
 
     def test_batches_are_bounded_and_ordered(self):
         self.assertEqual([len(batch) for batch in lookup.query_batches(range(1001))], [500, 500, 1])
@@ -31,3 +62,7 @@ class ImportLookupContractTests(unittest.TestCase):
         self.assertEqual(keys.mobiles, {"13900000000"})
         self.assertEqual(keys.departments, {7, 8, 9})
         self.assertEqual(keys.roles, {3, 4})
+
+
+if __name__ == "__main__":
+    unittest.main()

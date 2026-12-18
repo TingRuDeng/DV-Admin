@@ -12,13 +12,13 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-func (h *Handler) registerLogRoutes(router chi.Router) {
-	router.With(h.middlewares("system:logs:query")...).Get("/api/v1/system/logs/page", h.listLogs)
-	router.With(h.middlewares("system:logs:query")...).Get("/api/v1/system/logs/visit-trend", h.getVisitTrend)
-	router.With(h.middlewares("system:logs:query")...).Get("/api/v1/system/logs/visit-stats", h.getVisitStats)
-	router.With(h.middlewares("system:logs:delete")...).Delete("/api/v1/system/logs/clear/{days}", h.clearOldLogs)
-	router.With(h.middlewares("system:logs:delete")...).Delete("/api/v1/system/logs/{ids}", h.deleteLogs)
-	router.With(h.middlewares("system:logs:query")...).Get("/api/v1/system/logs/{id}", h.getLogDetail)
+func (h *Handler) registerLogRoutes(routes *httpapi.RouteRegistry) {
+	routes.Get("/api/v1/system/logs/page", "listLogs", "logs_page", true, "system:logs:query", h.listLogs, h.middlewares("system:logs:query")...)
+	routes.Get("/api/v1/system/logs/visit-trend", "getLogVisitTrend", "", true, "system:logs:query", h.getVisitTrend, h.middlewares("system:logs:query")...)
+	routes.Get("/api/v1/system/logs/visit-stats", "getLogVisitStats", "", true, "system:logs:query", h.getVisitStats, h.middlewares("system:logs:query")...)
+	routes.Delete("/api/v1/system/logs/clear/{days}", "clearOldLogs", "", true, "system:logs:delete", h.clearOldLogs, h.middlewares("system:logs:delete")...)
+	routes.Delete("/api/v1/system/logs/{ids}", "deleteLogs", "", true, "system:logs:delete", h.deleteLogs, h.middlewares("system:logs:delete")...)
+	routes.Get("/api/v1/system/logs/{id}", "getLogDetail", "logs_detail", true, "system:logs:query", h.getLogDetail, h.middlewares("system:logs:query")...)
 }
 
 func parseLogDateTime(raw string) (*time.Time, error) {

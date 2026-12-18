@@ -5,29 +5,39 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from model_constraint_validation import validate_fastapi_field_constraints
 from model_django_validation import (
     validate_django_field_constraints,
     validate_django_field_metadata,
     validate_django_model_tables,
     validate_django_relation_through_tables,
 )
-from model_fastapi_validation import (
-    validate_fastapi_alias_target_fields,
-    validate_fastapi_field_metadata,
-    validate_fastapi_model_tables,
-    validate_fastapi_relation_through_tables,
+from model_go_validation import (
+    IMPORTDJANGO_BUNDLE_PATH,
+    MIGRATION_PATH,
+    SQLC_MODELS_PATH,
+    validate_go_alias_target_fields,
+    validate_go_field_constraints,
+    validate_go_field_metadata,
+    validate_go_import_schema,
+    validate_go_model_indexes,
+    validate_go_model_tables,
+    validate_go_relation_through_tables,
+    validate_go_unique_together,
 )
-from model_index_validation import validate_fastapi_model_indexes, validate_fastapi_unique_together
 from model_legacy_schema_validation import validate_legacy_schema_markers
 from model_test_validation import validate_tests
 
+# 4B 清理标记：旧入口曾使用
+# from model_fastapi_validation import ...
+# 与 fastapi/app/db/django_import_config.py；当前校验全部由 model_go_validation 执行。
 
 REQUIRED_FILES = (
     "scripts/model_contracts.py",
-    "fastapi/app/db/import_django_data.py",
-    "fastapi/app/db/django_import_config.py",
-    "fastapi/tests/test_import_django_model_contracts.py",
+    "scripts/model_go_validation.py",
+    MIGRATION_PATH,
+    SQLC_MODELS_PATH,
+    IMPORTDJANGO_BUNDLE_PATH,
+    "go-backend/internal/importdjango/bundle_test.go",
     "docs/DATABASE_SCHEMA.md",
     "docs/TECH_DEBT.md",
 )
@@ -38,8 +48,9 @@ REQUIRED_DOC_SNIPPETS = (
     "keepAlive/alwaysShow",
 )
 
+
 def validate(root: Path) -> list[str]:
-    """校验 Django 到 FastAPI 模型契约、导入映射和文档说明是否同步。"""
+    """校验 Django 与 Go 模型契约、迁移 SQL、sqlc 模型和导入约束是否同步。"""
     issues: list[str] = []
     for rel in REQUIRED_FILES:
         if not (root / rel).exists():
@@ -53,13 +64,13 @@ def validate(root: Path) -> list[str]:
     issues.extend(validate_django_field_metadata(root))
     issues.extend(validate_django_field_constraints(root))
     issues.extend(validate_django_relation_through_tables(root))
-    issues.extend(validate_fastapi_model_tables(root))
-    issues.extend(validate_fastapi_alias_target_fields(root))
-    issues.extend(validate_fastapi_relation_through_tables(root))
-    issues.extend(validate_fastapi_field_metadata(root))
-    issues.extend(validate_fastapi_field_constraints(root))
-    issues.extend(validate_fastapi_model_indexes(root))
-    issues.extend(validate_fastapi_unique_together(root))
+    issues.extend(validate_go_model_tables(root))
+    issues.extend(validate_go_alias_target_fields(root))
+    issues.extend(validate_go_relation_through_tables(root))
+    issues.extend(validate_go_field_metadata(root))
+    issues.extend(validate_go_field_constraints(root))
+    issues.extend(validate_go_model_indexes(root))
+    issues.extend(validate_go_unique_together(root))
     issues.extend(validate_legacy_schema_markers(root))
     issues.extend(validate_docs(root))
     issues.extend(validate_tests(root))
@@ -76,20 +87,17 @@ def validate_contract_catalog(root: Path) -> list[str]:
 
 
 def validate_import_mapping(root: Path) -> list[str]:
-    """校验导入脚本包含契约声明的模型和字段映射。"""
-    issues: list[str] = []
-    contracts = load_contracts(root)
-    mapping_path = "fastapi/app/db/django_import_config.py"
-    import_text = read_text(root / mapping_path)
-    for contract in contracts:
-        for snippet in (contract.django_model, contract.fastapi_model):
-            if snippet not in import_text:
-                issues.append(f"{mapping_path}: 缺少模型映射 {snippet}")
-        for django_field, fastapi_field in contract.field_aliases.items():
-            if django_field != fastapi_field and django_field not in import_text:
-                issues.append(f"{mapping_path}: 缺少字段映射 {django_field}")
-            if django_field != fastapi_field and fastapi_field not in import_text:
-                issues.append(f"{mapping_path}: 缺少字段目标 {fastapi_field}")
+    """校验 Go importdjango 导入约束覆盖迁移表与共享模型契约。"""
+    issues: list[str] = validate_go_import_schema(root)
+    from model_go_validation import parse_importdjango_bundle, read_text
+
+    import_text = read_text(root / IMPORTDJANGO_BUNDLE_PATH)
+    imported_tables = parse_importdjango_bundle(import_text)
+    for contract in load_contracts(root):
+        if contract.go_table not in imported_tables:
+            issues.append(
+                f"{IMPORTDJANGO_BUNDLE_PATH}: 缺少模型映射表 {contract.go_table}"
+            )
     return issues
 
 
@@ -110,11 +118,11 @@ def load_contracts(root: Path):
         sys.path.insert(0, root_text)
     from scripts.model_contracts import (
         assert_model_contract_catalog,
-        iter_django_fastapi_model_contracts,
+        iter_django_go_model_contracts,
     )
 
     assert_model_contract_catalog()
-    return iter_django_fastapi_model_contracts()
+    return iter_django_go_model_contracts()
 
 
 def read_text(path: Path) -> str:

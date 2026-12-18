@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import argparse
 import os
 import signal
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -34,19 +36,9 @@ def _frontend_port(backend_name: str, environment: dict[str, str]) -> str:
 
 
 def _playwright_command(backend_name: str) -> list[str]:
-    """按后端选择真实后端 Playwright 用例；Go Phase 1 只验证认证闭环。"""
-    if backend_name in ("Django", "FastAPI"):
+    """按后端选择真实后端 Playwright 用例；Django 与 Go 共用完整 smoke。"""
+    if backend_name in ("Django", "FastAPI", "Go"):
         return ["pnpm", "run", "test:e2e:real-backend"]
-    if backend_name == "Go":
-        return [
-            "pnpm",
-            "exec",
-            "playwright",
-            "test",
-            "--config",
-            "playwright.real-backend.config.ts",
-            "e2e/go-phase1-auth-smoke.spec.ts",
-        ]
     raise ValueError(
         f"Unsupported backend_name {backend_name!r}; expected one of: "
         + ", ".join(DEFAULT_FRONTEND_PORTS)
@@ -132,3 +124,53 @@ def run_real_backend_playwright(
         raise
     if return_code:
         raise subprocess.CalledProcessError(return_code, command)
+
+
+def _parse_id_list(raw: str) -> list[int]:
+    """解析逗号分隔的正整数列表，供命令行复用现有 smoke 参数。"""
+    values = [int(item.strip()) for item in raw.split(",") if item.strip()]
+    if not values or any(value <= 0 for value in values):
+        raise argparse.ArgumentTypeError("ID 列表必须是逗号分隔的正整数")
+    return values
+
+
+def main(argv: list[str] | None = None) -> int:
+    """命令行入口：供 Go 集成测试把真实夹具凭据传入共享 smoke。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--backend-name", required=True)
+    parser.add_argument("--backend-url", required=True)
+    parser.add_argument("--username", required=True)
+    parser.add_argument("--password", required=True)
+    parser.add_argument("--notice-title", required=True)
+    parser.add_argument("--notice-content", required=True)
+    parser.add_argument("--rbac-username", required=True)
+    parser.add_argument("--rbac-password", required=True)
+    parser.add_argument("--rbac-role-id", type=int, required=True)
+    parser.add_argument("--rbac-base-permission-ids", type=_parse_id_list, required=True)
+    parser.add_argument("--rbac-granted-permission-ids", type=_parse_id_list, required=True)
+    parser.add_argument("--lifecycle-role-name", required=True)
+    parser.add_argument("--lifecycle-dept-name", required=True)
+    args = parser.parse_args(argv)
+    try:
+        run_real_backend_playwright(
+            backend_name=args.backend_name,
+            backend_url=args.backend_url,
+            username=args.username,
+            password=args.password,
+            notice_title=args.notice_title,
+            notice_content=args.notice_content,
+            rbac_username=args.rbac_username,
+            rbac_password=args.rbac_password,
+            rbac_role_id=args.rbac_role_id,
+            rbac_base_permission_ids=args.rbac_base_permission_ids,
+            rbac_granted_permission_ids=args.rbac_granted_permission_ids,
+            lifecycle_role_name=args.lifecycle_role_name,
+            lifecycle_dept_name=args.lifecycle_dept_name,
+        )
+    except subprocess.CalledProcessError as exc:
+        return exc.returncode or 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

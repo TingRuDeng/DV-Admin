@@ -18,12 +18,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         permissions=("system:roles:query",),
         paginated=True,
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/", "roles_page")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/:", 'x-contract-key: "roles_page"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("roles", "RolesViewSet")),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/roles.py",
-                ("/", "system:roles:query", "page_params"),
-            ),
-            ContractEvidence("fastapi/app/api/pagination.py", ("page_params", 'alias="pageNum"', 'alias="pageSize"')),
             ContractEvidence("frontend/src/api/system/role-api.ts", ("getPage", "/api/system/roles")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/roles/",)),
         ),
@@ -37,8 +34,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "code"),
         permissions=("system:roles:add",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/", "roles_create")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/:", 'x-contract-key: "roles_create"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("roles", "RolesViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/roles.py", ("@router.post", "system:roles:add")),
             ContractEvidence("frontend/src/api/system/role-api.ts", ("create", 'method: "post"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("POST   /api/v1/system/roles/",)),
         ),
@@ -51,8 +49,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "code"),
         permissions=("system:roles:edit",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/{id}/", "roles_update")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/{id}/:", 'x-contract-key: "roles_update"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("roles", "RolesViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/roles.py", ("@router.put", "system:roles:edit")),
             ContractEvidence("frontend/src/api/system/role-api.ts", ("update", 'method: "put"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("PUT    /api/v1/system/roles/{id}/",)),
         ),
@@ -65,8 +64,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "permissions"),
         permissions=("system:roles:query",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/{id}/", "roles_form")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/{id}/:", 'x-contract-key: "roles_form"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("roles", "RolesViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/roles.py", ("/{role_id}/", "RoleWithPermissions")),
             ContractEvidence("frontend/src/api/system/role-api.ts", ("getFormData", "/api/system/roles")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/roles/{id}/",)),
         ),
@@ -80,8 +80,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=BATCH_DELETE_RESPONSE_FIELDS,
         permissions=("system:roles:delete",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/", "roles_delete")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/:", 'x-contract-key: "roles_delete"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("roles", "RolesViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/roles.py", ("@router.delete", "system:roles:delete")),
             ContractEvidence("frontend/src/api/system/role-api.ts", ("deleteByIds", 'method: "delete"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("DELETE /api/v1/system/roles/",)),
         ),
@@ -95,11 +96,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=BATCH_DELETE_RESPONSE_FIELDS,
         permissions=("system:roles:delete",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/batch-delete/retry/", "roles_delete_retry")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/batch-delete/retry/:", 'x-contract-key: "roles_delete_retry"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("roles/batch-delete/retry/",)),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/roles.py",
-                ("/batch-delete/retry/", "system:roles:delete"),
-            ),
             ContractEvidence(
                 "frontend/src/api/system/role-api.ts",
                 ("retryBatchDelete", "/batch-delete/retry/", 'method: "post"'),
@@ -114,8 +113,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         permissions=("system:roles:query",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/{id}/menu-ids/", "roles_menu_ids")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/{id}/menu-ids/:", 'x-contract-key: "roles_menu_ids"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("roles/<int:pk>/menu-ids/",)),
-            ContractEvidence("fastapi/app/api/v1/system/roles.py", ("/{role_id}/menu-ids/", "system:roles:query")),
             ContractEvidence("frontend/src/api/system/role-api.ts", ("getRoleMenuIds", "/menu-ids/")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/roles/{id}/menu-ids/",)),
         ),
@@ -128,8 +128,9 @@ ROLE_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("menuIds",),
         permissions=("system:roles:edit",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/roles/{id}/menus/", "roles_menu_assign")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/roles/{id}/menus/:", 'x-contract-key: "roles_menu_assign"')),
             ContractEvidence("backend/drf_admin/apps/system/views/roles.py", ("assign_menus", "menu_ids")),
-            ContractEvidence("fastapi/app/api/v1/system/roles.py", ("assign_role_menus", "system:roles:edit")),
             ContractEvidence("frontend/src/api/system/role-api.ts", ("updateRoleMenus", "/menus/", "menuIds")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("PUT    /api/v1/system/roles/{id}/menus/",)),
         ),
