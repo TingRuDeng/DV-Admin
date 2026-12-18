@@ -83,6 +83,19 @@ server {
         add_header Cache-Control "public";
     }
 
+    # 入口 HTML 始终向服务端 revalidate，避免浏览器缓存过期入口引用旧 hash chunk。
+    location = /index.html {
+        root /usr/share/nginx/html;
+        add_header Cache-Control "no-cache";
+    }
+
+    # Vite 带 hash 构建产物长期缓存；缺失的旧 chunk 必须 404，不能回退成 HTML 200。
+    location ~* ^/(js|css|fonts|img)/ {
+        root /usr/share/nginx/html;
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
     location / {
         try_files $uri $uri/ /index.html;
     }

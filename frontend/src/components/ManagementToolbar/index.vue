@@ -12,13 +12,13 @@
     >
       <slot />
 
-      <!-- 搜索/重置紧跟最后一个筛选项，不再和右侧页面动作挤在同一组 -->
+      <!-- 查询动作区仅保留重置，筛选变更由 ProTable 自动触发 -->
       <el-form-item class="ff-management-toolbar__query-actions">
-        <el-button type="primary" class="ff-button-soft-primary" @click="submitSearch">
-          <template #icon><AppIcon name="search" :size="15" /></template>
-          {{ submitText }}
-        </el-button>
-        <el-button class="ff-button-secondary ff-management-toolbar__reset" @click="resetSearch">
+        <el-button
+          class="ff-button-secondary ff-management-toolbar__reset"
+          :disabled="isResetDisabled"
+          @click="resetSearch"
+        >
           <template #icon><AppIcon name="refresh" :size="15" /></template>
           {{ resetText }}
         </el-button>
@@ -61,6 +61,7 @@ import type { FormInstance, FormProps } from "element-plus";
 import ProSearch from "@/components/ProSearch/index.vue";
 import AppIcon from "@/components/AppIcon/index.vue";
 import { hasPerm } from "@/utils/auth";
+import { hasActiveFilterValues } from "./filter-state";
 
 const props = withDefaults(
   defineProps<{
@@ -70,6 +71,7 @@ const props = withDefaults(
     resetText?: string;
     overflowText?: string;
     overflowPerms?: string | string[];
+    resetDisabled?: boolean;
   }>(),
   {
     formAttrs: () => ({}),
@@ -77,6 +79,7 @@ const props = withDefaults(
     resetText: "重置",
     overflowText: "更多",
     overflowPerms: "*:*:*",
+    resetDisabled: undefined,
   }
 );
 
@@ -104,11 +107,17 @@ const hasTrailingActions = computed(
   () => Boolean(slots.actions) || (Boolean(slots["overflow-actions"]) && canShowOverflow.value)
 );
 
-function submitSearch() {
-  emit("submit");
-}
+const isResetDisabled = computed(() => {
+  if (typeof props.resetDisabled === "boolean") {
+    return props.resetDisabled;
+  }
+  return !hasActiveFilterValues(props.model);
+});
 
 function resetSearch() {
+  if (isResetDisabled.value) {
+    return;
+  }
   searchRef.value?.resetFields();
   emit("reset");
 }

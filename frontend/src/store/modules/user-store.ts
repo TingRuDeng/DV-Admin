@@ -6,6 +6,7 @@ import { AuthStorage } from "@/utils/auth";
 import { usePermissionStoreHook } from "@/store/modules/permission-store";
 import { useTagsViewStore } from "@/store";
 import { cleanupWebSocket } from "@/plugins/websocket";
+import { resetPendingRouteInit } from "@/plugins/permission";
 import { createLogger } from "@/utils/logger";
 import { resolveStaticAssetUrl } from "@/utils/static-asset-url";
 import { isOidcEnabled } from "@/views/login/oidc-flow";
@@ -22,6 +23,8 @@ function createEmptyUserInfo(): UserInfo {
 export const useUserStore = defineStore("user", () => {
   // 用户信息
   const userInfo = ref<UserInfo>(createEmptyUserInfo());
+  // 用户信息加载代数：重置后旧的 getUserInfo 返回不得写回状态
+  let userInfoGeneration = 0;
   // 记住我状态
   const rememberMe = ref(AuthStorage.getRememberMe());
 
@@ -61,11 +64,16 @@ export const useUserStore = defineStore("user", () => {
    * @returns {UserInfo} 用户信息
    */
   function getUserInfo() {
+    const requestGeneration = userInfoGeneration;
     return new Promise<UserInfo>((resolve, reject) => {
       AuthAPI.getInfo()
         .then((data) => {
           if (!data) {
             reject("Verification failed, please Login again.");
+            return;
+          }
+          if (requestGeneration !== userInfoGeneration) {
+            resolve(data);
             return;
           }
           userInfo.value = {
@@ -110,6 +118,9 @@ export const useUserStore = defineStore("user", () => {
    * clearStorage=false 时只清理当前标签页内存状态，不删除共享 localStorage 令牌
    */
   function resetAllState({ clearStorage = true }: { clearStorage?: boolean } = {}) {
+    // 释放可能仍在进行中的动态路由初始化，避免重置后复用旧 Promise 卡住后续导航。
+    resetPendingRouteInit();
+
     // 1. 重置用户状态
     resetUserState({ clearStorage });
 
@@ -130,6 +141,7 @@ export const useUserStore = defineStore("user", () => {
    * 仅处理用户模块内的状态
    */
   function resetUserState({ clearStorage = true }: { clearStorage?: boolean } = {}) {
+    userInfoGeneration += 1;
     if (clearStorage) {
       // 清除用户凭证
       AuthStorage.clearAuth();

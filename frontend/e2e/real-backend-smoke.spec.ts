@@ -566,7 +566,7 @@ test.describe(`前端连接真实 ${backendName} 后端`, () => {
 
     const searchResponse = waitForApiResponse(page, "/api/v1/system/logs/page", "GET");
     await page.getByLabel("请求 ID").fill(logDeleteRequestId);
-    await page.getByRole("button", { name: "搜索", exact: true }).click();
+    await page.getByLabel("请求 ID").press("Enter");
     await searchResponse;
 
     const deleteRow = page.locator(".ff-log-page .el-table__row", {
@@ -855,7 +855,7 @@ function userTableRow(page: Page, usernameToFind: string) {
 async function searchUser(page: Page, usernameToFind: string): Promise<void> {
   await page.getByPlaceholder("用户名/昵称/拼音/手机号").fill(usernameToFind);
   const searchResponse = waitForApiResponse(page, "/api/v1/system/users/", "GET");
-  await page.getByRole("button", { name: "搜索", exact: true }).click();
+  await page.getByPlaceholder("用户名/昵称/拼音/手机号").press("Enter");
   await searchResponse;
 }
 
