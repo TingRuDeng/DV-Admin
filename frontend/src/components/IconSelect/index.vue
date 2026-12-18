@@ -80,7 +80,6 @@ import {
   APP_ICON_CATEGORIES,
   hasAppIcon,
   normalizeMenuIconName,
-  resolveAppIcon,
 } from "@/components/AppIcon/icon-map";
 
 const props = defineProps({
@@ -132,7 +131,7 @@ function getTabPaneName(tabPane: TabsPaneContext): TabPaneName {
 }
 
 function isActiveIcon(icon: string) {
-  return hasPreviewIcon.value && resolveAppIcon(selectedIconName.value) === resolveAppIcon(icon);
+  return hasPreviewIcon.value && selectedIconName.value === icon;
 }
 
 function selectIcon(icon: string) {

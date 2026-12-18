@@ -60,7 +60,7 @@ async function installShellMocks(page: Page, { avatar = EMPTY_SVG_AVATAR } = {})
             path: "/system",
             component: "Layout",
             name: "System",
-            meta: { title: "系统管理", icon: "system" },
+            meta: { title: "系统管理", icon: "settings" },
             children: [
               {
                 path: "users",

@@ -9,7 +9,7 @@
       <p class="error-page__desc">{{ t("error.unauthorizedDesc") }}</p>
       <div class="error-page__actions">
         <el-button type="primary" round class="error-page__btn" @click="router.push('/dashboard')">
-          <AppIcon name="homepage" :size="16" />
+          <AppIcon name="dashboard" :size="16" />
           {{ t("error.backHome") }}
         </el-button>
         <el-button round class="error-page__btn" @click="router.back()">

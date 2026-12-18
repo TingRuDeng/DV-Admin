@@ -44,7 +44,7 @@ export const constantRoutes: RouteRecordRaw[] = [
         name: "Dashboard",
         meta: {
           title: "dashboard",
-          icon: "homepage",
+          icon: "dashboard",
           affix: true,
           keepAlive: true,
         },

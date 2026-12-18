@@ -94,11 +94,11 @@
       <div v-if="noticeDetail" class="ff-my-notice-detail__wrapper">
         <div class="ff-my-notice-detail__meta">
           <span>
-            <AppIcon name="user-round" :size="15" />
+            <AppIcon name="user" :size="15" />
             {{ noticeDetail.publisherName }}
           </span>
           <span class="ml-2">
-            <AppIcon name="calendar-days" :size="15" />
+            <AppIcon name="calendar" :size="15" />
             {{ noticeDetail.publishTime }}
           </span>
         </div>

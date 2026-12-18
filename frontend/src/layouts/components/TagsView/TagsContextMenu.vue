@@ -21,25 +21,25 @@
       </li>
       <li role="none">
         <button type="button" role="menuitem" @click="emit('close-other')">
-          <AppIcon name="close_other" :size="15" />
+          <AppIcon name="close" :size="15" />
           关闭其它
         </button>
       </li>
       <li v-if="!isFirstView" role="none">
         <button type="button" role="menuitem" @click="emit('close-left')">
-          <AppIcon name="close_left" :size="15" />
+          <AppIcon name="arrow-left" :size="15" />
           关闭左侧
         </button>
       </li>
       <li v-if="!isLastView" role="none">
         <button type="button" role="menuitem" @click="emit('close-right')">
-          <AppIcon name="close_right" :size="15" />
+          <AppIcon name="arrow-right" :size="15" />
           关闭右侧
         </button>
       </li>
       <li role="none">
         <button type="button" role="menuitem" @click="emit('close-all')">
-          <AppIcon name="close_all" :size="15" />
+          <AppIcon name="close" :size="15" />
           关闭所有
         </button>
       </li>

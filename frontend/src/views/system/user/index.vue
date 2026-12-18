@@ -165,7 +165,7 @@
 
             <template #empty>
               <div class="ff-table-empty">
-                <AppIcon name="users-round" :size="36" class="ff-table-empty__icon" />
+                <AppIcon name="users" :size="36" class="ff-table-empty__icon" />
                 <p class="ff-table-empty__text">当前没有用户记录</p>
               </div>
             </template>

@@ -38,7 +38,7 @@ func TestAdaptRoutesMatchesVueRouteVOContract(t *testing.T) {
 	routePath := func(value string) *string { return &value }
 	component := func(value string) *string { return &value }
 	empty := ""
-	icon := "system"
+	icon := "settings"
 	redirect := "/system/user"
 	keepAlive := true
 	alwaysShow := false
@@ -90,7 +90,7 @@ func TestAdaptRoutesMatchesVueRouteVOContract(t *testing.T) {
 			t.Fatalf("meta missing key %s: %#v", key, meta)
 		}
 	}
-	if meta["title"] != "系统管理" || meta["icon"] != "system" || meta["hidden"] != false ||
+	if meta["title"] != "系统管理" || meta["icon"] != "settings" || meta["hidden"] != false ||
 		meta["alwaysShow"] != false || meta["keepAlive"] != true {
 		t.Fatalf("unexpected meta: %#v", meta)
 	}

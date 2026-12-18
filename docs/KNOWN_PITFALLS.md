@@ -535,10 +535,10 @@ mix 布局在移动端打开导航抽屉，侧栏里没有任何菜单项，也�
 侧栏菜单、页签或页面按钮上的图标显示成一个圆圈问号。
 
 **原因：**
-`AppIcon` 找不到名称对应的映射时回落到 `CircleHelp`。菜单图标名来自后端种子数据（例如 `system`、`role`、`el-icon-User`），页面里也可能直接写 `<AppIcon name="pencil">`，只要 `icon-map.ts` 没登记就会显示问号。
+`AppIcon` 找不到名称对应的映射时回落到 `CircleHelp`。菜单图标名来自后端种子数据（例如 `settings`、`role`、`user`），页面里也可能直接写 `<AppIcon name="pencil">`，只要 `icon-map.ts` 没登记就会显示问号；`el-icon-*`、`i-svg:*` 历史前缀与旧别名已不再兼容。
 
 **解决方案：**
-在 `frontend/src/components/AppIcon/icon-map.ts` 登记映射；后端图标名先经 `normalizeMenuIconName` 去掉 `el-icon-`、`i-svg:` 前缀。`menu-icon-coverage.spec.ts` 会检查 `backend/init_data.json` 的菜单图标和页面里写死的图标名，漏配时单测失败。
+在 `frontend/src/components/AppIcon/icon-map.ts` 登记规范主名映射；Django（`backend/init_data.json`）与 Go（`go-backend/internal/db/seed.go`）的种子菜单图标、前端页面和 `IconSelect` 统一使用 `SELECTABLE_APP_ICONS` 中的规范主名，`normalizeMenuIconName` 只做空值兜底。`menu-icon-coverage.spec.ts` 会同时检查两套后端种子菜单图标、页面里写死的图标名以及旧前缀/旧别名不再被兼容，漏配或回流时单测失败。
 
 **相关代码：**
 - `frontend/src/components/AppIcon/icon-map.ts`

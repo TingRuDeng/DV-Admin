@@ -184,7 +184,7 @@ function collectQuickActions(routeRecords: RouteRecordRaw[], parentPath = "") {
     result.push({
       title: translateRouteTitle(String(meta.title)) ?? String(meta.title),
       path: fullPath,
-      icon: typeof meta.icon === "string" ? meta.icon.replace(/^el-icon-/, "") : "menu",
+      icon: typeof meta.icon === "string" ? normalizeMenuIconName(meta.icon) : "menu",
     });
   });
 

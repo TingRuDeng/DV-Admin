@@ -24,7 +24,7 @@
           </span>
           <!-- 删除 -->
           <span class="multi-image-upload__remove" @click="handleRemove(file)">
-            <AppIcon name="delete" :size="18" />
+            <AppIcon name="trash" :size="18" />
           </span>
         </span>
       </div>

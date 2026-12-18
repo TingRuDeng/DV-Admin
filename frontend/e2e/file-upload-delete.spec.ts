@@ -146,7 +146,7 @@ function buildRoutes() {
       path: "/demo",
       component: "Layout",
       name: "Demo",
-      meta: { title: "组件示例", icon: "component" },
+      meta: { title: "组件示例", icon: "layers" },
       children: [
         {
           path: "upload",
