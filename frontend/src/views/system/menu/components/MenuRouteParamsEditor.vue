@@ -27,7 +27,7 @@
         @click="params.push({ key: '', value: '' })"
       />
       <AppIcon
-        name="delete"
+        name="trash"
         :size="18"
         class="cursor-pointer text-danger"
         style="vertical-align: -0.15em"

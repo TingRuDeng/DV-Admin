@@ -20,7 +20,7 @@ describe("dashboard components", () => {
       props: {
         label: "角色",
         value: 3,
-        icon: "users-round",
+        icon: "users",
         accent: "blue",
       },
     });

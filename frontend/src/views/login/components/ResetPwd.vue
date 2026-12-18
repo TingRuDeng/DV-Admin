@@ -6,7 +6,7 @@
       <el-form-item prop="username">
         <el-input v-model.trim="model.username" :placeholder="t('login.username')">
           <template #prefix>
-            <AppIcon name="user-round" :size="17" />
+            <AppIcon name="user" :size="17" />
           </template>
         </el-input>
       </el-form-item>

@@ -11,7 +11,6 @@ import {
   PhBookmarkSimple,
   PhBuildings,
   PhCalendar,
-  PhCalendarDots,
   PhCamera,
   PhCaretDown,
   PhCaretLineLeft,
@@ -29,7 +28,6 @@ import {
   PhCopy,
   PhCornersIn,
   PhCornersOut,
-  PhCrosshair,
   PhDatabase,
   PhDotsThree,
   PhDownloadSimple,
@@ -61,7 +59,6 @@ import {
   PhPulse,
   PhQuestion,
   PhScan,
-  PhShareNetwork,
   PhShieldCheck,
   PhShieldStar,
   PhSignOut,
@@ -93,12 +90,10 @@ const iconMap: Record<string, Component> = {
   "arrow-right": PhArrowRight,
   "arrow-up": PhArrowUp,
   "arrow-up-right": PhArrowUpRight,
-  "bar-chart": PhChartBar,
   bell: PhBell,
   bookmark: PhBookmarkSimple,
   "building-2": PhBuildings,
   calendar: PhCalendar,
-  "calendar-days": PhCalendarDots,
   camera: PhCamera,
   captcha: PhScan,
   "chart-bar": PhChartBar,
@@ -109,40 +104,28 @@ const iconMap: Record<string, Component> = {
   "circle-help": PhQuestion,
   clock: PhClock,
   close: PhX,
-  close_all: PhX,
-  close_left: PhArrowLeft,
-  close_other: PhX,
-  close_right: PhArrowRight,
   code: PhCode,
   columns: PhColumns,
   command: PhCommand,
   copy: PhCopy,
   dashboard: PhSquaresFour,
   database: PhDatabase,
-  delete: PhTrash,
-  document: PhFileText,
   download: PhDownloadSimple,
-  edit: PhPencilSimple,
-  edit3: PhPencilSimple,
   eye: PhEye,
   "file-text": PhFileText,
   folder: PhFolder,
   "folder-open": PhFolderOpen,
   gauge: PhGauge,
   globe: PhGlobe,
-  homepage: PhSquaresFour,
   inbox: PhTray,
   key: PhKey,
   languages: PhTranslate,
   layers: PhStack,
-  "layout-dashboard": PhSquaresFour,
   link: PhLinkSimple,
-  list: PhListDashes,
   "list-filter": PhFunnelSimple,
   "loader-circle": PhCircleNotch,
   location: PhMapPin,
   lock: PhLock,
-  log: PhClipboardText,
   logout: PhSignOut,
   mars: PhGenderMale,
   maximize: PhCornersOut,
@@ -152,42 +135,33 @@ const iconMap: Record<string, Component> = {
   minimize: PhCornersIn,
   moon: PhMoon,
   more: PhDotsThree,
-  network: PhShareNetwork,
-  notice: PhBellRinging,
   notification: PhBellRinging,
   palette: PhPalette,
   "panel-left-close": PhCaretLineLeft,
   "panel-left-open": PhCaretLineRight,
   pencil: PhPencilSimple,
   plus: PhPlus,
-  position: PhCrosshair,
   refresh: PhArrowsClockwise,
-  "refresh-left": PhArrowCounterClockwise,
   role: PhShieldStar,
   "rotate-ccw": PhArrowCounterClockwise,
   search: PhMagnifyingGlass,
   send: PhPaperPlaneTilt,
   server: PhHardDrives,
   settings: PhGearSix,
-  shield: PhShieldCheck,
   "shield-check": PhShieldCheck,
   "sliders-horizontal": PhFadersHorizontal,
   "scroll-text": PhClipboardText,
   sun: PhSun,
-  system: PhGearSix,
   tag: PhTag,
   terminal: PhTerminalWindow,
   trash: PhTrash,
   tree: PhTreeStructure,
   upload: PhUploadSimple,
   user: PhUser,
-  "user-round": PhUser,
   users: PhUsers,
-  "users-round": PhUsers,
   venus: PhGenderFemale,
   video: PhVideoCamera,
   wrench: PhWrench,
-  x: PhX,
   "zoom-in": PhMagnifyingGlassPlus,
 };
 
@@ -281,7 +255,7 @@ const APP_ICON_GROUPS = {
   ],
 } as const;
 
-/** 图标选择器展示的规范主名，排除 close_all、user-round、refresh-left 等纯兼容别名。 */
+/** 图标选择器展示的规范主名。 */
 export const SELECTABLE_APP_ICONS: readonly string[] = [
   ...new Set<string>([
     ...APP_ICON_GROUPS.navigation,
@@ -297,27 +271,17 @@ export const APP_ICON_CATEGORIES: readonly AppIconCategory[] = [
   { key: "status", label: "状态通用", icons: APP_ICON_GROUPS.status },
 ];
 
-/**
- * 后端菜单图标名的规范化：兼容 IconSelect 写入的 el-icon-Xxx 和 i-svg:xxx 前缀
- */
+/** 菜单图标名只做空值兜底，不再兼容历史前缀。 */
 export function normalizeMenuIconName(value?: string | null, fallback = "menu") {
-  return (value || fallback).replace(/^el-icon-/, "").replace(/^i-svg:/, "");
-}
-
-// AppIcon 直接接收数据库历史值时也要能命中映射，不受前缀和大小写影响
-function stripIconPrefix(name: string) {
-  return name
-    .trim()
-    .replace(/^el-icon-/i, "")
-    .replace(/^i-svg:/i, "")
-    .toLowerCase();
+  const trimmed = value?.trim();
+  return trimmed || fallback;
 }
 
 /** 名称是否有专属图标（没有时 resolveAppIcon 会回落到问号） */
 export function hasAppIcon(name: string) {
-  return stripIconPrefix(name) in iconMap;
+  return name.trim() in iconMap;
 }
 
 export function resolveAppIcon(name: string): Component {
-  return iconMap[stripIconPrefix(name)] ?? PhQuestion;
+  return iconMap[name.trim()] ?? PhQuestion;
 }

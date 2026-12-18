@@ -243,7 +243,7 @@ function buildRoutes() {
       path: "/system",
       component: "Layout",
       name: "System",
-      meta: { title: "系统管理", icon: "system" },
+      meta: { title: "系统管理", icon: "settings" },
       children: [
         {
           path: "notices",

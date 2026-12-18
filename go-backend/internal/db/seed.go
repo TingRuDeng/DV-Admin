@@ -341,14 +341,14 @@ func seedPermissions() []seedPermission {
 			key: "system", name: "系统管理", typ: "CATALOG",
 			routeName: routeName("System"), routePath: routePath("/system"),
 			component: component("Layout"), sort: 1, visible: 1,
-			icon: icon("system"), redirect: redirect("/system/user"),
+			icon: icon("settings"), redirect: redirect("/system/user"),
 			alwaysShow: alwaysShow(true),
 		},
 		{
 			key: "user", parentKey: "system", name: "用户管理", typ: "MENU",
 			routeName: routeName("User"), routePath: routePath("user"),
 			component: component("system/user/index"), sort: 1, visible: 1,
-			icon: icon("el-icon-User"), keepAlive: keepAlive(true),
+			icon: icon("user"), keepAlive: keepAlive(true),
 		},
 		{
 			key: "role", parentKey: "system", name: "角色管理", typ: "MENU",
@@ -372,26 +372,26 @@ func seedPermissions() []seedPermission {
 			key: "notice", parentKey: "system", name: "通知公告", typ: "MENU",
 			routeName: routeName("Notice"), routePath: routePath("notice"),
 			component: component("system/notice/index"), sort: 5, visible: 1,
-			icon: icon("notice"), keepAlive: keepAlive(true),
+			icon: icon("notification"), keepAlive: keepAlive(true),
 		},
 		{
 			key: "log", parentKey: "system", name: "日志管理", typ: "MENU",
 			routeName: routeName("Log"), routePath: routePath("log"),
 			component: component("system/log/index"), sort: 6, visible: 1,
-			icon: icon("log"), keepAlive: keepAlive(true),
+			icon: icon("scroll-text"), keepAlive: keepAlive(true),
 		},
 		{
 			key: "doc", name: "平台文档", typ: "CATALOG",
 			routeName: routeName("Doc"), routePath: routePath("/doc"),
 			component: component("Layout"), sort: 90, visible: 1,
-			icon: icon("document"), redirect: redirect("/doc/internal-doc"),
+			icon: icon("file-text"), redirect: redirect("/doc/internal-doc"),
 			alwaysShow: alwaysShow(true),
 		},
 		{
 			key: "doc-internal", parentKey: "doc", name: "平台文档(内嵌)", typ: "MENU",
 			routeName: routeName("DocInternal"), routePath: routePath("internal-doc"),
 			component: component("doc/internal-doc"), sort: 1, visible: 1,
-			icon: icon("document"), keepAlive: keepAlive(true),
+			icon: icon("file-text"), keepAlive: keepAlive(true),
 		},
 	}
 }

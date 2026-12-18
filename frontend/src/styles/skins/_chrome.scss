@@ -173,10 +173,6 @@ $ff-tags-view-height: 34px;
   background: var(--ff-hover) !important;
 }
 
-.navbar-actions__item [class^="i-svg:"] {
-  transition: color var(--ff-duration-fast) ease !important;
-}
-
 .navbar-actions__item .el-dropdown,
 .navbar-actions__item .el-dropdown:focus-visible {
   outline: none !important;
