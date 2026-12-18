@@ -39,7 +39,7 @@ urlpatterns = [
     # path('dept/options/', departments.DepartmentsTreeViewSet.as_view()),  # 部门树状列表
     path('roles/<int:pk>/menu-ids/', roles.RoleMenuIdsAPIView.as_view()),  # 角色菜单ID列表
 
-    # 操作日志（与 FastAPI 对齐；显式路径需先于 logs/<ids> 注册）
+    # 操作日志（与 Go 对齐；显式路径需先于 logs/<ids> 注册）
     path('logs/page', logs.LogPageAPIView.as_view()),  # 操作日志分页
     path('logs/visit-trend', logs.VisitTrendAPIView.as_view()),  # 访问趋势
     path('logs/visit-stats', logs.VisitStatsAPIView.as_view()),  # 访问统计

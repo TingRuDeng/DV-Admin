@@ -64,7 +64,7 @@ class ImportRow:
 
 
 def build_import_template() -> dict[str, str]:
-    """生成与 FastAPI 相同列定义的 xlsx 模板。"""
+    """生成与 Go 共享相同列定义的 xlsx 模板。"""
     from openpyxl import Workbook
 
     workbook = Workbook()

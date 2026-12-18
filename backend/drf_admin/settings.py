@@ -173,7 +173,7 @@ CORS_ALLOWED_ORIGINS = env.list(
 # 允许携带cookie
 CORS_ALLOW_CREDENTIALS = True
 
-# 上传文件硬上限；与 FastAPI 的 MAX_UPLOAD_SIZE 默认值保持一致。
+# 上传文件硬上限；与 Go 的 MAX_UPLOAD_SIZE 默认值保持一致。
 MAX_UPLOAD_SIZE = env.int("MAX_UPLOAD_SIZE", default=10 * 1024 * 1024)
 if MAX_UPLOAD_SIZE <= 0:
     raise ValueError("MAX_UPLOAD_SIZE 必须为正整数")
@@ -261,7 +261,7 @@ AUTHENTICATION_BACKENDS = [
     "drf_admin.apps.oauth.utils.UsernameMobileAuthBackend",  # 自定义用户认证方法
 ]
 
-# 单点登录（OIDC 授权码 + PKCE），默认关闭；变量名与 FastAPI 实现一致
+# 单点登录（OIDC 授权码 + PKCE），默认关闭；变量名与 Go 实现一致
 OIDC_ENABLED = env.bool("OIDC_ENABLED", default=False)
 OIDC_ISSUER = env.str("OIDC_ISSUER", default="")
 OIDC_CLIENT_ID = env.str("OIDC_CLIENT_ID", default="")

@@ -211,7 +211,7 @@ frontend/src/
 - `frontend/e2e/shell-layout.spec.ts` 固化三种布局、动态用户路由、TagsView、暗色主题及 `top/mix` 移动抽屉行为，并已纳入常规前端 smoke。
 - `frontend/e2e/profile.spec.ts` 与用户/通知 smoke 固化三个代表页的响应式、权限和关键业务行为；无 API Mock 的真实后端 smoke 同时覆盖 Django/Go 下的共享页面流程和 RBAC 授权闭环。
 - 阶段 7 已停止批量页面迁移：登录、错误、文档承载和 Demo 等特殊页保持各自语义，只在有具体缺陷或产品需求时逐页改进；重新启动多页批量迁移必须先通过新 ADR 授权。
-- 七个串行阶段、阶段状态、性能预算和停止条件只在 [FRONTEND_OPTIMIZATION_BACKLOG.md](./FRONTEND_OPTIMIZATION_BACKLOG.md) 跟踪。
+- 七个串行阶段、阶段状态、性能预算和停止条件记录在已归档的 [FRONTEND_OPTIMIZATION_BACKLOG.md](./archive/FRONTEND_OPTIMIZATION_BACKLOG.md)。
 - [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 在 ADR-0001 的边界内替换视觉系统：只改 tokens、skins、壳层样式和登录页、首页工作台模板，不改菜单字段、组件路径、共享 API、store 或 Pro 组件协议。
 
 ---
@@ -369,7 +369,7 @@ Django 与 Go 当前保留历史响应字段差异：Django 输出 `{code,msg,er
 - Redis Lua 使用 Redis 服务端时间和滑动窗口原子计数，账号键经标准化及哈希后存储；被拒请求不延长冷却，成功只清空账号失败计数，不清空 IP 计数。第 5 次失败及冷却期间请求返回 HTTP 429，`Retry-After` 为向上取整的剩余秒数。窗口交界处的失败仍计入最近 5 分钟。
 - 登录保护在所有环境均要求 Redis，不可用返回 HTTP 503，不启用不受限登录。开发启动前也需要启动 Redis；单元/HTTP/浏览器测试使用临时独立 Redis，无关闭限速的运行时开关。
 - `TRUSTED_PROXY_IPS` 为逗号分隔的受信代理 IP/CIDR，默认空值忽略 `X-Forwarded-For`；从连接对端向左剥离受信代理。不要配置全网信任；Go 与 Django 均在应用层校验受信代理链。
-- 两端分别打包同一份 `login_throttle_policy.py`，字节一致性测试防止部署独立性导致规则漂移；Redis 不可达时不返回认证成功。验证码既有交互保持不变，账号不会永久锁定。
+- Django（`backend/drf_admin/apps/oauth/login_throttle_policy.py`）与 Go（`go-backend/internal/platform/auth/throttle.go`）遵循共享登录限流规则，并由测试校验行为一致；Redis 不可达时不返回认证成功。验证码既有交互保持不变，账号不会永久锁定。
 
 **Token 刷新策略：**
 - 前端自动检测 401 错误
@@ -382,10 +382,10 @@ Django 与 Go 当前保留历史响应字段差异：Django 输出 `{code,msg,er
 
 **新密码策略：**
 - 默认 15-128 个 Unicode 字符，保留首尾空格，支持中文和长口令，不要求字母/数字/符号组合。两端可通过 `PASSWORD_MIN_LENGTH/PASSWORD_MAX_LENGTH` 收紧范围，必须满足 `15 <= min <= max <= 128`。
-- 两端分别打包字节一致的策略及 SecLists 常见密码清单，固定来源提交 `689d972e93b071bb77c7a1b681a0081039b0f1fc`，保留 MIT 许可证、来源与 SHA-256。清单缺失或损坏时不允许新密码写入；标准化只用于拒绝清单匹配，不改变实际密码。
+- 两套后端各自实现同一套密码策略规则，并打包逐字节一致的 SecLists 常见密码清单（`backend/drf_admin/utils/data/` 与 `go-backend/internal/platform/auth/data/`），固定来源提交 `689d972e93b071bb77c7a1b681a0081039b0f1fc`，保留 MIT 许可证、来源与 SHA-256。清单缺失或损坏时不允许新密码写入；标准化只用于拒绝清单匹配，不改变实际密码。
 - 新建、导入、个人改密、管理员重置和兼容入口均执行服务端校验。`DEFAULT_PWD/DEFAULT_PASSWORD` 仍来自部署配置，不合规时拒绝写入；不自动替换真实配置，不批量修改旧密码。
 - 登录后可读取 `GET /api/v1/information/password-policy` 的 `minLength/maxLength`，前端按 Unicode 码点计数，策略加载失败时不打开密码修改/重置流程；服务端负责最终常见密码判定。
-- Go 新哈希使用 Django 兼容的 PBKDF2-SHA256、600,000 轮，保留旧 bcrypt/PBKDF2 验证。哈希与验证在线程池执行，不阻塞事件循环；Django 当前生产哈希默认同为 600,000 轮。登录不追溯新强度要求，密码不做自动去空格。
+- Django 与 Go 新哈希均使用 PBKDF2-SHA256、600,000 轮，且兼容旧 bcrypt/PBKDF2 验证（Go 实现见 `go-backend/internal/platform/auth/password.go`）；Django 当前生产哈希默认同为 600,000 轮。登录不追溯新强度要求，密码不做自动去空格。
 - 参数错误响应不得包含密码输入值，重置完成不回显明文。共享初始密码的分发与旧弱密码仍是风险，不等价于激活流程或 MFA。
 
 **OIDC 单点登录：**
@@ -461,15 +461,15 @@ IdP ──302 /oidc/callback?code&state[&iss]──▶ 回调页先清掉地址�
 - 用户创建、更新、自身角色变更、默认角色和导入必须满足授权子集；角色创建/修改/菜单分配/停用/删除同时检查旧权限、新权限及所有关联用户。已有角色影响到管理范围外用户时拒绝，交由超级管理员处理。全局默认角色的未来分配对象未知，其维护仅限超管。
 - 两端在写事务内锁定并重新读取操作者、角色和关联用户；权限或关联写入失败整体回滚，导入的预期拒绝保持逐行结果。HTTP 写入口必须传入操作者；服务层 `None` 仅供可信离线内部调用。
 - 授权所需的用户角色、角色权限和自定义部门关联在两端均使用锁定读取；Go 通过显式 SQL 查询保持 `SELECT ... FOR UPDATE` 语义。
-- `scripts/verify_mysql_grants.py` 在独立 MySQL 8 实例内创建随机测试库，分别用两端真实写入口验证 `READ COMMITTED` / `REPEATABLE READ`。通过 `performance_schema.data_lock_waits` 确认独立连接确实等待，覆盖撤权先提交、授权先提交、旧快照下权限/角色关系/部门范围撤销，以及实际关联写入后的回滚；CI 有独立双后端门禁。这不是所有权限写入组合无死锁的证明。
-- 角色单删、批删和用户批删（含失败项重试）与更新统一先锁操作者，再锁目标对象；角色删除仍保留锁内保护和授权复核。MySQL 门禁共 56 个场景，新增普通管理员更新/删除交错、两个管理员交叉修改，以及实际标量/关联写入后触发 1213 死锁和 1205 锁超时的回滚验证。
+- `scripts/verify_mysql_grants.py` 在独立 MySQL 8 实例内创建随机测试库，用 Django 真实写入口验证 `READ COMMITTED` / `REPEATABLE READ`，共 28 项（2 种隔离级别 × 14 个场景）。通过 `performance_schema.data_lock_waits` 确认独立连接确实等待，覆盖撤权先提交、授权先提交、旧快照下权限/角色关系/部门范围撤销，以及实际关联写入后的回滚；CI 有独立 Django MySQL 8 并发门禁。Go 后端的授权边界与锁顺序由真实 PostgreSQL 16 集成测试（`go-backend/internal/integration/`）覆盖。这不是所有权限写入组合无死锁的证明。
+- 角色单删、批删和用户批删（含失败项重试）与更新统一先锁操作者，再锁目标对象；角色删除仍保留锁内保护和授权复核。MySQL 8 并发门禁覆盖 Django 的 28 项（两种隔离级别 × 14 个场景），包含普通管理员更新/删除交错、两个管理员交叉修改，以及实际标量/关联写入后触发 1213 死锁和 1205 锁超时的回滚验证。
 - 多管理员交叉修改仍可能被 InnoDB 选中一个事务中止；失败向上返回，不自动重试，也不将批量失败项计为成功。当前 Django 直接数据库错误沿用 HTTP 507，Go 服务层抛出数据库异常；本轮未统一异常 HTTP 映射或引入全局串行锁。
 - 受保护系统角色不能通过同时修改名称和编码移除保护。API 授权和敏感字段授权读取数据库有效权限，身份/菜单缓存只服务展示，不作为最终写入授权依据。
 
 **权限缓存失效：**
 - 角色权限、用户角色关系或已授权菜单/按钮发生变化后，必须清除受影响用户的权限缓存；Go 同时清除动态菜单缓存。
 - Django 通过 `SystemConfig.ready()` 注册 `m2m_changed` 和权限对象 `pre_delete` 信号；后者处理级联删除关系表时不会触发 `m2m_changed` 的场景。
-- Go 由 `RoleService` 在角色授权入口、`MenuService` 在已授权菜单更新/删除入口，通过共享的 `access_cache` helper 主动清理缓存。
+- Go 在 system 模块的角色授权/用户角色调整（`role_service.go`、`user_service.go`）与菜单写入口（`menu_service.go`）提交事务后，调用 `service.go` 的 `bumpUserVersions` / `bumpGlobalVersion`，经 `go-backend/internal/platform/auth/access_cache.go` 的 `AccessCache` 递增受影响用户版本或全局版本；旧权限/菜单缓存随版本键失效，Redis 异常时读取路径回查 PostgreSQL。
 - 前端权限与动态路由是登录时快照；变更后重新登录会重新拉取菜单和用户权限。双后端真实浏览器 smoke 会验证授权后菜单/API 可用、菜单改名后标题刷新，以及删除后菜单消失且 API 返回 403。
 
 **数据范围控制：**
@@ -664,7 +664,7 @@ CHANNEL_LAYERS = {
 
 ### 媒体与头像
 
-头像输入由两端字节一致的 `avatar_validation.py` 验证：限制上传字节、真实格式、单边尺寸、帧数和累计像素，先 `verify()` 再重新打开逐帧 `load()`；Go 解码在线程池执行，不阻塞事件循环。
+头像输入由 Django（`backend/drf_admin/utils/avatar_validation.py` + Pillow）与 Go（`go-backend/internal/platform/media/avatar.go`）分别按同一安全预算校验：限制上传字节、真实格式、单边尺寸、帧数和累计像素；Django 先 `verify()` 再重新打开逐帧 `load()`，Go 执行等价的格式、尺寸、帧数与累计像素解码预算。
 参考 [Pillow Image API](https://pillow.readthedocs.io/en/stable/reference/Image.html#PIL.Image.Image.verify)。验证通过才写文件，数据库失败时删除新文件并回滚头像标识，不删除原头像。该边界不等于普通附件深度扫描或病毒检测。
 
 ### Compose 模板

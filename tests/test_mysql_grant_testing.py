@@ -75,7 +75,6 @@ class MySQLGrantTestingTests(unittest.TestCase):
     def test_runner_only_keeps_django_mysql_gate(self):
         source = (ROOT / "scripts/verify_mysql_grants.py").read_text(encoding="utf-8")
         self.assertIn('choices=("django",)', source)
-        self.assertNotIn("fastapi", source.lower())
 
 
 if __name__ == "__main__":

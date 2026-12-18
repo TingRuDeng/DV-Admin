@@ -63,15 +63,14 @@ VITE_APP_PORT=19527 pnpm run test:e2e:smoke
 ```bash
 (cd backend && RUN_REAL_BACKEND_PLAYWRIGHT=1 .venv/bin/pytest \
   drf_admin/utils/runtime_api_contracts/test_live_http_contract.py::DjangoLiveHttpContractTestCase::test_shared_frontend_flow_over_real_django_http)
-(cd fastapi && RUN_REAL_BACKEND_PLAYWRIGHT=1 .venv/bin/pytest \
-  tests/test_live_http_contract.py::test_shared_frontend_flow_over_real_fastapi_http)
+(cd go-backend && RUN_REAL_BACKEND_PLAYWRIGHT=1 go test -tags=integration -count=1 -v ./internal/integration -run TestLiveHTTP)
 ```
 
 这两项启动隔离数据库、临时上传目录和真实 HTTP 服务，不使用开发数据库，也不拦截 API。
 共享用例覆盖代表页、用户生命周期、RBAC、文件归属、日志查询/详情/统计/删除/清理及菜单写入。
-Django 和 FastAPI 必须分别通过；Mock E2E 通过不能推导真实后端通过。
+Django 和 Go 必须分别通过；Go 用例需要可用的 PostgreSQL 16 与 Redis 环境（`DATABASE_URL`、`REDIS_URL`）。Mock E2E 通过不能推导真实后端通过。
 
-runner 默认使用 Django 前端端口 9530、FastAPI 前端端口 9531，可通过 `REAL_FRONTEND_PORT` 覆盖。
+runner 默认使用 Django 前端端口 9530、Go 前端端口 9532，可通过 `REAL_FRONTEND_PORT` 覆盖。
 端口分离不代表输出目录分离，本地建议串行运行两套真实 smoke，避免报告相互覆盖。
 
 ## 失败证据

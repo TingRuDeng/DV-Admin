@@ -42,7 +42,7 @@ from drf_admin.utils.views import AdminViewSet, AutoPermissionAPIView
 
 
 class UserSearchFilter(SearchFilter):
-    """把默认分词结果中的全角逗号拆成独立词，保持与 FastAPI 一致。"""
+    """把默认分词结果中的全角逗号拆成独立词，保持与 Go 一致。"""
 
     def get_search_terms(self, request):
         terms = super().get_search_terms(request)

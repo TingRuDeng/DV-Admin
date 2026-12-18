@@ -14,14 +14,17 @@ function hasRepoFile(relativePath: string) {
 
 describe("system config orphan governance", () => {
   it("does not ship system config frontend code before backend route and permission contract exist", () => {
-    const fastapiRoutes = readRepoFile("fastapi/app/api/v1/system/__init__.py");
+    const goOpenAPI = readRepoFile("go-backend/openapi.yaml");
+    const goPermissionSeeds = readRepoFile("go-backend/internal/db/seed.go");
     const djangoRoutes = readRepoFile("backend/drf_admin/apps/system/urls.py");
-    const permissionSeeds = readRepoFile(
-      ["fastapi", "tests", "fixtures", "permissions.py"].join("/")
-    );
+    const permissionSeeds = readRepoFile("backend/init_data.json");
     const pageStyles = readRepoFile("frontend/src/styles/pages/index.scss");
 
-    expect(fastapiRoutes).not.toContain("configs_router");
+    expect(goOpenAPI).not.toContain("/api/v1/system/configs");
+    expect(goOpenAPI).not.toContain("system:configs");
+    expect(goPermissionSeeds).not.toContain("system:configs");
+    expect(goPermissionSeeds).not.toContain("/system/config");
+    expect(goPermissionSeeds).not.toContain("system/config");
     expect(djangoRoutes).not.toContain("configs");
     expect(permissionSeeds).not.toContain("system:configs");
     expect(hasRepoFile("frontend/src/api/system/config-api.ts")).toBe(false);

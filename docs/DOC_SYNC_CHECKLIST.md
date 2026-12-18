@@ -8,7 +8,7 @@ ai_summary:
     - "docs/DOC_SYNC_CHECKLIST.md"
     - "docs/README.md"
     - "docs/ADR-0001-FRONTEND-MODERNIZATION.md"
-    - "docs/FRONTEND_OPTIMIZATION_BACKLOG.md"
+    - "docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md"
     - "AGENTS.md"
     - "scripts/validate_docs.py"
   verify_with:
@@ -34,7 +34,7 @@ ai_summary:
 - `docs/DOC_SYNC_CHECKLIST.md`
 - `docs/README.md`
 - `docs/ADR-0001-FRONTEND-MODERNIZATION.md`
-- `docs/FRONTEND_OPTIMIZATION_BACKLOG.md`
+- `docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md`
 - `AGENTS.md`
 - `scripts/validate_docs.py`
 
@@ -214,7 +214,7 @@ ai_summary:
 - [ ] 更新 `docs/ARCHITECTURE.md`
   - [ ] 同步当前技术栈与壳层/业务核心边界
   - [ ] 仅在代码合并后更新实际 Vite、Vue Router 等版本事实
-- [ ] 更新 `docs/FRONTEND_OPTIMIZATION_BACKLOG.md`
+- [ ] 更新 `docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md`
   - [ ] 记录实施阶段、状态、验收证据和继续/停止结论
   - [ ] 不另建重复 roadmap
 - [ ] 更新 `docs/README.md` 与 `docs/AI_CONTEXT.md`
@@ -273,7 +273,7 @@ ai_summary:
 | 新增/修改/删除 API | `API_ENDPOINTS.md` |
 | 新增/修改/删除模型 | `DATABASE_SCHEMA.md` |
 | 架构变更 | `ARCHITECTURE.md` |
-| 工具链主版本/前端壳层/重大前端架构 | 对应 `ADR-*.md`, `ARCHITECTURE.md`, `FRONTEND_OPTIMIZATION_BACKLOG.md`, `README.md`, `AI_CONTEXT.md` |
+| 工具链主版本/前端壳层/重大前端架构 | 对应 `ADR-*.md`, `ARCHITECTURE.md`, `archive/FRONTEND_OPTIMIZATION_BACKLOG.md`, `README.md`, `AI_CONTEXT.md` |
 | 权限变更 | `ARCHITECTURE.md` |
 | 发现陷阱 | `KNOWN_PITFALLS.md` |
 | 发现债务 | `TECH_DEBT.md` |
@@ -294,7 +294,7 @@ ai_summary:
 - [ ] 已更新 `docs/API_ENDPOINTS.md`（API 变更）
 - [ ] 已更新 `docs/DATABASE_SCHEMA.md`（模型变更）
 - [ ] 已更新 `docs/ARCHITECTURE.md`（架构变更）
-- [ ] 已更新对应 ADR 与 `docs/FRONTEND_OPTIMIZATION_BACKLOG.md`（架构决策或分阶段实施）
+- [ ] 已更新对应 ADR 与 `docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md`（架构决策或分阶段实施）
 - [ ] 已更新 `docs/KNOWN_PITFALLS.md`（发现新陷阱）
 - [ ] 已更新 `docs/TECH_DEBT.md`（发现新债务）
 - [ ] 无文档影响（原因：______）

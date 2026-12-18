@@ -41,7 +41,7 @@ USER_FILE_ROOT = "files"
 
 
 def allowed_file(filename: str) -> bool:
-    """只允许与 FastAPI 通用上传一致的扩展名。"""
+    """只允许共享文件契约定义的通用上传扩展名。"""
     return Path(filename).suffix.lower() in ALLOWED_EXTENSIONS
 
 
@@ -55,7 +55,7 @@ def secure_filename(filename: str) -> str:
 
 
 def format_file_size(size: int) -> str:
-    """生成与 FastAPI 一致的可读大小错误信息。"""
+    """生成共享契约的可读大小错误信息。"""
     display_size = float(size)
     for unit in ("B", "KB", "MB", "GB", "TB"):
         if display_size < 1024.0:

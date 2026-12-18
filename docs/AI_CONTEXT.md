@@ -62,7 +62,7 @@ ai_summary:
 - `docs/ADR-0001-FRONTEND-MODERNIZATION.md`：前端现代化的已接受决策、兼容边界、后果与停止条件。
 - `docs/ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md`：前端 Liquid Chrome 视觉系统的决策、否决效果、token 分层和玻璃写法约束。
 - `docs/ADR-0003-DOUBLE-COLUMN-LAYOUT.md`：新增双列布局的结构、移动端退化和一级菜单复用规则。
-- `docs/FRONTEND_OPTIMIZATION_BACKLOG.md`：ADR-0001 七个串行阶段、状态和验收证据的唯一跟踪入口。
+- `docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md`：ADR-0001 七个串行阶段、状态和验收证据的归档记录。
 - `docs/API_ENDPOINTS.md`：核心 API 契约、认证接口和双后端差异。
 - `docs/DATABASE_SCHEMA.md`：核心模型、表名差异和迁移边界。
 - `docs/KNOWN_PITFALLS.md`：已验证陷阱和排查路径。
@@ -71,7 +71,7 @@ ai_summary:
 ## Common Task Reading Paths
 
 - 前端页面或交互：`AGENTS.md` -> `docs/README.md` -> `docs/ARCHITECTURE.md` -> `frontend/README.md` -> 目标模块。
-- 前端现代化：`docs/ARCHITECTURE.md` -> `docs/ADR-0001-FRONTEND-MODERNIZATION.md` -> `docs/FRONTEND_OPTIMIZATION_BACKLOG.md` -> 当前实现。
+- 前端现代化：`docs/ARCHITECTURE.md` -> `docs/ADR-0001-FRONTEND-MODERNIZATION.md` -> `docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md` -> 当前实现。
 - 前端视觉（配色、玻璃、字体、动效）：`docs/ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md` -> `frontend/src/styles/README.md` -> `frontend/src/styles/tokens/` -> 目标 skin 或页面样式。
 - Django 后端：`AGENTS.md` -> `docs/README.md` -> `backend/README.md` -> `docs/API_ENDPOINTS.md` 或 `docs/DATABASE_SCHEMA.md` -> 目标代码。
 - Go 后端：`AGENTS.md` -> `docs/README.md` -> `go-backend/openapi.yaml` -> `docs/API_ENDPOINTS.md` 或 `docs/DATABASE_SCHEMA.md` -> 目标代码。

@@ -14,7 +14,7 @@ from drf_admin.apps.oauth.test_helpers import create_oauth_user
 
 
 class OAuthRefreshTokenAPITestCase(TestCase):
-    """刷新 Token 接口测试，保持 FastAPI 兼容格式"""
+    """刷新 Token 接口测试，保持共享响应契约兼容格式"""
 
     def setUp(self):
         cache.clear()

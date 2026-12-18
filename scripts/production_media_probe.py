@@ -9,22 +9,7 @@ from urllib.request import Request, urlopen
 
 
 def upload_media(backend, api, base_url, docker):
-    if backend == "fastapi":
-        seed = """
-import asyncio
-from tortoise import Tortoise
-from app.core.config import settings
-from app.core.security import create_access_token, hash_new_password
-from app.db.models.oauth import Users
-async def seed():
-    await Tortoise.init(config=settings.tortoise_orm_config)
-    user = await Users.create(username='image-smoke', password=await hash_new_password('Isolated image user passphrase'), is_superuser=True, is_active=True)
-    print(create_access_token(user.id))
-    await Tortoise.close_connections()
-asyncio.run(seed())
-"""
-    else:
-        seed = """
+    seed = """
 import os, django
 os.environ['DJANGO_SETTINGS_MODULE'] = 'drf_admin.settings'
 django.setup()

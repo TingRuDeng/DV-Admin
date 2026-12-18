@@ -3,7 +3,7 @@ from pathlib import Path
 from scripts.api_endpoint_contract_types import EndpointContract
 from scripts.api_route_coverage_validation import (
     extract_django_path_routes,
-    validate_fastapi_contract_route,
+    validate_go_contract_route,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -27,7 +27,7 @@ def test_cross_document_fact_validation_is_split_from_docs_cli():
     assert "validate_doc_facts(base)" not in entrypoint
     assert "FORBIDDEN_DOC_FACTS =" not in entrypoint
     assert "Django 当前只有文件日志中间件" in fact_validator
-    assert "FastAPI 独占日志模型" in fact_validator
+    assert "Django 与 Go 双实现" in fact_validator
 
 
 def test_api_route_coverage_validation_is_split_from_api_contract_cli():
@@ -39,20 +39,20 @@ def test_api_route_coverage_validation_is_split_from_api_contract_cli():
     assert (ROOT / "scripts/api_route_coverage_validation.py").exists()
 
 
-def test_fastapi_route_coverage_requires_exact_endpoint_path():
-    """FastAPI 覆盖校验不能只因为资源 router 已 include 就放过缺失子路由。"""
+def test_go_route_coverage_requires_exact_endpoint_path():
+    """Go 覆盖校验不能放过缺失的 openapi 操作。"""
     contract = EndpointContract(
         key="roles_menu_assign",
         method="PUT",
         path="/api/v1/system/roles/{id}/menus/",
         auth_required=True,
     )
-    routes = {"v1": "system.router", "system": 'prefix="/roles"', "fastapi_endpoints": set()}
 
-    issues = validate_fastapi_contract_route(contract, routes)
+    issues = validate_go_contract_route(contract, {})
 
     assert issues
     assert "roles_menu_assign" in issues[0]
+    assert "openapi.yaml" in issues[0]
 
 
 def test_django_ids_to_id_alias_is_limited_to_notice_routes():

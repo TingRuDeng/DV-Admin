@@ -91,7 +91,18 @@ def wait_postgres(container: str) -> None:
     deadline = time.monotonic() + 120
     while time.monotonic() < deadline:
         result = subprocess.run(
-            ["docker", "exec", container, "pg_isready", "-U", POSTGRES_USER, "-d", POSTGRES_DB],
+            [
+                "docker",
+                "exec",
+                container,
+                "pg_isready",
+                "-h",
+                "127.0.0.1",
+                "-U",
+                POSTGRES_USER,
+                "-d",
+                POSTGRES_DB,
+            ],
             capture_output=True,
             text=True,
         )
@@ -130,12 +141,13 @@ def compose_environment() -> dict[str, str]:
 
 
 def verify_compose_configuration(backend: str) -> dict:
-    variant = "django" if backend == "backend" else "go" if backend == "go" else "fastapi"
+    variant = "django" if backend == "backend" else "go"
     config = subprocess.run(
         [
             "docker",
             "compose",
-            *(["--profile", "ops"] if backend in {"backend", "go"} else []),
+            "--profile",
+            "ops",
             "-f",
             str(ROOT / "deploy/compose.production.yml"),
             "-f",
@@ -217,9 +229,6 @@ def verify_compose_configuration(backend: str) -> dict:
         assert seed["command"] == ["/app/server", "seed"]
         assert seed["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
         assert seed["depends_on"]["postgres"]["condition"] == "service_healthy"
-    else:
-        assert services["api"]["environment"]["APP_ENV"] == "production"
-        assert "tortoise" in services["migrate"]["command"]
     return services
 
 
@@ -246,8 +255,8 @@ def inspect_image(backend: str, image: str, build: bool) -> dict:
         )
     inspect = json.loads(docker("image", "inspect", image))[0]
     assert inspect["Config"]["User"] == "10001:10001"
-    package = "app.core" if backend == "fastapi" else "drf_admin.utils"
-    distribution = "dv-admin-fastapi" if backend == "fastapi" else "backend"
+    package = "drf_admin.utils"
+    distribution = "backend"
     probe = (
         "import os,sys,json,importlib.util; from importlib import metadata; "
         "assert os.getuid()==10001; assert sys.version_info[:2]==(3,11); "
@@ -395,14 +404,6 @@ def image_environment(backend: str, database_url: str, redis_container: str) -> 
             CAPTCHA_ENABLED="false",
             OIDC_ENABLED="false",
         )
-    elif backend == "fastapi":
-        common.update(
-            APP_ENV="production",
-            DEFAULT_PASSWORD="Isolated image test passphrase",
-            UPLOAD_DIR="/data/media",
-            REDIS_URL=f"redis://{redis_container}:6379/0",
-            ALLOWED_HOSTS="127.0.0.1,localhost,api",
-        )
     else:
         common.update(
             ENVIRONMENT="pro",
@@ -433,26 +434,7 @@ def verify_fail_closed_startup(backend: str, image: str) -> None:
             "SECRET_KEY",
         ),
     ]
-    if backend == "fastapi":
-        cases.extend(
-            [
-                (
-                    "APP_ENV=prod with DEBUG=True",
-                    {"APP_ENV": "prod", "DEBUG": "True"},
-                    "DEBUG",
-                ),
-                (
-                    "SQLite DATABASE_URL",
-                    {"DATABASE_URL": "sqlite:///tmp/prod.db"},
-                    "SQLite",
-                ),
-            ]
-        )
-
-    if backend == "fastapi":
-        probe_code = "from app.core.config import Settings; Settings(_env_file=None)"
-    else:
-        probe_code = "from drf_admin.settings import ENVIRONMENT; print(ENVIRONMENT)"
+    probe_code = "from drf_admin.settings import ENVIRONMENT; print(ENVIRONMENT)"
 
     for label, overrides, expected_output in cases:
         environment = {**base_environment, **overrides}
@@ -764,15 +746,6 @@ def verify(backend: str, build: bool) -> None:
         arguments = run_arguments(name, media_volume, environment)
         if backend == "go":
             migration = ["migrate"]
-        elif backend == "fastapi":
-            migration = [
-                "python",
-                "-m",
-                "tortoise",
-                "-c",
-                "app.db.migration_config.TORTOISE_ORM",
-                "migrate",
-            ]
         else:
             migration = ["python", "/app/manage.py", "migrate", "--env", "pro", "--noinput"]
         # No Redis exists yet: migration must remain an offline database-only entry point.
@@ -853,9 +826,6 @@ def verify(backend: str, build: bool) -> None:
         api_url = f"http://127.0.0.1:{port}"
         wait_status(api_url + "/health/live", 200)
         wait_status(api_url + "/health/ready", 200)
-        if backend == "fastapi":
-            _, body = read_response(api_url + "/health/ready")
-            assert b'"postgresql"' in body
 
         docker(
             "create",
@@ -973,8 +943,9 @@ def verify(backend: str, build: bool) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("backend", "fastapi", "go", "all"), default="all")
+    parser.add_argument("--backend", choices=("backend", "go", "all"), default="all")
     parser.add_argument("--skip-build", action="store_true")
     args = parser.parse_args()
-    for project in ("backend", "go") if args.backend == "all" else (args.backend,):
+    projects = ("backend", "go") if args.backend == "all" else (args.backend,)
+    for project in projects:
         verify(project, not args.skip_build)

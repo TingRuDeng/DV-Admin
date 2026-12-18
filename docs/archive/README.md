@@ -58,7 +58,7 @@ ai_summary:
 
 ## 归档文件列表
 
-当前没有仍需保留的归档文档。已被当前权威文档、任务摘要或代码事实吸收的历史执行计划和审查报告已删除。
+- [FRONTEND_OPTIMIZATION_BACKLOG.md](./FRONTEND_OPTIMIZATION_BACKLOG.md)：ADR-0001 七阶段前端现代化的历史阶段状态、验收证据与性能实测数据，2026-12-18 归档。
 
 ---
 

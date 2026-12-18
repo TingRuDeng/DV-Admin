@@ -11,7 +11,7 @@ describe("getApiErrorMessage", () => {
     expect(getApiErrorMessage({ msg: "参数错误" })).toBe("参数错误");
   });
 
-  it("supports FastAPI message field", () => {
+  it("supports Go message field", () => {
     expect(getApiErrorMessage({ message: "token expired" })).toBe("token expired");
   });
 
@@ -23,7 +23,7 @@ describe("getApiErrorMessage", () => {
     expect(getApiErrorMessage(null, "兜底错误")).toBe("兜底错误");
   });
 
-  it("normalizes FastAPI validation error details before generic message", () => {
+  it("normalizes shared validation error details before generic message", () => {
     const payload = {
       code: 42200,
       message: "请求参数验证失败",

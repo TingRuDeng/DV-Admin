@@ -27,10 +27,6 @@ from model_go_validation import (
 from model_legacy_schema_validation import validate_legacy_schema_markers
 from model_test_validation import validate_tests
 
-# 4B 清理标记：旧入口曾使用
-# from model_fastapi_validation import ...
-# 与 fastapi/app/db/django_import_config.py；当前校验全部由 model_go_validation 执行。
-
 REQUIRED_FILES = (
     "scripts/model_contracts.py",
     "scripts/model_go_validation.py",

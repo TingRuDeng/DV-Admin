@@ -1,5 +1,5 @@
 # 生产基础编排：PostgreSQL 16 + Redis + 所选后端 + 前端 Nginx。
-# 必须与 deploy/compose.django.yml、deploy/compose.go.yml 或 deploy/compose.fastapi.yml 之一组合使用。
+# 必须与 deploy/compose.django.yml 或 deploy/compose.go.yml 之一组合使用。
 services:
   postgres:
     image: postgres:16-alpine
