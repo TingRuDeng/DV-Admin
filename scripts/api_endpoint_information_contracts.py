@@ -11,13 +11,11 @@ INFORMATION_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         response_fields=("minLength", "maxLength"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/information/handler.go", ("/api/v1/information/password-policy", "information_password_policy")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/information/password-policy:", 'x-contract-key: "information_password_policy"')),
             ContractEvidence(
                 "backend/drf_admin/apps/information/urls.py",
                 ("password-policy", "PasswordPolicyAPIView"),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/information/profile.py",
-                ('@router.get("/password-policy"', "PasswordPolicy"),
             ),
             ContractEvidence(
                 "frontend/src/api/information-api.ts",
@@ -32,13 +30,11 @@ INFORMATION_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         response_fields=("id", "username", "name", "avatar", "gender"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/information/handler.go", ("/api/v1/information/profile/", "information_profile")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/information/profile/:", 'x-contract-key: "information_profile"')),
             ContractEvidence(
                 "backend/drf_admin/apps/information/urls.py",
                 ("profile/", "CentreAPIView"),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/information/profile.py",
-                ('@router.get("/profile/"', "UserProfile"),
             ),
             ContractEvidence(
                 "frontend/src/api/information-api.ts",
@@ -54,13 +50,11 @@ INFORMATION_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("name", "email", "mobile", "gender"),
         response_fields=("id", "username", "name"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/information/handler.go", ("/api/v1/information/profile/", "information_profile_update")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/information/profile/:", 'x-contract-key: "information_profile_update"')),
             ContractEvidence(
                 "backend/drf_admin/apps/information/views/centre.py",
                 ("class CentreAPIView", "def put"),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/information/profile.py",
-                ('@router.put("/profile/"', "UpdateProfile"),
             ),
             ContractEvidence(
                 "frontend/src/api/information-api.ts",
@@ -75,13 +69,11 @@ INFORMATION_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         request_fields=("oldPassword", "newPassword", "confirmPassword"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/information/handler.go", ("/api/v1/information/password", "information_password")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/information/password:", 'x-contract-key: "information_password"')),
             ContractEvidence(
                 "backend/drf_admin/apps/information/urls.py",
                 ("password", "ChangePasswordAPIView"),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/information/profile.py",
-                ('@router.put("/password"', "ChangePassword"),
             ),
             ContractEvidence(
                 "frontend/src/api/information-api.ts",
@@ -97,13 +89,11 @@ INFORMATION_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("file",),
         response_fields=("avatar", "url"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/information/handler.go", ("/api/v1/information/change-avatar/", "information_avatar")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/information/change-avatar/:", 'x-contract-key: "information_avatar"')),
             ContractEvidence(
                 "backend/drf_admin/apps/information/views/centre.py",
                 ("class ChangeAvatarAPIView", 'request.data.get("file")'),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/information/profile.py",
-                ('@router.post("/change-avatar/"', "file: UploadFile"),
             ),
             ContractEvidence(
                 "frontend/src/api/information-api.ts",

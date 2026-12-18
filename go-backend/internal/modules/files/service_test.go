@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
+	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/media"
 	"github.com/go-chi/chi/v5"
 )
@@ -51,11 +52,12 @@ func (staticAuthenticator) Authenticate(context.Context, string) (auth.AuthConte
 	}, nil
 }
 
-func TestUploadReturnsSameOriginRelativeURLAndIgnoresHost(t *testing.T) {
+func TestUploadReturnsAbsoluteURLForAllowedHostAndRejectsForgedHost(t *testing.T) {
 	root := t.TempDir()
 	service := NewService(ServiceConfig{MediaRoot: root, MaxUploadSize: 1024})
 	router := chi.NewRouter()
-	NewHandler(service, staticAuthenticator{}).RegisterRoutes(router)
+	router.Use(httpapi.AllowedHosts([]string{"internal"}))
+	NewHandler(service, staticAuthenticator{}).RegisterRoutes(httpapi.NewRouteRegistry(router))
 	var buffer bytes.Buffer
 	writer := multipart.NewWriter(&buffer)
 	part, err := writer.CreateFormFile("file", "contract.txt")
@@ -71,7 +73,7 @@ func TestUploadReturnsSameOriginRelativeURLAndIgnoresHost(t *testing.T) {
 	request := httptest.NewRequest(http.MethodPost, "http://internal/api/v1/files/", &buffer)
 	request.Header.Set("Content-Type", writer.FormDataContentType())
 	request.Header.Set("Authorization", "Bearer token")
-	request.Host = "evil.example"
+	request.Host = "internal"
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
 	if recorder.Code != http.StatusOK {
@@ -85,10 +87,114 @@ func TestUploadReturnsSameOriginRelativeURLAndIgnoresHost(t *testing.T) {
 		t.Fatalf("decode upload response: %v", err)
 	}
 	path, _ := payload.Data["path"].(string)
-	if path == "" || payload.Data["url"] != "/media/"+path {
+	if path == "" || payload.Data["url"] != "http://internal/media/"+path {
 		t.Fatalf("unexpected upload url: %#v", payload.Data)
 	}
-	if strings.Contains(recorder.Body.String(), "evil.example") {
-		t.Fatalf("upload response leaked Host header: %s", recorder.Body.String())
+	forgedRequest := httptest.NewRequest(http.MethodPost, "http://evil.example/api/v1/files/", &buffer)
+	forgedRequest.Header.Set("Content-Type", writer.FormDataContentType())
+	forgedRequest.Header.Set("Authorization", "Bearer token")
+	forgedRequest.Host = "evil.example"
+	forgedRecorder := httptest.NewRecorder()
+	router.ServeHTTP(forgedRecorder, forgedRequest)
+	if forgedRecorder.Code != http.StatusBadRequest {
+		t.Fatalf("forged upload Host status = %d body=%s", forgedRecorder.Code, forgedRecorder.Body.String())
+	}
+}
+
+func TestUploadAbsoluteMediaURLSchemeFollowsTrustedProxyProto(t *testing.T) {
+	cases := []struct {
+		name           string
+		trustedProxies string
+		remoteAddr     string
+		forwardedProto string
+		wantPrefix     string
+	}{
+		{
+			name:           "trusted proxy https",
+			trustedProxies: "10.0.0.0/8",
+			remoteAddr:     "10.1.2.3:5555",
+			forwardedProto: "https",
+			wantPrefix:     "https://internal/media/",
+		},
+		{
+			name:           "trusted proxy multiple values",
+			trustedProxies: "10.0.0.0/8",
+			remoteAddr:     "10.1.2.3:5555",
+			forwardedProto: "https, http",
+			wantPrefix:     "https://internal/media/",
+		},
+		{
+			name:           "trusted proxy http",
+			trustedProxies: "10.0.0.0/8",
+			remoteAddr:     "10.1.2.3:5555",
+			forwardedProto: "http",
+			wantPrefix:     "http://internal/media/",
+		},
+		{
+			name:           "untrusted proxy ignores https",
+			trustedProxies: "10.0.0.0/8",
+			remoteAddr:     "203.0.113.5:5555",
+			forwardedProto: "https",
+			wantPrefix:     "http://internal/media/",
+		},
+		{
+			name:           "unconfigured trusted proxies ignores https",
+			trustedProxies: "",
+			remoteAddr:     "10.1.2.3:5555",
+			forwardedProto: "https",
+			wantPrefix:     "http://internal/media/",
+		},
+		{
+			name:           "invalid forwarded proto falls back to http",
+			trustedProxies: "10.0.0.0/8",
+			remoteAddr:     "10.1.2.3:5555",
+			forwardedProto: "javascript",
+			wantPrefix:     "http://internal/media/",
+		},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			root := t.TempDir()
+			service := NewService(ServiceConfig{MediaRoot: root, MaxUploadSize: 1024})
+			router := chi.NewRouter()
+			router.Use(httpapi.AllowedHosts([]string{"internal"}))
+			NewHandler(service, staticAuthenticator{}).
+				WithTrustedProxyIPs(testCase.trustedProxies).
+				RegisterRoutes(httpapi.NewRouteRegistry(router))
+
+			var buffer bytes.Buffer
+			writer := multipart.NewWriter(&buffer)
+			part, err := writer.CreateFormFile("file", "scheme.txt")
+			if err != nil {
+				t.Fatalf("CreateFormFile() error = %v", err)
+			}
+			if _, err := part.Write([]byte("scheme content")); err != nil {
+				t.Fatalf("write part: %v", err)
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatalf("close multipart: %v", err)
+			}
+			request := httptest.NewRequest(http.MethodPost, "http://internal/api/v1/files/", &buffer)
+			request.Header.Set("Content-Type", writer.FormDataContentType())
+			request.Header.Set("Authorization", "Bearer token")
+			request.Header.Set("X-Forwarded-Proto", testCase.forwardedProto)
+			request.Host = "internal"
+			request.RemoteAddr = testCase.remoteAddr
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, request)
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("upload status = %d body=%s", recorder.Code, recorder.Body.String())
+			}
+			var payload struct {
+				Data map[string]any `json:"data"`
+			}
+			if err := json.Unmarshal(recorder.Body.Bytes(), &payload); err != nil {
+				t.Fatalf("decode upload response: %v", err)
+			}
+			path, _ := payload.Data["path"].(string)
+			if path == "" || payload.Data["url"] != testCase.wantPrefix+path {
+				t.Fatalf("upload url = %#v, want prefix %q", payload.Data, testCase.wantPrefix)
+			}
+		})
 	}
 }

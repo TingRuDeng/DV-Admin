@@ -25,6 +25,7 @@ func productionEnv(overrides map[string]string) map[string]string {
 		"REDIS_URL":            "redis://redis:6379/0",
 		"SECRET_KEY":           testStrongSecretKey,
 		"DEFAULT_PASSWORD":     testDefaultPassword,
+		"ALLOWED_HOSTS":        "localhost,127.0.0.1,api",
 		"JWT_ALGORITHM":        "HS256",
 		"CORS_ALLOWED_ORIGINS": "https://admin.example.com",
 		"PASSWORD_MIN_LENGTH":  "15",
@@ -76,6 +77,11 @@ func TestLoadDevelopmentDefaults(t *testing.T) {
 		first.CORSAllowedOrigins[0] != "http://localhost:9527" ||
 		first.CORSAllowedOrigins[1] != "http://127.0.0.1:9527" {
 		t.Fatalf("unexpected CORS defaults: %#v", first.CORSAllowedOrigins)
+	}
+	if len(first.AllowedHosts) != 2 ||
+		first.AllowedHosts[0] != "localhost" ||
+		first.AllowedHosts[1] != "127.0.0.1" {
+		t.Fatalf("unexpected ALLOWED_HOSTS defaults: %#v", first.AllowedHosts)
 	}
 	second, err := LoadFromLookup(mapLookup(map[string]string{}))
 	if err != nil {
@@ -195,6 +201,45 @@ func TestUploadSizeAndMediaRootConfiguration(t *testing.T) {
 	}
 }
 
+func TestAllowedHostsConfiguration(t *testing.T) {
+	development, err := LoadFromLookup(mapLookup(map[string]string{}))
+	if err != nil {
+		t.Fatalf("development defaults error = %v", err)
+	}
+	if len(development.AllowedHosts) != 2 ||
+		development.AllowedHosts[0] != "localhost" ||
+		development.AllowedHosts[1] != "127.0.0.1" {
+		t.Fatalf("unexpected development ALLOWED_HOSTS: %#v", development.AllowedHosts)
+	}
+	configured, err := LoadFromLookup(mapLookup(map[string]string{
+		"APP_ENV":       "test",
+		"SECRET_KEY":    "test-explicit-secret-key-0123456789",
+		"ALLOWED_HOSTS": " localhost, API.Example.COM, localhost ",
+	}))
+	if err != nil {
+		t.Fatalf("configured test ALLOWED_HOSTS error = %v", err)
+	}
+	if len(configured.AllowedHosts) != 2 ||
+		configured.AllowedHosts[0] != "localhost" ||
+		configured.AllowedHosts[1] != "api.example.com" {
+		t.Fatalf("unexpected normalized ALLOWED_HOSTS: %#v", configured.AllowedHosts)
+	}
+	for _, invalid := range []string{"https://example.com", "bad host", "a/b", ","} {
+		if _, err := LoadFromLookup(mapLookup(map[string]string{"ALLOWED_HOSTS": invalid})); err == nil {
+			t.Fatalf("ALLOWED_HOSTS=%q must be rejected", invalid)
+		}
+	}
+	production, err := LoadFromLookup(mapLookup(productionEnv(map[string]string{
+		"ALLOWED_HOSTS": "admin.example.com, ::1",
+	})))
+	if err != nil {
+		t.Fatalf("valid production ALLOWED_HOSTS error = %v", err)
+	}
+	if len(production.AllowedHosts) != 2 || production.AllowedHosts[1] != "::1" {
+		t.Fatalf("unexpected production ALLOWED_HOSTS: %#v", production.AllowedHosts)
+	}
+}
+
 func TestLoadMigrateOnlyRequiresDatabaseURL(t *testing.T) {
 	cfg, err := LoadMigrateFrom(mapLookup(map[string]string{
 		"APP_ENV":      "production",
@@ -264,6 +309,12 @@ func TestProductionFailClosedMatrix(t *testing.T) {
 		{"http redis", map[string]string{"REDIS_URL": "http://redis:6379/0"}},
 		{"wildcard cors", map[string]string{"CORS_ALLOWED_ORIGINS": "*"}},
 		{"partial wildcard cors", map[string]string{"CORS_ALLOWED_ORIGINS": "https://*.example.com"}},
+		{"missing allowed hosts", map[string]string{"ALLOWED_HOSTS": "<delete>"}},
+		{"empty allowed hosts", map[string]string{"ALLOWED_HOSTS": ""}},
+		{"blank allowed hosts", map[string]string{"ALLOWED_HOSTS": "   "}},
+		{"wildcard allowed hosts", map[string]string{"ALLOWED_HOSTS": "*"}},
+		{"partial wildcard allowed hosts", map[string]string{"ALLOWED_HOSTS": "localhost,*.example.com"}},
+		{"invalid allowed host", map[string]string{"ALLOWED_HOSTS": "https://admin.example.com"}},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {

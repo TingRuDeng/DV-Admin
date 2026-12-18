@@ -12,7 +12,6 @@ import (
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/media"
-	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
@@ -40,13 +39,14 @@ func (h *Handler) middlewares() []func(http.Handler) http.Handler {
 	return middlewares
 }
 
-func (h *Handler) RegisterRoutes(router chi.Router) {
-	router.With(h.middlewares()...).Get("/api/v1/information/password-policy", h.getPasswordPolicy)
-	router.With(h.middlewares()...).Get("/api/v1/information/profile/", h.getProfile)
-	router.With(h.middlewares()...).Put("/api/v1/information/profile/", h.updateProfile)
-	router.With(h.middlewares()...).Put("/api/v1/information/password", h.changePassword)
-	router.With(h.middlewares()...).Put("/api/v1/information/password/", h.changePassword)
-	router.With(h.middlewares()...).Post("/api/v1/information/change-avatar/", h.changeAvatar)
+func (h *Handler) RegisterRoutes(routes *httpapi.RouteRegistry) {
+	middlewares := h.middlewares()
+	routes.Get("/api/v1/information/password-policy", "getPasswordPolicy", "information_password_policy", true, "", h.getPasswordPolicy, middlewares...)
+	routes.Get("/api/v1/information/profile/", "getProfile", "information_profile", true, "", h.getProfile, middlewares...)
+	routes.Put("/api/v1/information/profile/", "updateProfile", "information_profile_update", true, "", h.updateProfile, middlewares...)
+	routes.Put("/api/v1/information/password", "changePassword", "information_password", true, "", h.changePassword, middlewares...)
+	routes.Put("/api/v1/information/password/", "changePasswordAlias", "", true, "", h.changePassword, middlewares...)
+	routes.Post("/api/v1/information/change-avatar/", "changeAvatar", "information_avatar", true, "", h.changeAvatar, middlewares...)
 }
 
 func decodeJSON(writer http.ResponseWriter, request *http.Request, destination any) error {

@@ -50,27 +50,60 @@ class ProductionImageContracts(unittest.TestCase):
         self.assertIn("GUNICORN_WORKERS=2", env_example)
         self.assertIn("GUNICORN_THREADS=4", env_example)
 
-    def test_images_install_the_same_frozen_noneditable_runtime(self):
+    def test_images_pin_runtime_digests_and_go_static_production_image(self):
         versions = json.loads((ROOT / "deploy/runtime-versions.json").read_text())
         workflow = (ROOT / ".github/workflows/quality-gates.yml").read_text()
         self.assertIn(f'UV_VERSION: "{versions["uv_version"]}"', workflow)
-        for backend in ("backend", "fastapi"):
-            with self.subTest(backend=backend):
-                dockerfile = (ROOT / backend / "docker/Dockerfile").read_text()
-                self.assertIn(versions["python_image"], dockerfile)
-                self.assertIn(versions["uv_image"], dockerfile)
-                self.assertIn("uv.lock", dockerfile)
-                self.assertIn("README.md", dockerfile)
-                self.assertIn("uv sync --frozen --no-dev --no-editable", dockerfile)
-                self.assertNotIn("pip install", dockerfile)
-                self.assertIn("USER 10001:10001", dockerfile)
-                self.assertIn("/health/ready", dockerfile)
-                ignore = (ROOT / backend / ".dockerignore").read_text()
-                self.assertIn(".env*", ignore)
-                self.assertIn(".venv", ignore)
-        fastapi_dockerfile = (ROOT / "fastapi/docker/Dockerfile").read_text()
-        self.assertIn("apt-get install -y --no-install-recommends gcc libc6-dev", fastapi_dockerfile)
-        self.assertIn('"asyncmy>=0.2.0"', (ROOT / "fastapi/pyproject.toml").read_text())
+        self.assertEqual(versions["go_version"], "1.24")
+        self.assertRegex(versions["go_builder_image"], r"^golang:1\.24-.*@sha256:[0-9a-f]{64}$")
+        self.assertRegex(
+            versions["go_runtime_image"],
+            r"^gcr\.io/distroless/static-debian12:nonroot@sha256:[0-9a-f]{64}$",
+        )
+        self.assertIn(versions["go_version"], workflow)
+        self.assertRegex(workflow, r"golangci-lint[^\n]*v2")
+
+        backend_dockerfile = (ROOT / "backend/docker/Dockerfile").read_text()
+        self.assertIn(versions["python_image"], backend_dockerfile)
+        self.assertIn(versions["uv_image"], backend_dockerfile)
+        self.assertIn("uv.lock", backend_dockerfile)
+        self.assertIn("README.md", backend_dockerfile)
+        self.assertIn("uv sync --frozen --no-dev --no-editable", backend_dockerfile)
+        self.assertNotIn("pip install", backend_dockerfile)
+        self.assertIn("USER 10001:10001", backend_dockerfile)
+        self.assertIn("/health/ready", backend_dockerfile)
+        ignore = (ROOT / "backend/.dockerignore").read_text()
+        self.assertIn(".env*", ignore)
+        self.assertIn(".venv", ignore)
+
+        go_dockerfile = (ROOT / "go-backend/Dockerfile").read_text()
+        self.assertIn(versions["go_builder_image"], go_dockerfile)
+        self.assertIn(versions["go_runtime_image"], go_dockerfile)
+        self.assertIn(
+            'CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server',
+            go_dockerfile,
+        )
+        self.assertIn("COPY --from=builder /out/server /app/server", go_dockerfile)
+        self.assertIn("USER 10001:10001", go_dockerfile)
+        self.assertIn("EXPOSE 8000", go_dockerfile)
+        self.assertIn('CMD ["/app/server", "healthcheck"]', go_dockerfile)
+        self.assertNotIn("apt-get", go_dockerfile)
+        self.assertNotIn("pip install", go_dockerfile)
+        go_ignore = (ROOT / "go-backend/.dockerignore").read_text()
+        self.assertIn(".env*", go_ignore)
+
+        compose = (ROOT / "deploy/compose.go.yml").read_text()
+        for snippet in (
+            "APP_ENV: production",
+            "MEDIA_ROOT: /data/media",
+            "ALLOWED_HOSTS",
+            'command: ["/app/server", "serve"]',
+            'command: ["/app/server", "migrate"]',
+            'command: ["/app/server", "seed"]',
+            'profiles: ["ops"]',
+            'restart: "no"',
+        ):
+            self.assertIn(snippet, compose)
 
     def test_deploy_examples_and_compose_passwords_reject_unsafe_defaults(self):
         """部署示例指向真实 env 文件，本地模板密码满足共享边界且非旧占位值。"""
@@ -80,7 +113,7 @@ class ProductionImageContracts(unittest.TestCase):
 
         for relative_path, password_key in (
             ("deploy/env/django.compose.env", "DEFAULT_PWD"),
-            ("deploy/env/fastapi.compose.env", "DEFAULT_PASSWORD"),
+            ("deploy/env/go.compose.env", "DEFAULT_PASSWORD"),
         ):
             with self.subTest(file=relative_path):
                 values = read_environment(ROOT / relative_path)
@@ -92,9 +125,23 @@ class ProductionImageContracts(unittest.TestCase):
                 self.assertNotEqual(values[password_key], "ChangeMe!2026")
                 self.assertGreaterEqual(len(values[password_key]), minimum)
 
+        go_env_text = (ROOT / "deploy/env/go.compose.env").read_text()
+        self.assertNotIn("mysql://", go_env_text)
+        self.assertNotIn("replace-with-", go_env_text)
+        self.assertIn("migrate", go_env_text)
+        self.assertIn("seed", go_env_text)
+        self.assertIn("serve", go_env_text)
+        self.assertIn("deploy/.env", go_env_text)
+
         verify_script = (ROOT / "scripts/verify_production_images.py").read_text()
         self.assertIn("def verify_fail_closed_startup(", verify_script)
         self.assertIn("verify_fail_closed_startup(backend, image)", verify_script)
+        self.assertIn("def verify_go_fail_closed_startup(", verify_script)
+        self.assertIn("def inspect_go_image(", verify_script)
         self.assertRegex(verify_script, r'"--entrypoint",\s*"python"')
         self.assertIn("expected_output in combined_output", verify_script)
         self.assertIn('docker("rm", "-f", container_name, check=False)', verify_script)
+
+
+if __name__ == "__main__":
+    unittest.main()

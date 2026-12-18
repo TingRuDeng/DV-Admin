@@ -15,7 +15,7 @@ describe("API envelope contract compatibility", () => {
     expect(response.data).toEqual({ id: 1 });
   });
 
-  it("keeps FastAPI success envelope compatible with frontend code/data reads", () => {
+  it("keeps Go success envelope compatible with frontend code/data reads", () => {
     const response = {
       code: ApiCodeEnum.SUCCESS,
       message: "success",
@@ -26,7 +26,7 @@ describe("API envelope contract compatibility", () => {
     expect(response.data).toEqual({ id: 1 });
   });
 
-  it("normalizes Django and FastAPI error messages at frontend boundary", () => {
+  it("normalizes Django and Go error messages at frontend boundary", () => {
     expect(getApiErrorMessage({ errors: "账号已禁用", msg: "请求失败" })).toBe("账号已禁用");
     expect(getApiErrorMessage({ message: "token expired" })).toBe("token expired");
   });
@@ -37,14 +37,14 @@ describe("API envelope contract compatibility", () => {
       msg: "请求失败",
       errors: { detail: "权限不足" },
     });
-    const fastapiError = normalizeApiErrorEnvelope({
+    const goError = normalizeApiErrorEnvelope({
       code: 42200,
       message: "请求参数验证失败",
       data: { errors: [{ message: "用户名不能为空" }] },
     });
 
     expect(djangoError).toMatchObject({ code: 40000, message: "权限不足" });
-    expect(fastapiError).toMatchObject({ code: 42200, message: "用户名不能为空" });
+    expect(goError).toMatchObject({ code: 42200, message: "用户名不能为空" });
   });
 
   it("keeps token refresh codes distinct from general business errors", () => {

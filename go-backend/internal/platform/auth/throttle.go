@@ -163,6 +163,19 @@ func TrustedClientIP(peer, forwarded, trustedProxies string) string {
 	return address.String()
 }
 
+// IsTrustedProxy 判断连接对端是否命中受信代理 IP/CIDR 列表。
+func IsTrustedProxy(peerAddr, trustedProxyIPs string) bool {
+	address := parseIP(peerAddr)
+	if address == nil {
+		return false
+	}
+	networks := parseTrustedNetworks(trustedProxyIPs)
+	if len(networks) == 0 {
+		return false
+	}
+	return ipInNetworks(address, networks)
+}
+
 func parseIP(value string) net.IP {
 	trimmed := strings.TrimSpace(value)
 	if trimmed == "" {

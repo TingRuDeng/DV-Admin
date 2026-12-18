@@ -77,9 +77,29 @@ func ValidateProductionConfig(cfg *Config) error {
 	if err := ValidateProductionMediaRoot(cfg.MediaRoot); err != nil {
 		return err
 	}
+	if err := ValidateProductionAllowedHosts(cfg.AllowedHosts); err != nil {
+		return err
+	}
 	if cfg.OIDCEnabled {
 		if err := ValidateOIDCEnabledConfig(cfg, true); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// ValidateProductionAllowedHosts 要求生产环境显式配置主机白名单且禁止通配符。
+func ValidateProductionAllowedHosts(hosts []string) error {
+	if len(hosts) == 0 {
+		return errors.New("生产环境必须设置 ALLOWED_HOSTS")
+	}
+	for _, host := range hosts {
+		trimmed := strings.TrimSpace(host)
+		if trimmed == "" {
+			return errors.New("生产环境 ALLOWED_HOSTS 不能包含空主机")
+		}
+		if strings.Contains(trimmed, "*") {
+			return errors.New("生产环境 ALLOWED_HOSTS 不能包含通配符 *")
 		}
 	}
 	return nil

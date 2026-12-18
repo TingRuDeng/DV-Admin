@@ -23,7 +23,7 @@ type RouteNode struct {
 	Children    []*RouteNode
 }
 
-// BuildRouteTree 按权限记录构建稳定排序的树，缺失父节点的节点按 FastAPI 语义跳过。
+// BuildRouteTree 按权限记录构建稳定排序的树，缺失父节点的节点会被跳过。
 func BuildRouteTree(records []PermissionRecord) []*RouteNode {
 	nodesByID := make(map[int32]*RouteNode, len(records))
 	ordered := make([]*RouteNode, 0, len(records))

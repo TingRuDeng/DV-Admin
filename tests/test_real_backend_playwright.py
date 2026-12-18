@@ -6,6 +6,7 @@ import os
 import signal
 import subprocess
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts.real_backend_playwright import (
@@ -31,6 +32,8 @@ RUNNER_ARGS = {
     "lifecycle_dept_name": "department",
 }
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 class RealBackendPlaywrightRunnerTests(unittest.TestCase):
     @patch.dict(os.environ, {}, clear=True)
@@ -49,20 +52,6 @@ class RealBackendPlaywrightRunnerTests(unittest.TestCase):
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("scripts.real_backend_playwright.subprocess.Popen")
-    def test_uses_a_different_default_port_for_fastapi(self, popen):
-        process = popen.return_value
-        process.wait.return_value = 0
-
-        run_real_backend_playwright(**{**RUNNER_ARGS, "backend_name": "FastAPI"})
-
-        self.assertEqual(
-            popen.call_args.args[0],
-            ["pnpm", "run", "test:e2e:real-backend"],
-        )
-        self.assertEqual(popen.call_args.kwargs["env"]["REAL_FRONTEND_PORT"], "9531")
-
-    @patch.dict(os.environ, {}, clear=True)
-    @patch("scripts.real_backend_playwright.subprocess.Popen")
     def test_uses_a_different_default_port_for_go(self, popen):
         process = popen.return_value
         process.wait.return_value = 0
@@ -71,15 +60,7 @@ class RealBackendPlaywrightRunnerTests(unittest.TestCase):
 
         self.assertEqual(
             popen.call_args.args[0],
-            [
-                "pnpm",
-                "exec",
-                "playwright",
-                "test",
-                "--config",
-                "playwright.real-backend.config.ts",
-                "e2e/go-phase1-auth-smoke.spec.ts",
-            ],
+            ["pnpm", "run", "test:e2e:real-backend"],
         )
         self.assertEqual(popen.call_args.kwargs["env"]["REAL_FRONTEND_PORT"], "9532")
 
@@ -89,23 +70,22 @@ class RealBackendPlaywrightRunnerTests(unittest.TestCase):
             ["pnpm", "run", "test:e2e:real-backend"],
         )
         self.assertEqual(
-            _playwright_command("FastAPI"),
-            ["pnpm", "run", "test:e2e:real-backend"],
-        )
-        self.assertEqual(
             _playwright_command("Go"),
-            [
-                "pnpm",
-                "exec",
-                "playwright",
-                "test",
-                "--config",
-                "playwright.real-backend.config.ts",
-                "e2e/go-phase1-auth-smoke.spec.ts",
-            ],
+            ["pnpm", "run", "test:e2e:real-backend"],
         )
         with self.assertRaises(ValueError):
             _playwright_command("Unknown")
+
+    def test_go_uses_shared_full_real_backend_spec(self):
+        self.assertFalse(
+            (ROOT / "frontend/e2e/go-phase1-auth-smoke.spec.ts").exists()
+        )
+        spec = (
+            ROOT / "frontend/e2e/real-backend-smoke.spec.ts"
+        ).read_text(encoding="utf-8")
+        self.assertIn("REAL_BACKEND_NAME", spec)
+        self.assertIn("同一用户文件重复导入只创建一次并显示跳过结果", spec)
+        self.assertIn("菜单创建、编辑、授权和删除同步动态路由", spec)
 
     @patch.dict(os.environ, {}, clear=True)
     @patch("scripts.real_backend_playwright.os.killpg")

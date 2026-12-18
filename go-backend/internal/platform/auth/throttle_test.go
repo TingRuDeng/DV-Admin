@@ -63,3 +63,26 @@ func TestTrustedClientIP(t *testing.T) {
 		t.Fatalf("IPv6 trusted proxy result = %q", got)
 	}
 }
+
+func TestIsTrustedProxy(t *testing.T) {
+	cases := []struct {
+		name    string
+		peer    string
+		trusted string
+		want    bool
+	}{
+		{"CIDR match with port", "10.1.2.3:4567", "10.0.0.0/8", true},
+		{"bare IP match", "192.168.1.10", "10.0.0.0/8, 192.168.1.10", true},
+		{"untrusted peer", "203.0.113.5:4567", "10.0.0.0/8", false},
+		{"empty trusted list", "127.0.0.1:4567", "", false},
+		{"invalid peer", "not-an-ip", "10.0.0.0/8", false},
+		{"IPv6 CIDR match", "[::1]:4567", "::1/128", true},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			if got := IsTrustedProxy(testCase.peer, testCase.trusted); got != testCase.want {
+				t.Fatalf("IsTrustedProxy(%q, %q) = %v, want %v", testCase.peer, testCase.trusted, got, testCase.want)
+			}
+		})
+	}
+}

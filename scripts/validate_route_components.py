@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,21 +43,29 @@ def read_python_assignment(path: Path, assignment_name: str):
     raise ValueError(f"{path} 缺少 {assignment_name}")
 
 
-def collect_fastapi_menu_specs(repo_root: Path) -> list[RouteComponentRef]:
-    """收集 FastAPI 测试权限树中会绑定到角色的菜单组件。"""
-    path = repo_root / "fastapi" / "tests" / "fixtures" / "permissions.py"
-    specs = read_python_assignment(path, "MENU_SPECS")
-    return [
-        RouteComponentRef(str(path.relative_to(repo_root)), spec[0], spec[MENU_SPEC_COMPONENT_INDEX])
-        for spec in specs
-    ]
-
-
-def collect_golden_fixture_routes(repo_root: Path) -> list[RouteComponentRef]:
-    """收集 golden fixture 中角色可访问的菜单组件。"""
-    path = repo_root / "fastapi" / "tests" / "test_import_django_data_golden.py"
-    rows = read_python_assignment(path, "GOLDEN_FIXTURE_ROWS")
-    return collect_role_bound_permission_components(repo_root, path, rows)
+def collect_go_seed_routes(repo_root: Path) -> list[RouteComponentRef]:
+    """收集 Go seedPermissions 中声明的默认动态路由菜单组件。"""
+    path = repo_root / "go-backend" / "internal" / "db" / "seed.go"
+    text = path.read_text(encoding="utf-8")
+    refs: list[RouteComponentRef] = []
+    for index, match in enumerate(
+        re.finditer(
+            r'key:\s*"([^"]+)"[^{}]*?component:\s*component\("([^"]+)"\)',
+            text,
+            re.S,
+        ),
+        start=1,
+    ):
+        refs.append(
+            RouteComponentRef(
+                str(path.relative_to(repo_root)),
+                match.group(1),
+                match.group(2),
+            )
+        )
+    if not refs:
+        raise ValueError(f"{path} 缺少 seedPermissions 组件声明")
+    return refs
 
 
 def collect_backend_init_routes(repo_root: Path) -> list[RouteComponentRef]:
@@ -113,8 +122,7 @@ def main(argv: list[str]) -> int:
     repo_root = Path(argv[1]).resolve() if len(argv) > 1 else Path.cwd()
     view_components = collect_view_components(repo_root)
     refs = [
-        *collect_fastapi_menu_specs(repo_root),
-        *collect_golden_fixture_routes(repo_root),
+        *collect_go_seed_routes(repo_root),
         *collect_backend_init_routes(repo_root),
     ]
     errors = validate_refs(refs, view_components)

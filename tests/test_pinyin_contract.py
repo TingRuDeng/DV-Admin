@@ -1,4 +1,4 @@
-"""双后端姓名拼音模块必须逐字节一致，并共享同一组黄金样例。"""
+"""Django 与 Go 姓名拼音模块共享同一组黄金样例与边界。"""
 from __future__ import annotations
 
 import json
@@ -8,11 +8,11 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FASTAPI_COPY = ROOT / "fastapi/app/services/system/pinyin.py"
 DJANGO_COPY = ROOT / "backend/drf_admin/apps/system/services/pinyin.py"
+GO_COPY = ROOT / "go-backend/internal/modules/system/pinyin.go"
 INTERPRETERS = (
     ROOT / "backend/.venv/bin/python",
-    ROOT / "fastapi/.venv/bin/python",
+    Path(sys.executable),
 )
 
 GOLDEN_SCRIPT = """
@@ -47,34 +47,70 @@ def _golden_results() -> dict[str, list[str]] | None:
 
 
 class PinyinContractTests(unittest.TestCase):
-    def test_backend_pinyin_copies_match_bytes(self):
-        self.assertEqual(FASTAPI_COPY.read_bytes(), DJANGO_COPY.read_bytes())
+    def test_go_pinyin_contract_evidence_and_golden_tests_pass(self):
+        source = GO_COPY.read_text(encoding="utf-8")
+        for snippet in (
+            "maxReadingsPerChar          = 3",
+            "maxPinyinVariants           = 8",
+            "namePinyinMaxLength         = 255",
+            "namePinyinInitialsMaxLength = 128",
+            '"单于": {"chan", "yu"}',
+            "func BuildUserPinyin(name string) (string, string)",
+        ):
+            self.assertIn(snippet, source)
+        django_source = DJANGO_COPY.read_text(encoding="utf-8")
+        for snippet in ('"单于": ("chan", "yu")', "MAX_VARIANTS = 8", "NAME_PINYIN_MAX_LENGTH = 255"):
+            self.assertIn(snippet, django_source)
+        result = subprocess.run(
+            [
+                "go",
+                "test",
+                "./internal/modules/system",
+                "-run",
+                "^TestBuildUserPinyin",
+                "-count=1",
+            ],
+            cwd=ROOT / "go-backend",
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        self.assertEqual(
+            result.returncode,
+            0,
+            msg=f"Go 拼音测试失败:\n{result.stdout}\n{result.stderr}",
+        )
 
     def test_golden_samples_are_stable(self):
         results = _golden_results()
-        if results is None:
-            self.skipTest("未找到安装 pypinyin 的项目虚拟环境")
+        if results is not None:
+            pinyin, initials = results["单伟"]
+            self.assertEqual(pinyin.split(" ")[0], "shanwei")
+            self.assertIn("danwei", pinyin.split(" "))
+            self.assertEqual(initials.split(" ")[0], "sw")
+            self.assertIn("dw", initials.split(" "))
 
-        pinyin, initials = results["单伟"]
-        self.assertEqual(pinyin.split(" ")[0], "shanwei")
-        self.assertIn("danwei", pinyin.split(" "))
-        self.assertEqual(initials.split(" ")[0], "sw")
-        self.assertIn("dw", initials.split(" "))
+            pinyin, initials = results["单于"]
+            self.assertEqual(pinyin.split(" ")[0], "chanyu")
+            self.assertEqual(initials.split(" ")[0], "cy")
 
-        pinyin, initials = results["单于"]
-        self.assertEqual(pinyin.split(" ")[0], "chanyu")
-        self.assertEqual(initials.split(" ")[0], "cy")
+            self.assertEqual(tuple(results["John Doe"]), ("johndoe", "jd"))
+            self.assertEqual(tuple(results[""]), ("", ""))
+            self.assertEqual(tuple(results["   "]), ("", ""))
 
-        self.assertEqual(tuple(results["John Doe"]), ("johndoe", "jd"))
-        self.assertEqual(tuple(results[""]), ("", ""))
-        self.assertEqual(tuple(results["   "]), ("", ""))
-
-        pinyin, initials = results["__truncated__"]
-        self.assertTrue(pinyin)
-        self.assertTrue(initials)
-        self.assertLessEqual(len(pinyin), 255)
-        self.assertLessEqual(len(initials), 128)
-        self.assertNotIn("  ", pinyin)
+            pinyin, initials = results["__truncated__"]
+            self.assertTrue(pinyin)
+            self.assertTrue(initials)
+            self.assertLessEqual(len(pinyin), 255)
+            self.assertLessEqual(len(initials), 128)
+            self.assertNotIn("  ", pinyin)
+        else:
+            # 系统 Python 无 pypinyin 时仍要求 Go 黄金测试已覆盖同一批样例。
+            go_test = (
+                ROOT / "go-backend/internal/modules/system/pinyin_test.go"
+            ).read_text(encoding="utf-8")
+            for snippet in ('BuildUserPinyin("单伟")', 'BuildUserPinyin("单于")', 'BuildUserPinyin("John Doe")'):
+                self.assertIn(snippet, go_test)
 
 
 if __name__ == "__main__":

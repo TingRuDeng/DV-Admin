@@ -6,8 +6,9 @@
       "auth_required": false,
       "evidence_files": [
         "backend/drf_admin/apps/oauth/urls.py",
-        "fastapi/app/api/v1/oauth/routes/login.py",
-        "frontend/src/api/auth-api.ts"
+        "frontend/src/api/auth-api.ts",
+        "go-backend/internal/modules/oauth/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "auth_login",
       "method": "POST",
@@ -32,8 +33,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/oauth/urls.py",
         "backend/drf_admin/apps/oauth/views/oauth.py",
-        "fastapi/app/api/v1/oauth/routes/session.py",
-        "frontend/src/api/auth-api.ts"
+        "frontend/src/api/auth-api.ts",
+        "go-backend/internal/modules/oauth/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "auth_refresh",
       "method": "POST",
@@ -56,8 +58,9 @@
       "auth_required": false,
       "evidence_files": [
         "backend/drf_admin/apps/oauth/urls.py",
-        "fastapi/app/api/v1/oauth/routes/oidc.py",
-        "frontend/src/api/auth-api.ts"
+        "frontend/src/api/auth-api.ts",
+        "go-backend/internal/modules/oauth/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "auth_oidc_authorize",
       "method": "POST",
@@ -76,8 +79,9 @@
       "auth_required": false,
       "evidence_files": [
         "backend/drf_admin/apps/oauth/urls.py",
-        "fastapi/app/api/v1/oauth/routes/oidc.py",
-        "frontend/src/api/auth-api.ts"
+        "frontend/src/api/auth-api.ts",
+        "go-backend/internal/modules/oauth/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "auth_oidc_login",
       "method": "POST",
@@ -102,8 +106,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/oauth/urls.py",
-        "fastapi/app/api/v1/oauth/routes/oidc.py",
-        "frontend/src/api/auth-api.ts"
+        "frontend/src/api/auth-api.ts",
+        "go-backend/internal/modules/oauth/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "auth_oidc_end_session",
       "method": "GET",
@@ -120,8 +125,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/oauth/urls.py",
-        "fastapi/app/api/v1/oauth/routes/profile.py",
-        "frontend/src/api/auth-api.ts"
+        "frontend/src/api/auth-api.ts",
+        "go-backend/internal/modules/oauth/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "auth_info",
       "method": "GET",
@@ -141,8 +147,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/oauth/urls.py",
-        "fastapi/app/api/v1/oauth/routes/menus.py",
-        "frontend/src/api/auth-api.ts"
+        "frontend/src/api/auth-api.ts",
+        "go-backend/internal/modules/oauth/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "auth_routes",
       "method": "GET",
@@ -162,8 +169,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/information/urls.py",
-        "fastapi/app/api/v1/information/profile.py",
-        "frontend/src/api/information-api.ts"
+        "frontend/src/api/information-api.ts",
+        "go-backend/internal/modules/information/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "information_password_policy",
       "method": "GET",
@@ -181,8 +189,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/information/urls.py",
-        "fastapi/app/api/v1/information/profile.py",
-        "frontend/src/api/information-api.ts"
+        "frontend/src/api/information-api.ts",
+        "go-backend/internal/modules/information/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "information_profile",
       "method": "GET",
@@ -203,8 +212,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/information/views/centre.py",
-        "fastapi/app/api/v1/information/profile.py",
-        "frontend/src/api/information-api.ts"
+        "frontend/src/api/information-api.ts",
+        "go-backend/internal/modules/information/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "information_profile_update",
       "method": "PUT",
@@ -228,8 +238,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/information/urls.py",
-        "fastapi/app/api/v1/information/profile.py",
-        "frontend/src/api/information-api.ts"
+        "frontend/src/api/information-api.ts",
+        "go-backend/internal/modules/information/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "information_password",
       "method": "PUT",
@@ -248,8 +259,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/information/views/centre.py",
-        "fastapi/app/api/v1/information/profile.py",
-        "frontend/src/api/information-api.ts"
+        "frontend/src/api/information-api.ts",
+        "go-backend/internal/modules/information/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "information_avatar",
       "method": "POST",
@@ -269,9 +281,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
-        "fastapi/app/api/pagination.py",
-        "fastapi/app/api/v1/system/user_routes/query.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_page",
       "method": "GET",
@@ -298,8 +310,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/views/users.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/user_routes/query.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_options",
       "method": "GET",
@@ -324,8 +337,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/user_routes/query.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_form",
       "method": "GET",
@@ -346,8 +360,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
-        "fastapi/app/api/v1/system/user_routes/mutation.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_create",
       "method": "POST",
@@ -372,8 +387,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
-        "fastapi/app/api/v1/system/user_routes/mutation.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_update",
       "method": "PUT",
@@ -396,8 +412,9 @@
         "backend/drf_admin/apps/system/urls.py",
         "backend/drf_admin/apps/system/views/users.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/user_routes/password.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_password_reset",
       "method": "PUT",
@@ -417,8 +434,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
-        "fastapi/app/api/v1/system/user_routes/mutation.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_delete",
       "method": "DELETE",
@@ -446,8 +464,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/user_routes/mutation.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_delete_retry",
       "method": "POST",
@@ -475,8 +494,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "backend/drf_admin/apps/system/views/users.py",
-        "fastapi/app/api/v1/system/user_routes/import_export.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_template",
       "method": "GET",
@@ -498,8 +518,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "backend/drf_admin/apps/system/views/users.py",
-        "fastapi/app/api/v1/system/user_routes/import_export.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_import",
       "method": "POST",
@@ -526,8 +547,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "backend/drf_admin/apps/system/views/users.py",
-        "fastapi/app/api/v1/system/user_routes/import_export.py",
-        "frontend/src/api/system/user-api.ts"
+        "frontend/src/api/system/user-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "users_export",
       "method": "POST",
@@ -549,9 +571,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/pagination.py",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_page",
       "method": "GET",
@@ -576,8 +598,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_create",
       "method": "POST",
@@ -601,8 +624,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_update",
       "method": "PUT",
@@ -624,8 +648,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_form",
       "method": "GET",
@@ -647,8 +672,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_delete",
       "method": "DELETE",
@@ -676,8 +702,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_delete_retry",
       "method": "POST",
@@ -705,8 +732,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_menu_ids",
       "method": "GET",
@@ -724,8 +752,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/views/roles.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/roles.py",
-        "frontend/src/api/system/role-api.ts"
+        "frontend/src/api/system/role-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "roles_menu_assign",
       "method": "PUT",
@@ -746,8 +775,9 @@
         "backend/drf_admin/apps/system/urls.py",
         "backend/drf_admin/apps/system/views/departments.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/depts.py",
-        "frontend/src/api/system/dept-api.ts"
+        "frontend/src/api/system/dept-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "depts_tree",
       "method": "GET",
@@ -772,8 +802,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/depts.py",
-        "frontend/src/api/system/dept-api.ts"
+        "frontend/src/api/system/dept-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "depts_create",
       "method": "POST",
@@ -797,8 +828,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/depts.py",
-        "frontend/src/api/system/dept-api.ts"
+        "frontend/src/api/system/dept-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "depts_update",
       "method": "PUT",
@@ -820,8 +852,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/depts.py",
-        "frontend/src/api/system/dept-api.ts"
+        "frontend/src/api/system/dept-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "depts_delete",
       "method": "DELETE",
@@ -841,8 +874,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/menus.py",
-        "frontend/src/api/system/menu-api.ts"
+        "frontend/src/api/system/menu-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "menus_tree",
       "method": "GET",
@@ -865,8 +899,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/menus.py",
-        "frontend/src/api/system/menu-api.ts"
+        "frontend/src/api/system/menu-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "menus_create",
       "method": "POST",
@@ -891,8 +926,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/menus.py",
-        "frontend/src/api/system/menu-api.ts"
+        "frontend/src/api/system/menu-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "menus_update",
       "method": "PUT",
@@ -914,8 +950,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/menus.py",
-        "frontend/src/api/system/menu-api.ts"
+        "frontend/src/api/system/menu-api.ts",
+        "go-backend/internal/modules/system/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "menus_delete",
       "method": "DELETE",
@@ -932,8 +969,9 @@
       "auth_required": true,
       "evidence_files": [
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_page",
       "method": "GET",
@@ -958,8 +996,9 @@
       "auth_required": true,
       "evidence_files": [
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_create",
       "method": "POST",
@@ -986,8 +1025,9 @@
       "auth_required": true,
       "evidence_files": [
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_update",
       "method": "PUT",
@@ -1009,8 +1049,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_delete",
       "method": "DELETE",
@@ -1038,8 +1079,9 @@
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_delete_retry",
       "method": "POST",
@@ -1066,8 +1108,9 @@
       "auth_required": true,
       "evidence_files": [
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_publish",
       "method": "PUT",
@@ -1084,8 +1127,9 @@
       "auth_required": true,
       "evidence_files": [
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_revoke",
       "method": "PUT",
@@ -1102,8 +1146,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/urls.py",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_form",
       "method": "GET",
@@ -1124,8 +1169,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/views/notices.py",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_detail",
       "method": "GET",
@@ -1144,8 +1190,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/views/notices.py",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_read_all",
       "method": "PUT",
@@ -1160,8 +1207,9 @@
       "auth_required": true,
       "evidence_files": [
         "backend/drf_admin/apps/system/views/notices.py",
-        "fastapi/app/api/v1/system/notices.py",
-        "frontend/src/api/system/notice-api.ts"
+        "frontend/src/api/system/notice-api.ts",
+        "go-backend/internal/modules/system/notice_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "notices_my_page",
       "method": "GET",
@@ -1186,10 +1234,9 @@
         "backend/drf_admin/apps/system/urls.py",
         "backend/drf_admin/apps/system/views/logs.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/pagination.py",
-        "fastapi/app/api/v1/README.md",
-        "fastapi/app/api/v1/system/log_routes/query.py",
-        "frontend/src/api/system/log-api.ts"
+        "frontend/src/api/system/log-api.ts",
+        "go-backend/internal/modules/system/log_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "logs_page",
       "method": "GET",
@@ -1223,9 +1270,9 @@
         "backend/drf_admin/apps/system/urls.py",
         "backend/drf_admin/apps/system/views/logs.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/README.md",
-        "fastapi/app/api/v1/system/log_routes/query.py",
-        "frontend/src/api/system/log-api.ts"
+        "frontend/src/api/system/log-api.ts",
+        "go-backend/internal/modules/system/log_handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "logs_detail",
       "method": "GET",
@@ -1255,9 +1302,9 @@
         "backend/drf_admin/apps/files/urls.py",
         "backend/drf_admin/apps/files/views.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/README.md",
-        "fastapi/app/api/v1/files/upload.py",
-        "frontend/src/api/file-api.ts"
+        "frontend/src/api/file-api.ts",
+        "go-backend/internal/modules/files/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "files_upload",
       "method": "POST",
@@ -1280,9 +1327,9 @@
         "backend/drf_admin/apps/files/urls.py",
         "backend/drf_admin/apps/files/views.py",
         "docs/API_ENDPOINTS.md",
-        "fastapi/app/api/v1/README.md",
-        "fastapi/app/api/v1/files/upload.py",
-        "frontend/src/api/file-api.ts"
+        "frontend/src/api/file-api.ts",
+        "go-backend/internal/modules/files/handler.go",
+        "go-backend/openapi.yaml"
       ],
       "key": "files_delete",
       "method": "DELETE",

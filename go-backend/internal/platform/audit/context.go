@@ -47,7 +47,7 @@ func captureRequest(r *http.Request) requestCapture {
 		fileMeta: []any{},
 		headers:  selectedRequestHeaders(r),
 	}
-	// OIDC 路由的请求体包含一次性 state/授权码/flowSecret，与 FastAPI 排除列表一致地整段跳过采集。
+	// OIDC 路由的请求体包含一次性 state/授权码/flowSecret，按统一排除列表整段跳过采集。
 	if r != nil && r.URL != nil && strings.HasPrefix(r.URL.Path, "/api/v1/oauth/oidc") {
 		capture.bodyCapture = map[string]any{
 			"status": "skipped",

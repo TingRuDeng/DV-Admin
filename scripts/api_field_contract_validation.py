@@ -4,7 +4,14 @@ import re
 import sys
 from pathlib import Path
 
-from scripts.api_field_source_introspection import resolve_dotted_source, source_has_symbol
+from scripts.api_field_source_introspection import (
+    extract_go_struct_json_fields,
+    go_source_has_symbol,
+    resolve_dotted_source,
+    resolve_go_source,
+    source_has_symbol,
+)
+from scripts.api_route_coverage_validation import load_endpoint_contracts, load_go_routes
 
 
 def validate_field_contracts(root: Path) -> list[str]:
@@ -17,6 +24,7 @@ def validate_field_contracts(root: Path) -> list[str]:
 
     for contract in contracts:
         issues.extend(validate_backend_sources(root, contract))
+    issues.extend(validate_go_openapi_field_coverage(root))
 
     endpoint_keys = {contract.key for contract in endpoint_contracts}
     covered_endpoint_keys = {endpoint_key for endpoint_key, _field_contract_key in load_endpoint_field_contracts(root)}
@@ -37,24 +45,66 @@ def validate_field_contracts(root: Path) -> list[str]:
 
 
 def validate_backend_sources(root: Path, contract) -> list[str]:
-    """校验单个字段契约的 Django/FastAPI 来源类存在。"""
+    """校验单个字段契约的 Django 来源与 Go struct 响应字段证据。"""
     issues: list[str] = []
-    for backend, dotted_path in (("Django", contract.django_source), ("FastAPI", contract.fastapi_source)):
-        source_path, symbol_chain = resolve_dotted_source(root, dotted_path)
-        if not source_path.exists():
-            issues.append(f"{contract.key}: {backend} 字段来源文件不存在 {source_path.relative_to(root)}")
-            continue
+    source_path, symbol_chain = resolve_dotted_source(root, contract.django_source)
+    if not source_path.exists():
+        issues.append(
+            f"{contract.key}: Django 字段来源文件不存在 {source_path.relative_to(root)}"
+        )
+    else:
         source_text = read_text(source_path)
         if not source_has_symbol(source_text, symbol_chain):
             symbol_name = ".".join(symbol_chain)
-            issues.append(f"{contract.key}: {source_path.relative_to(root)} 缺少字段来源符号 {symbol_name}")
-        if backend == "FastAPI":
-            for field in contract.string_array_fields:
-                pattern = rf"(?m)^\s*{re.escape(field)}:\s*list\[str\]\s*="
-                if not re.search(pattern, source_text):
-                    issues.append(
-                        f"{contract.key}: {source_path.relative_to(root)} 字段 {field} 必须声明为 list[str]"
-                    )
+            issues.append(
+                f"{contract.key}: {source_path.relative_to(root)} 缺少字段来源符号 {symbol_name}"
+            )
+    try:
+        go_path, go_symbol = resolve_go_source(root, contract.go_source)
+    except ValueError as exc:
+        return [*issues, f"{contract.key}: {exc}"]
+    if not go_path.exists():
+        return [*issues, f"{contract.key}: Go 字段来源文件不存在 {go_path.relative_to(root)}"]
+    go_text = read_text(go_path)
+    if not go_source_has_symbol(go_text, go_symbol):
+        return [
+            *issues,
+            f"{contract.key}: {go_path.relative_to(root)} 缺少 Go 字段来源符号 {go_symbol}",
+        ]
+    fields = extract_go_struct_json_fields(go_text, go_symbol)
+    if fields is None:
+        return [*issues, f"{contract.key}: {go_path.relative_to(root)} 的 {go_symbol} 不是 struct"]
+    allowed = contract.canonical | contract.go_only
+    missing = sorted(contract.canonical - set(fields))
+    extra = sorted(set(fields) - allowed)
+    if missing:
+        issues.append(f"{contract.key}: Go struct {go_symbol} 缺少权威字段 {missing}")
+    if extra:
+        issues.append(f"{contract.key}: Go struct {go_symbol} 出现未登记字段 {extra}")
+    for field in contract.string_array_fields:
+        if fields.get(field) != "[]string":
+            issues.append(
+                f"{contract.key}: Go struct {go_symbol} 字段 {field} 必须声明为 []string"
+            )
+    return issues
+
+
+def validate_go_openapi_field_coverage(root: Path) -> list[str]:
+    """校验绑定字段契约的关键端点都出现在 Go openapi.yaml。"""
+    operations = load_go_routes(root)
+    if not operations:
+        return ["go-backend/openapi.yaml: 缺少 Go OpenAPI 规范或未声明业务操作"]
+    endpoints = {contract.key: contract for contract in load_endpoint_contracts(root)}
+    issues: list[str] = []
+    for endpoint_key, field_contract_key in load_endpoint_field_contracts(root):
+        endpoint = endpoints.get(endpoint_key)
+        if endpoint is None:
+            continue
+        if (endpoint.method, endpoint.path) not in operations:
+            issues.append(
+                f"{field_contract_key}: Go openapi.yaml 缺少端点 "
+                f"{endpoint.method} {endpoint.path}"
+            )
     return issues
 
 

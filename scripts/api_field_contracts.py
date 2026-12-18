@@ -10,11 +10,11 @@ class FieldContract:
     key: str
     canonical: frozenset[str]
     django_only: frozenset[str] = frozenset()
-    fastapi_only: frozenset[str] = frozenset()
+    go_only: frozenset[str] = frozenset()
     converge: frozenset[str] = frozenset()
     string_array_fields: frozenset[str] = frozenset()
     django_source: str = ""
-    fastapi_source: str = ""
+    go_source: str = ""
 
 
 API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
@@ -22,23 +22,23 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
         key="information_password_policy",
         canonical=frozenset({"minLength", "maxLength"}),
         django_source="drf_admin.apps.information.serializers.centre.PasswordPolicySerializer",
-        fastapi_source="app.schemas.oauth.PasswordPolicy",
+        go_source="go-backend/internal/modules/information/service.go:PasswordPolicyOut",
     ),
     FieldContract(
         key="auth_info",
         canonical=frozenset(
             {"avatar", "deptName", "email", "gender", "id", "mobile", "name", "perms", "roleNames", "roles", "username"}
         ),
-        fastapi_only=frozenset({"createdAt", "deptId", "isActive", "updatedAt"}),
+        go_only=frozenset({"createdAt", "deptId", "isActive", "updatedAt"}),
         string_array_fields=frozenset({"roles", "perms"}),
         django_source="drf_admin.apps.system.models.Users.get_user_info",
-        fastapi_source="app.schemas.oauth.UserInfo",
+        go_source="go-backend/internal/modules/oauth/models.go:UserInfo",
     ),
     FieldContract(
         key="auth_routes",
         canonical=frozenset({"children", "component", "meta", "name", "path", "redirect"}),
         django_source="drf_admin.apps.system.models.Users.get_menus",
-        fastapi_source="app.db.models.oauth_user_access.build_menu_item",
+        go_source="go-backend/internal/modules/oauth/route_adapter.go:RouteVO",
     ),
     FieldContract(
         key="information_profile",
@@ -56,7 +56,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_only=frozenset({"createTime"}),
-        fastapi_only=frozenset(
+        go_only=frozenset(
             {
                 "createdAt",
                 "deptId",
@@ -68,7 +68,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.information.serializers.centre.InformationSerializer",
-        fastapi_source="app.schemas.oauth.UserProfile",
+        go_source="go-backend/internal/modules/information/service.go:UserProfileOut",
     ),
     FieldContract(
         key="information_profile_update",
@@ -86,7 +86,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_only=frozenset({"createTime"}),
-        fastapi_only=frozenset(
+        go_only=frozenset(
             {
                 "createdAt",
                 "deptId",
@@ -97,29 +97,29 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.information.serializers.centre.InformationSerializer",
-        fastapi_source="app.schemas.oauth.UserInfo",
+        go_source="go-backend/internal/modules/oauth/models.go:UserInfo",
     ),
     FieldContract(
         key="information_avatar",
         canonical=frozenset({"avatar", "url"}),
         django_source="drf_admin.apps.information.serializers.centre.AvatarInfoSerializer",
-        fastapi_source="app.schemas.oauth.AvatarInfo",
+        go_source="go-backend/internal/modules/information/service.go:AvatarInfoOut",
     ),
     FieldContract(
         key="users_out",
         canonical=frozenset({"avatar", "deptId", "deptName", "email", "gender", "id", "isActive", "mobile", "name", "roleNames", "roles", "username"}),
         django_only=frozenset({"dateJoined", "isSuperuser", "rolesList"}),
-        fastapi_only=frozenset({"createdAt", "updatedAt"}),
+        go_only=frozenset({"createdAt", "updatedAt"}),
         django_source="drf_admin.apps.system.serializers.users.UsersSerializer",
-        fastapi_source="app.schemas.system_user.UserOut",
+        go_source="go-backend/internal/modules/system/models.go:UserOut",
     ),
     FieldContract(
         key="users_form_out",
         canonical=frozenset({"avatar", "deptId", "deptName", "email", "gender", "id", "isActive", "mobile", "name", "roleNames", "roles", "username"}),
         django_only=frozenset({"dateJoined", "isSuperuser", "rolesList"}),
-        fastapi_only=frozenset({"createdAt", "updatedAt"}),
+        go_only=frozenset({"createdAt", "updatedAt"}),
         django_source="drf_admin.apps.system.serializers.users.UsersSerializer",
-        fastapi_source="app.schemas.system_user.UserFormOut",
+        go_source="go-backend/internal/modules/system/models.go:UserOut",
     ),
     FieldContract(
         key="user_option",
@@ -127,19 +127,19 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             {"id", "value", "label", "username", "namePinyin", "namePinyinInitials"}
         ),
         django_source="drf_admin.apps.system.serializers.users.UsersOptionsSerializer",
-        fastapi_source="app.schemas.system_user.UserOption",
+        go_source="go-backend/internal/modules/system/models.go:UserOption",
     ),
     FieldContract(
         key="encoded_file",
         canonical=frozenset({"filename", "content", "contentType"}),
         django_source="drf_admin.apps.system.services.user_import_export._encoded_file",
-        fastapi_source="app.schemas.system_common.EncodedFile",
+        go_source="go-backend/internal/modules/system/user_import_export.go:EncodedFile",
     ),
     FieldContract(
         key="user_import_result",
         canonical=frozenset({"validCount", "skippedCount", "invalidCount", "messageList"}),
         django_source="drf_admin.apps.system.services.user_import_export.import_users",
-        fastapi_source="app.schemas.system_common.UserImportResult",
+        go_source="go-backend/internal/modules/system/user_import_export.go:UserImportResult",
     ),
     FieldContract(
         key="roles_out",
@@ -160,7 +160,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.roles.RolesSerializer",
-        fastapi_source="app.schemas.system_role.RoleOut",
+        go_source="go-backend/internal/modules/system/models.go:RoleOut",
     ),
     FieldContract(
         key="roles_with_permissions",
@@ -181,7 +181,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.roles.RolesSerializer",
-        fastapi_source="app.schemas.system_role.RoleWithPermissions",
+        go_source="go-backend/internal/modules/system/models.go:RoleOut",
     ),
     FieldContract(
         key="menus_out",
@@ -208,7 +208,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.permissions.MenusSerializer",
-        fastapi_source="app.schemas.system_menu.MenuOut",
+        go_source="go-backend/internal/modules/system/models.go:MenuOut",
     ),
     FieldContract(
         key="menus_tree",
@@ -237,7 +237,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.permissions.MenusTreeSerializer",
-        fastapi_source="app.schemas.system_menu.MenuTree",
+        go_source="go-backend/internal/modules/system/models.go:MenuTree",
     ),
 
 
@@ -245,13 +245,13 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
         key="depts_out",
         canonical=frozenset({"createTime", "id", "name", "parentId", "sort", "status", "updateTime"}),
         django_source="drf_admin.apps.system.serializers.departments.DepartmentsSerializer",
-        fastapi_source="app.schemas.system_dept.DeptOut",
+        go_source="go-backend/internal/modules/system/models.go:DeptOut",
     ),
     FieldContract(
         key="depts_tree",
         canonical=frozenset({"children", "createTime", "id", "label", "name", "parentId", "sort", "status", "updateTime"}),
         django_source="drf_admin.apps.system.serializers.departments.DepartmentsTreeSerializer",
-        fastapi_source="app.schemas.system_dept.DeptTree",
+        go_source="go-backend/internal/modules/system/models.go:DeptTree",
     ),
     FieldContract(
         key="notices_page",
@@ -274,7 +274,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.notices.NoticesSerializer",
-        fastapi_source="app.schemas.system_notice.NoticePageOut",
+        go_source="go-backend/internal/modules/system/notice_service.go:NoticeOut",
     ),
     FieldContract(
         key="notices_form",
@@ -293,7 +293,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.notices.NoticesSerializer",
-        fastapi_source="app.schemas.system_notice.NoticeFormOut",
+        go_source="go-backend/internal/modules/system/notice_service.go:NoticeFormOut",
     ),
     FieldContract(
         key="notices_detail",
@@ -320,7 +320,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.notices.NoticesSerializer",
-        fastapi_source="app.schemas.system_notice.NoticeDetailOut",
+        go_source="go-backend/internal/modules/system/notice_service.go:NoticeDetailOut",
     ),
     FieldContract(
         key="notices_my_page",
@@ -344,7 +344,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.notices.NoticeMyPageSerializer",
-        fastapi_source="app.schemas.system_notice.NoticeMyPageOut",
+        go_source="go-backend/internal/modules/system/notice_service.go:NoticeMyPageOut",
     ),
     FieldContract(
         key="logs_out",
@@ -376,7 +376,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.logs.OperationLogSerializer",
-        fastapi_source="app.schemas.system_log.OperationLogOut",
+        go_source="go-backend/internal/modules/system/log_service.go:OperationLogOut",
     ),
     FieldContract(
         key="batch_delete_result",
@@ -392,7 +392,7 @@ API_FIELD_CONTRACTS: tuple[FieldContract, ...] = (
             }
         ),
         django_source="drf_admin.apps.system.serializers.batch_delete.BatchDeleteResultSerializer",
-        fastapi_source="app.schemas.system_common.BatchDeleteResult",
+        go_source="go-backend/internal/modules/system/models.go:BatchDeleteResult",
     ),
 )
 
@@ -498,10 +498,10 @@ def _assert_field_contract(contract: FieldContract) -> None:
     assert contract.key
     assert contract.canonical
     assert contract.django_source
-    assert contract.fastapi_source
+    assert contract.go_source
     assert contract.string_array_fields <= contract.canonical
     assert contract.canonical.isdisjoint(contract.django_only)
-    assert contract.canonical.isdisjoint(contract.fastapi_only)
-    assert contract.django_only.isdisjoint(contract.fastapi_only)
-    allowed_drift = contract.django_only | contract.fastapi_only
+    assert contract.canonical.isdisjoint(contract.go_only)
+    assert contract.django_only.isdisjoint(contract.go_only)
+    allowed_drift = contract.django_only | contract.go_only
     assert contract.converge <= allowed_drift

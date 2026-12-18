@@ -23,7 +23,7 @@ type RouteVO struct {
 	Children  []RouteVO `json:"children,omitempty"`
 }
 
-// AdaptRoutes 将领域路由树转换为 FastAPI/Vue 约定的 RouteVO 结构。
+// AdaptRoutes 将领域路由树转换为前端约定的 RouteVO 结构。
 func AdaptRoutes(nodes []*RouteNode) []RouteVO {
 	result := make([]RouteVO, 0, len(nodes))
 	for _, node := range nodes {

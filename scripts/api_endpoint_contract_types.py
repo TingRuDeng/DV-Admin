@@ -24,7 +24,7 @@ class ContractEvidence:
 
 @dataclass(frozen=True)
 class EndpointContract:
-    """关键端点的共享契约，用于锁定前端、Django 与 FastAPI 的共同边界。"""
+    """关键端点的共享契约，用于锁定前端、Django 与 Go 的共同边界。"""
 
     key: str
     method: str

@@ -233,10 +233,11 @@ func newIntegrationHTTPServer(
 		CORSAllowedOrigins: []string{"http://localhost:9527", "http://127.0.0.1:9527", "http://localhost:9532"},
 		Health:             httpapi.NewHealthHandler(pool, redisPinger{client: redisClient}),
 	})
-	oauth.NewHandler(service, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
+	routes := httpapi.NewRouteRegistry(router)
+	oauth.NewHandler(service, authenticator).WithAudit(auditMiddleware).RegisterRoutes(routes)
+	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(routes)
+	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(routes)
+	files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(routes)
 	router.Handle("/media/*", media.NewStaticHandler(mediaRoot))
 	return newHTTPTestServer(t, router)
 }

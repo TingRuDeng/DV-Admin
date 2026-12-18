@@ -13,16 +13,18 @@ concurrency:
 
 env:
   UV_VERSION: "0.8.13"
+  GO_VERSION: "1.24"
+  GOLANGCI_LINT_VERSION: "v2.16.0"
 
 jobs:
   production-images:
     name: Production Image (${{ matrix.backend }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        backend: [backend, fastapi]
+        backend: [backend, go]
     steps:
       - name: Checkout repository
         env:
@@ -57,14 +59,6 @@ jobs:
         with:
           node-version: 24.20.0
           package-manager-cache: false
-      - name: Validate docs
-        run: |
-          python3 scripts/validate_docs.py . --profile generic
-          python3 scripts/validate_api_contracts.py .
-          python3 scripts/validate_model_contracts.py .
-          python3 scripts/validate_route_components.py .
-          python3 scripts/validate_django_migrations.py .
-          python3 -m unittest discover -s tests -p "test_*.py"
       - name: Install dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile
@@ -93,6 +87,45 @@ jobs:
             frontend/test-results/
           if-no-files-found: ignore
           retention-days: 7
+
+  go:
+    name: Go Backend Quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init .
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git fetch --no-tags --depth=1 origin "${{ github.sha }}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go-backend/go.sum
+      - name: Validate static contracts, models, docs and root tests
+        run: |
+          python3 scripts/validate_docs.py . --profile generic
+          python3 scripts/validate_api_contracts.py .
+          python3 scripts/validate_model_contracts.py .
+          python3 scripts/validate_route_components.py .
+          python3 scripts/validate_django_migrations.py .
+          python3 -m unittest discover -s tests -v
+      - name: Vet
+        working-directory: go-backend
+        run: go vet ./...
+      - name: Unit tests with race detector
+        working-directory: go-backend
+        run: go test -race -count=1 ./...
+      - name: Lint (golangci-lint v2.16.0)
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          working-directory: go-backend
+          args: --config .golangci.yml
 
   backend:
     name: Django Backend Quality
@@ -141,23 +174,38 @@ jobs:
         working-directory: backend
         run: .venv/bin/pytest drf_admin/utils/test_response_contract.py
 
-  fastapi:
-    name: FastAPI Backend Quality
+  go-integration:
+    name: Go Integration (PG16 + Redis)
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     services:
-      mysql:
-        image: mysql:8.0
+      postgres:
+        image: postgres:16-alpine
         env:
-          MYSQL_ROOT_PASSWORD: migration-test-password
-          MYSQL_DATABASE: dv_admin_migration_test
+          POSTGRES_DB: dv_admin
+          POSTGRES_USER: dv_admin
+          POSTGRES_PASSWORD: go-integration-ci-password
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pmigration-test-password"
+          --health-cmd="pg_isready -U dv_admin -d dv_admin"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 16379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_URL: postgresql://dv_admin:go-integration-ci-password@127.0.0.1:5432/dv_admin
+      REDIS_URL: redis://127.0.0.1:16379/0
+      NO_PROXY: localhost,127.0.0.1,::1
+      no_proxy: localhost,127.0.0.1,::1
     steps:
       - name: Checkout repository
         env:
@@ -168,59 +216,22 @@ jobs:
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git fetch --no-tags --depth=1 origin "${{ github.sha }}"
           git checkout --detach FETCH_HEAD
-      - name: Use Python 3.11 from runner toolcache
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go-backend/go.sum
+      - name: Verify migrations and seed against PostgreSQL 16
+        working-directory: go-backend
+        env:
+          APP_ENV: test
+          SECRET_KEY: go-ci-integration-secret-key-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ
+          DEFAULT_PASSWORD: Go CI integration default passphrase 2026
         run: |
-          PY_DIR=$(find /opt/hostedtoolcache/Python -maxdepth 1 -type d -name '3.11.*' | sort -V | tail -n 1)
-          test -n "$PY_DIR"
-          echo "$PY_DIR/x64/bin" >> "$GITHUB_PATH"
-          "$PY_DIR/x64/bin/python" --version
-      - name: Install uv
-        run: python -m pip install "uv==${UV_VERSION}"
-      - name: Install dependencies
-        working-directory: fastapi
-        run: uv sync --frozen --group dev
-      - name: Create .env
-        working-directory: fastapi
-        run: |
-          cp .env.example .env
-          echo "SECRET_KEY=test-secret-key" >> .env
-          echo "APP_ENV=test" >> .env
-      - name: Install isolated security smoke tools
-        run: sudo apt-get update && sudo apt-get install -y redis-server nginx
-      - name: Run production proxy probe smoke
-        run: python -m unittest discover -s tests -p 'test_nginx_health_proxy.py'
-      - name: Run quality gate
-        working-directory: fastapi
-        run: make quality
-      - name: Run MySQL migration smoke
-        working-directory: fastapi
-        run: >-
-          .venv/bin/python scripts/validate_migrations.py fresh
-          --database-url
-          mysql://root:migration-test-password@127.0.0.1:3306/dv_admin_migration_test
-      - name: Create isolated MySQL incremental migration database
-        working-directory: fastapi
-        run: >-
-          .venv/bin/python -c
-          "import pymysql;
-          connection = pymysql.connect(
-              host='127.0.0.1',
-              port=3306,
-              user='root',
-              password='migration-test-password',
-              autocommit=True,
-          );
-          connection.cursor().execute(
-              'CREATE DATABASE dv_admin_migration_incremental '
-              'CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
-          );
-          connection.close()"
-      - name: Run MySQL incremental migration smoke
-        working-directory: fastapi
-        run: >-
-          .venv/bin/python scripts/validate_migrations.py incremental
-          --database-url
-          mysql://root:migration-test-password@127.0.0.1:3306/dv_admin_migration_incremental
+          go run ./cmd/server migrate
+          go run ./cmd/server seed
+      - name: Run Go integration tests
+        working-directory: go-backend
+        run: go test -tags=integration -race -count=1 -v ./internal/integration/...
 
   mysql-grant-concurrency:
     name: MySQL Grant Concurrency (${{ matrix.backend }})
@@ -232,9 +243,6 @@ jobs:
         include:
           - backend: django
             project_dir: backend
-            python_pattern: 3.11.*
-          - backend: fastapi
-            project_dir: fastapi
             python_pattern: 3.11.*
     services:
       mysql:
@@ -270,7 +278,6 @@ jobs:
         working-directory: ${{ matrix.project_dir }}
         run: uv sync --frozen --group dev
       - name: Create Django test configuration
-        if: matrix.backend == 'django'
         working-directory: backend
         run: |
           echo 'SECRET_KEY=mysql-grant-ci-only-key-not-for-production' > .env.test
@@ -283,7 +290,7 @@ jobs:
   real-backend-browser:
     name: Real Backend Browser Smoke (${{ matrix.backend }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -292,10 +299,33 @@ jobs:
             project_dir: backend
             python_pattern: 3.11.*
             test_target: drf_admin/utils/runtime_api_contracts/test_live_http_contract.py::DjangoLiveHttpContractTestCase::test_shared_frontend_flow_over_real_django_http
-          - backend: FastAPI
-            project_dir: fastapi
+          - backend: Go
+            project_dir: go-backend
             python_pattern: 3.11.*
-            test_target: tests/test_live_http_contract.py::test_shared_frontend_flow_over_real_fastapi_http
+            test_target: TestLiveHTTP
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: dv_admin
+          POSTGRES_USER: dv_admin
+          POSTGRES_PASSWORD: go-browser-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U dv_admin -d dv_admin"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 16379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - name: Checkout repository
         env:
@@ -313,37 +343,50 @@ jobs:
         with:
           node-version: 24.20.0
           package-manager-cache: false
+      - uses: actions/setup-go@v5
+        if: matrix.backend == 'Go'
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go-backend/go.sum
       - name: Use Python from runner toolcache
+        if: matrix.backend == 'Django'
         run: |
           PY_DIR=$(find /opt/hostedtoolcache/Python -maxdepth 1 -type d -name '${{ matrix.python_pattern }}' | sort -V | tail -n 1)
           test -n "$PY_DIR"
           echo "$PY_DIR/x64/bin" >> "$GITHUB_PATH"
           "$PY_DIR/x64/bin/python" --version
       - name: Install uv
+        if: matrix.backend == 'Django'
         run: python -m pip install "uv==${UV_VERSION}"
       - name: Install backend dependencies
+        if: matrix.backend == 'Django'
         working-directory: ${{ matrix.project_dir }}
         run: uv sync --frozen --group dev
       - name: Install isolated login security store
+        if: matrix.backend == 'Django'
         run: sudo apt-get update && sudo apt-get install -y redis-server
-      - name: Create FastAPI test environment
-        if: matrix.backend == 'FastAPI'
-        working-directory: fastapi
-        run: |
-          cp .env.example .env
-          echo "SECRET_KEY=test-secret-key" >> .env
-          echo "APP_ENV=test" >> .env
       - name: Install frontend dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium
-      - name: Run real backend browser smoke
-        working-directory: ${{ matrix.project_dir }}
+      - name: Run real Django backend browser smoke
+        if: matrix.backend == 'Django'
+        working-directory: backend
         env:
           RUN_REAL_BACKEND_PLAYWRIGHT: "1"
         run: .venv/bin/pytest '${{ matrix.test_target }}'
+      - name: Run real Go backend browser smoke
+        if: matrix.backend == 'Go'
+        working-directory: go-backend
+        env:
+          RUN_REAL_BACKEND_PLAYWRIGHT: "1"
+          DATABASE_URL: postgresql://dv_admin:go-browser-ci-password@127.0.0.1:5432/dv_admin
+          REDIS_URL: redis://127.0.0.1:16379/0
+          NO_PROXY: localhost,127.0.0.1,::1
+          no_proxy: localhost,127.0.0.1,::1
+        run: go test -tags=integration -count=1 -v ./internal/integration -run TestLiveHTTP
       - name: Upload real backend Playwright artifacts
         if: always()
         uses: actions/upload-artifact@v4

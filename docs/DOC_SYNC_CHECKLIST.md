@@ -116,7 +116,7 @@ ai_summary:
   - [ ] 更新响应格式说明
 - [ ] 检查前端调用是否需要同步修改
   - [ ] 搜索调用点：`grep -r "api/xxx" frontend/src/`
-- [ ] 如本次修改影响共享 API 契约，确认两个后端（Django + FastAPI）都已修改
+- [ ] 如本次修改影响共享 API 契约，确认 Django 与 Go（`go-backend/` 与 `openapi.yaml`）都已同步
 
 ### 删除 API
 
@@ -142,7 +142,7 @@ ai_summary:
   - [ ] 说明模型用途
 - [ ] 创建数据库迁移
   - [ ] Django: `makemigrations` + `migrate`
-  - [ ] FastAPI: 更新模型定义
+  - [ ] Go: 更新模型定义
 
 ### 修改模型
 
@@ -302,7 +302,8 @@ ai_summary:
 ## 测试
 - [ ] 已运行前端质量检查 `pnpm run quality`
 - [ ] 已运行后端 (Django) 质量检查 `uv run ruff check .` 和 `uv run pytest`
-- [ ] 已运行后端 (FastAPI) 质量检查 `make quality`
+- [ ] 已运行 Go 质量检查 `cd go-backend && go vet ./... && go test -race -count=1 ./... && golangci-lint run`
+- [ ] 已运行 Go 集成测试 `cd go-backend && go test -tags=integration -race -count=1 ./internal/integration/...`
 - [ ] 已运行文档结构校验 `python3 scripts/validate_docs.py`
 - [ ] 已通过本地验证
 ```

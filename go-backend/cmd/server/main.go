@@ -40,6 +40,9 @@ func run(args []string) int {
 	if command == "import-django" {
 		return runImportDjango(args[1:])
 	}
+	if command == "healthcheck" {
+		return runHealthcheck(args[1:])
+	}
 	if len(args) != 1 {
 		printUsage()
 		return 2
@@ -88,7 +91,67 @@ func run(args []string) int {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "用法: server <serve|migrate|seed|import-django --src <bundle_dir> [--dry-run]>")
+	fmt.Fprintln(os.Stderr, "用法: server <serve|migrate|seed|healthcheck|import-django --src <bundle_dir> [--dry-run]>")
+}
+
+func runHealthcheck(args []string) int {
+	if len(args) != 0 {
+		printUsage()
+		return 2
+	}
+	port := 8769
+	if raw, exists := os.LookupEnv("PORT"); exists && strings.TrimSpace(raw) != "" {
+		parsed, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil || parsed < 1 || parsed > 65535 {
+			fmt.Fprintf(os.Stderr, "healthcheck 配置无效: PORT=%q\n", raw)
+			return 1
+		}
+		port = parsed
+	}
+	request, err := http.NewRequest(
+		http.MethodGet,
+		fmt.Sprintf("http://127.0.0.1:%d/health/ready", port),
+		nil,
+	)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "健康检查失败: %v\n", err)
+		return 1
+	}
+	if host := healthcheckAllowedHost(os.Getenv("ALLOWED_HOSTS")); host != "" {
+		request.Host = host
+	}
+	client := &http.Client{Timeout: 5 * time.Second}
+	response, err := client.Do(request)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "健康检查失败: %v\n", err)
+		return 1
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		fmt.Fprintf(os.Stderr, "健康检查失败: HTTP %d\n", response.StatusCode)
+		return 1
+	}
+	return 0
+}
+
+func healthcheckAllowedHost(raw string) string {
+	for _, item := range strings.Split(raw, ",") {
+		host := strings.Join(strings.Fields(item), "")
+		if host == "" || strings.ContainsAny(host, "*/\\") || strings.Contains(host, "://") {
+			continue
+		}
+		if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+			if inner := strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"); inner != "" {
+				return "[" + strings.ToLower(inner) + "]"
+			}
+			continue
+		}
+		if address := net.ParseIP(host); address != nil && address.To4() == nil {
+			return "[" + strings.ToLower(host) + "]"
+		}
+		return strings.ToLower(host)
+	}
+	return ""
 }
 
 func runSeed(ctx context.Context, cfg *config.Config) error {
@@ -134,6 +197,9 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 			return fmt.Errorf("生产环境 Redis 探活失败: %w", pingErr)
 		}
 		logger.Warn("Redis 探活失败，开发环境继续启动，认证依赖将按 fail-closed 返回 503", "error", pingErr)
+	}
+	if err := media.EnsureDefaultAvatar(cfg.MediaRoot); err != nil {
+		return fmt.Errorf("初始化默认头像失败: %w", err)
 	}
 
 	tokens := auth.NewTokenManager(
@@ -203,24 +269,25 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		MaxUploadSize: cfg.MaxUploadSize,
 	})
 	health := httpapi.NewHealthHandler(pool, redisPinger{client: redisClient})
-	router := httpapi.NewRouter(httpapi.RouterDeps{
+	app := NewAppRouter(AppRouterDependencies{
 		Logger:             logger,
+		AllowedHosts:       cfg.AllowedHosts,
 		CORSAllowedOrigins: cfg.CORSAllowedOrigins,
+		TrustedProxyIPs:    cfg.TrustedProxyIPs,
 		Health:             health,
+		MediaRoot:          cfg.MediaRoot,
+		OAuth: oauth.NewHandler(service, authenticator).
+			WithAudit(auditMiddleware).
+			WithOIDC(oidcService),
+		System:      system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware),
+		Information: information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware),
+		Files:       files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware),
 	})
-	oauth.NewHandler(service, authenticator).
-		WithAudit(auditMiddleware).
-		WithOIDC(oidcService).
-		RegisterRoutes(router)
-	system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware).RegisterRoutes(router)
-	router.Handle("/media/*", media.NewStaticHandler(cfg.MediaRoot))
 
 	address := net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port))
 	server := &http.Server{
 		Addr:              address,
-		Handler:           router,
+		Handler:           app.Router,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      30 * time.Second,

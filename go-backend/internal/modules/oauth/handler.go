@@ -9,7 +9,6 @@ import (
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
-	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
@@ -41,24 +40,24 @@ func (h *Handler) WithOIDC(service *OIDCService) *Handler {
 	return h
 }
 
-func (h *Handler) RegisterRoutes(router chi.Router) {
+func (h *Handler) RegisterRoutes(routes *httpapi.RouteRegistry) {
 	publicWrites := []func(http.Handler) http.Handler{}
 	if h.auditMiddleware != nil {
 		publicWrites = append(publicWrites, h.auditMiddleware)
 	}
-	router.With(publicWrites...).Post("/api/v1/oauth/login/", h.login)
-	router.With(publicWrites...).Get("/api/v1/oauth/captcha/", h.captcha)
-	router.With(publicWrites...).Post("/api/v1/oauth/refresh-token/", h.refreshToken)
+	routes.Post("/api/v1/oauth/login/", "login", "auth_login", false, "", h.login, publicWrites...)
+	routes.Get("/api/v1/oauth/captcha/", "getCaptcha", "", false, "", h.captcha, publicWrites...)
+	routes.Post("/api/v1/oauth/refresh-token/", "refreshToken", "auth_refresh", false, "", h.refreshToken, publicWrites...)
 	protectedWrites := []func(http.Handler) http.Handler{auth.RequireAuth(h.authenticator)}
 	if h.auditMiddleware != nil {
 		protectedWrites = append(protectedWrites, h.auditMiddleware)
 	}
-	router.With(protectedWrites...).Post("/api/v1/oauth/logout/", h.logout)
-	router.With(publicWrites...).Post("/api/v1/oauth/oidc/authorize/", h.oidcAuthorize)
-	router.With(publicWrites...).Post("/api/v1/oauth/oidc/login/", h.oidcLogin)
-	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/oidc/end-session/", h.oidcEndSession)
-	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/info/", h.info)
-	router.With(auth.RequireAuth(h.authenticator)).Get("/api/v1/oauth/menus/routes/", h.routes)
+	routes.Post("/api/v1/oauth/logout/", "logout", "", true, "", h.logout, protectedWrites...)
+	routes.Post("/api/v1/oauth/oidc/authorize/", "oidcAuthorize", "auth_oidc_authorize", false, "", h.oidcAuthorize, publicWrites...)
+	routes.Post("/api/v1/oauth/oidc/login/", "oidcLogin", "auth_oidc_login", false, "", h.oidcLogin, publicWrites...)
+	routes.Get("/api/v1/oauth/oidc/end-session/", "oidcEndSession", "auth_oidc_end_session", true, "", h.oidcEndSession, auth.RequireAuth(h.authenticator))
+	routes.Get("/api/v1/oauth/info/", "getCurrentUserInfo", "auth_info", true, "", h.info, auth.RequireAuth(h.authenticator))
+	routes.Get("/api/v1/oauth/menus/routes/", "getUserRoutes", "auth_routes", true, "", h.routes, auth.RequireAuth(h.authenticator))
 }
 
 type loginPayload struct {

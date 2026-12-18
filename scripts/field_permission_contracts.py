@@ -12,7 +12,7 @@ class FieldPermissionContract:
     perm: str
     parent_pk: int
     django_source: str
-    fastapi_source: str
+    go_source: str
 
 
 FIELD_PERMISSION_CONTRACTS: tuple[FieldPermissionContract, ...] = (
@@ -22,7 +22,7 @@ FIELD_PERMISSION_CONTRACTS: tuple[FieldPermissionContract, ...] = (
         perm="system:users:field:plain",
         parent_pk=2,
         django_source="backend/drf_admin/apps/system/services/field_permission.py",
-        fastapi_source="fastapi/app/services/system/field_permission.py",
+        go_source="go-backend/internal/modules/system/field_permission.go",
     ),
     FieldPermissionContract(
         key="user_field_write",
@@ -30,7 +30,7 @@ FIELD_PERMISSION_CONTRACTS: tuple[FieldPermissionContract, ...] = (
         perm="system:users:field:write",
         parent_pk=2,
         django_source="backend/drf_admin/apps/system/services/field_permission.py",
-        fastapi_source="fastapi/app/services/system/field_permission.py",
+        go_source="go-backend/internal/modules/system/field_permission.go",
     ),
     FieldPermissionContract(
         key="log_field_plain",
@@ -38,7 +38,7 @@ FIELD_PERMISSION_CONTRACTS: tuple[FieldPermissionContract, ...] = (
         perm="system:logs:field:plain",
         parent_pk=181,
         django_source="backend/drf_admin/apps/system/services/field_permission.py",
-        fastapi_source="fastapi/app/services/system/field_permission.py",
+        go_source="go-backend/internal/modules/system/field_permission.go",
     ),
     FieldPermissionContract(
         key="notice_target_write",
@@ -46,7 +46,7 @@ FIELD_PERMISSION_CONTRACTS: tuple[FieldPermissionContract, ...] = (
         perm="system:notices:target:write",
         parent_pk=184,
         django_source="backend/drf_admin/apps/system/services/field_permission.py",
-        fastapi_source="fastapi/app/services/system/field_permission.py",
+        go_source="go-backend/internal/modules/system/field_permission.go",
     ),
     FieldPermissionContract(
         key="notice_target_plain",
@@ -54,7 +54,7 @@ FIELD_PERMISSION_CONTRACTS: tuple[FieldPermissionContract, ...] = (
         perm="system:notices:target:plain",
         parent_pk=184,
         django_source="backend/drf_admin/apps/system/services/field_permission.py",
-        fastapi_source="fastapi/app/services/system/field_permission.py",
+        go_source="go-backend/internal/modules/system/field_permission.go",
     ),
     FieldPermissionContract(
         key="notice_content_plain",
@@ -62,7 +62,7 @@ FIELD_PERMISSION_CONTRACTS: tuple[FieldPermissionContract, ...] = (
         perm="system:notices:content:plain",
         parent_pk=184,
         django_source="backend/drf_admin/apps/system/services/field_permission.py",
-        fastapi_source="fastapi/app/services/system/field_permission.py",
+        go_source="go-backend/internal/modules/system/field_permission.go",
     ),
 )
 
@@ -89,4 +89,4 @@ def _assert_field_permission_contract(contract: FieldPermissionContract) -> None
     assert contract.perm.startswith("system:")
     assert contract.parent_pk > 0
     assert contract.django_source.endswith("field_permission.py")
-    assert contract.fastapi_source.endswith("field_permission.py")
+    assert contract.go_source.endswith("field_permission.go")

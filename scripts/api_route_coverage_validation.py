@@ -7,46 +7,21 @@ from pathlib import Path
 from scripts.api_endpoint_contract_types import EndpointContract
 
 DJANGO_ROUTER_RESOURCES = {"users", "roles", "menus", "departments"}
-FASTAPI_ROUTE_BASES = {
-    "fastapi/app/api/v1/files/upload.py": "files",
-    "fastapi/app/api/v1/information/profile.py": "information",
-    "fastapi/app/api/v1/oauth/routes/login.py": "oauth",
-    "fastapi/app/api/v1/oauth/routes/menus.py": "oauth",
-    "fastapi/app/api/v1/oauth/routes/oidc.py": "oauth",
-    "fastapi/app/api/v1/oauth/routes/profile.py": "oauth",
-    "fastapi/app/api/v1/oauth/routes/session.py": "oauth",
-    "fastapi/app/api/v1/system/depts.py": "system/departments",
-    "fastapi/app/api/v1/system/log_routes/analytics.py": "system/logs",
-    "fastapi/app/api/v1/system/log_routes/mutation.py": "system/logs",
-    "fastapi/app/api/v1/system/log_routes/query.py": "system/logs",
-    "fastapi/app/api/v1/system/menus.py": "system/menus",
-    "fastapi/app/api/v1/system/notices.py": "system/notices",
-    "fastapi/app/api/v1/system/roles.py": "system/roles",
-    "fastapi/app/api/v1/system/user_routes/mutation.py": "system/users",
-    "fastapi/app/api/v1/system/user_routes/import_export.py": "system/users",
-    "fastapi/app/api/v1/system/user_routes/password.py": "system/users",
-    "fastapi/app/api/v1/system/user_routes/query.py": "system/users",
-}
-FASTAPI_SYSTEM_PREFIXES = {
-    "users": 'prefix="/users"',
-    "roles": 'prefix="/roles"',
-    "menus": 'prefix="/menus"',
-    "departments": 'prefix="/departments"',
-    "notices": 'prefix="/notices"',
-    "logs": 'prefix="/logs"',
-}
+GO_OPENAPI_PATH = "go-backend/openapi.yaml"
+GO_OPENAPI_METHODS = {"get", "post", "put", "patch", "delete"}
 
 
 def validate_route_coverage(root: Path) -> list[str]:
-    """校验关键端点契约至少能对应到 Django/FastAPI 路由入口。"""
+    """校验关键端点契约同时覆盖 Django URLConf 与 Go openapi.yaml。"""
     issues: list[str] = []
     contracts = load_endpoint_contracts(root)
     django_routes = load_django_routes(root)
-    fastapi_routes = load_fastapi_routes(root)
+    go_operations = load_go_routes(root)
 
     for contract in contracts:
         issues.extend(validate_django_contract_route(contract, django_routes))
-        issues.extend(validate_fastapi_contract_route(contract, fastapi_routes))
+        issues.extend(validate_go_contract_route(contract, go_operations))
+    issues.extend(validate_go_openapi_bidirectional(contracts, go_operations))
     return issues
 
 
@@ -64,28 +39,93 @@ def validate_django_contract_route(contract: EndpointContract, routes: dict[str,
     return [f"{contract.key}: Django 路由覆盖校验暂不支持路径 {contract.path}"]
 
 
-def validate_fastapi_contract_route(contract: EndpointContract, routes: dict[str, object]) -> list[str]:
-    """校验单个端点在 FastAPI v1 router 树中有覆盖。"""
-    route = normalized_contract_route(contract)
-    if route.startswith("oauth/"):
-        issues = validate_fastapi_prefixed_route(contract, routes, "oauth")
-    elif route.startswith("information/"):
-        issues = validate_fastapi_prefixed_route(contract, routes, "information")
-    elif route.startswith("system/"):
-        route_tail = route.removeprefix("system/")
-        resource = route_tail.split("/", 1)[0]
-        expected_prefix = FASTAPI_SYSTEM_PREFIXES.get(resource)
-        if expected_prefix and expected_prefix in str(routes["system"]):
-            issues = []
+def validate_go_contract_route(
+    contract: EndpointContract,
+    operations: dict[tuple[str, str], dict[str, object]],
+) -> list[str]:
+    """校验单个关键端点在 Go openapi.yaml 中的路径、方法、认证、权限和契约 key。"""
+    operation = operations.get((contract.method, contract.path))
+    if operation is None:
+        return [
+            f"{contract.key}: Go openapi.yaml 未覆盖具体端点 {contract.method} {contract.path!r}"
+        ]
+    issues: list[str] = []
+    if not operation.get("operation_id"):
+        issues.append(f"{contract.key}: Go openapi.yaml 缺少 operationId")
+    if bool(operation.get("security")) != contract.auth_required:
+        issues.append(
+            f"{contract.key}: Go openapi.yaml security 与 auth_required={contract.auth_required} 不一致"
+        )
+    expected_permission = contract.permissions[0] if contract.permissions else ""
+    if operation.get("permission") != expected_permission:
+        issues.append(
+            f"{contract.key}: Go openapi.yaml x-permission-code="
+            f"{operation.get('permission')!r}，期望 {expected_permission!r}"
+        )
+    if operation.get("contract_key") != contract.key:
+        issues.append(
+            f"{contract.key}: Go openapi.yaml x-contract-key={operation.get('contract_key')!r} 不一致"
+        )
+    return issues
+
+
+def validate_go_openapi_bidirectional(
+    contracts: tuple[EndpointContract, ...],
+    operations: dict[tuple[str, str], dict[str, object]],
+) -> list[str]:
+    """断言 Go openapi.yaml 与关键端点目录双向一致且操作元数据完整唯一。"""
+    issues: list[str] = []
+    contract_keys = {contract.key for contract in contracts}
+    seen_operation_ids: dict[str, tuple[str, str]] = {}
+    seen_contract_keys: dict[str, tuple[str, str]] = {}
+    for (method, path), operation in sorted(operations.items()):
+        location = (method, path)
+        operation_id = str(operation.get("operation_id") or "").strip()
+        if not operation_id:
+            issues.append(
+                f"go-backend/openapi.yaml: {method} {path} 缺少 operationId"
+            )
+        elif operation_id in seen_operation_ids:
+            previous = seen_operation_ids[operation_id]
+            issues.append(
+                f"go-backend/openapi.yaml: operationId {operation_id!r} 重复: "
+                f"{previous[0]} {previous[1]} 与 {method} {path}"
+            )
         else:
-            issues = [f"{contract.key}: FastAPI system router 未覆盖资源前缀 {resource!r}"]
-    elif route == "files" or route.startswith("files/"):
-        issues = validate_fastapi_prefixed_route(contract, routes, "files")
-    else:
-        issues = [f"{contract.key}: FastAPI 路由覆盖校验暂不支持路径 {contract.path}"]
-    if issues:
-        return issues
-    return validate_fastapi_endpoint_route(contract, routes)
+            seen_operation_ids[operation_id] = location
+
+        contract_key = str(operation.get("contract_key") or "").strip()
+        if contract_key:
+            if contract_key not in contract_keys:
+                issues.append(
+                    f"go-backend/openapi.yaml: {method} {path} 引用未知 "
+                    f"x-contract-key {contract_key!r}"
+                )
+            elif contract_key in seen_contract_keys:
+                previous = seen_contract_keys[contract_key]
+                issues.append(
+                    f"go-backend/openapi.yaml: x-contract-key {contract_key!r} 重复: "
+                    f"{previous[0]} {previous[1]} 与 {method} {path}"
+                )
+            else:
+                seen_contract_keys[contract_key] = location
+
+        if not operation.get("responses"):
+            issues.append(
+                f"go-backend/openapi.yaml: {method} {path} 缺少非空 responses 定义"
+            )
+    missing_keys = sorted(contract_keys - set(seen_contract_keys))
+    if missing_keys:
+        issues.append(
+            "go-backend/openapi.yaml: 缺少关键端点 x-contract-key 覆盖 "
+            f"{missing_keys}"
+        )
+    if len(operations) < len(contracts):
+        issues.append(
+            "go-backend/openapi.yaml: 操作数量少于关键端点契约数量 "
+            f"{len(operations)} < {len(contracts)}"
+        )
+    return issues
 
 
 def validate_django_oauth_route(
@@ -175,27 +215,15 @@ def is_django_detail_action_route(
     return action_key in routes["system_detail_actions"]
 
 
-def validate_fastapi_prefixed_route(
-    contract: EndpointContract,
-    routes: dict[str, object],
-    prefix_name: str,
-) -> list[str]:
-    """校验 FastAPI v1 总入口包含指定一级 router。"""
-    expected = f"{prefix_name}.router"
-    if expected in str(routes["v1"]):
-        return []
-    return [f"{contract.key}: FastAPI v1 router 未 include {expected}"]
-
-
-def validate_fastapi_endpoint_route(contract: EndpointContract, routes: dict[str, object]) -> list[str]:
-    """校验 FastAPI 具体 method/path，而不是只校验资源前缀。"""
+def validate_fastapi_contract_route(contract: EndpointContract, routes: dict[str, object]) -> list[str]:
+    """4A 兼容旧结构断言函数；主路由覆盖校验已切换为 Go openapi.yaml。"""
     endpoints = routes.get("fastapi_endpoints")
     if not isinstance(endpoints, set):
         return []
     expected = (contract.method, normalized_contract_route(contract))
     if expected in endpoints:
         return []
-    return [f"{contract.key}: FastAPI 未覆盖具体端点 {contract.method} {expected[1]!r}"]
+    return [f"{contract.key}: 未覆盖具体端点 {contract.method} {expected[1]!r}"]
 
 
 def load_django_routes(root: Path) -> dict[str, object]:
@@ -215,13 +243,88 @@ def load_django_routes(root: Path) -> dict[str, object]:
     }
 
 
-def load_fastapi_routes(root: Path) -> dict[str, object]:
-    """读取 FastAPI v1 和 system router 入口文本。"""
-    return {
-        "v1": read_text(root / "fastapi/app/api/v1/__init__.py"),
-        "system": read_text(root / "fastapi/app/api/v1/system/__init__.py"),
-        "fastapi_endpoints": extract_fastapi_endpoints(root),
-    }
+def load_go_routes(root: Path) -> dict[tuple[str, str], dict[str, object]]:
+    """读取 Go openapi.yaml 的真实业务操作元数据。"""
+    path = root / GO_OPENAPI_PATH
+    if not path.is_file():
+        return {}
+    return extract_go_openapi_operations(read_text(path))
+
+
+def extract_go_openapi_operations(text: str) -> dict[tuple[str, str], dict[str, object]]:
+    """解析生成格式稳定的 openapi.yaml，提取 method/path 操作与扩展字段。"""
+    operations: dict[tuple[str, str], dict[str, object]] = {}
+    current_path: str | None = None
+    current_key: tuple[str, str] | None = None
+    in_paths = False
+    lines = text.splitlines()
+    for index, raw_line in enumerate(lines):
+        line = raw_line.rstrip()
+        stripped = line.strip()
+        if not in_paths:
+            if stripped == "paths:":
+                in_paths = True
+            continue
+        if not stripped:
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        if indent == 0:
+            in_paths = False
+            continue
+        if indent == 2 and stripped.endswith(":"):
+            current_path = stripped[:-1].strip().strip("'\"")
+            current_key = None
+            continue
+        if indent == 4 and current_path is not None:
+            method = stripped[:-1] if stripped.endswith(":") else ""
+            if method.lower() in GO_OPENAPI_METHODS:
+                current_key = (method.upper(), current_path)
+                operations[current_key] = {
+                    "operation_id": "",
+                    "permission": "",
+                    "contract_key": "",
+                    "security": False,
+                    "responses": False,
+                }
+            else:
+                current_key = None
+            continue
+        if current_key is None or indent < 6:
+            continue
+        operation = operations[current_key]
+        if stripped.startswith("operationId:"):
+            operation["operation_id"] = parse_quoted_value(stripped.split(":", 1)[1])
+        elif stripped.startswith("x-permission-code:"):
+            operation["permission"] = parse_quoted_value(stripped.split(":", 1)[1])
+        elif stripped.startswith("x-contract-key:"):
+            operation["contract_key"] = parse_quoted_value(stripped.split(":", 1)[1])
+        elif stripped == "security: []":
+            operation["security"] = False
+        elif stripped == "security:":
+            operation["security"] = True
+        elif stripped.startswith("responses:"):
+            tail = stripped.split(":", 1)[1].strip()
+            if tail:
+                operation["responses"] = tail not in {"{}", "null", "~"}
+            else:
+                has_responses = False
+                for next_line in lines[index + 1 :]:
+                    next_stripped = next_line.strip()
+                    if not next_stripped:
+                        continue
+                    next_indent = len(next_line) - len(next_line.lstrip(" "))
+                    has_responses = next_indent > indent
+                    break
+                operation["responses"] = has_responses
+    return operations
+
+
+def parse_quoted_value(raw: str) -> str:
+    """解析 YAML 标量值与双引号字符串。"""
+    value = raw.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
+        return value[1:-1]
+    return value
 
 
 def extract_django_path_routes(text: str) -> set[str]:
@@ -261,31 +364,6 @@ def normalize_django_path(route: str) -> str:
 def normalized_contract_route(contract: EndpointContract) -> str:
     """去掉 /api/v1 前缀并统一路径尾部斜杠。"""
     return contract.path.removeprefix("/api/v1/").rstrip("/")
-
-
-def extract_fastapi_endpoints(root: Path) -> set[tuple[str, str]]:
-    """从已知 FastAPI 路由文件中提取 method/path 端点集合。"""
-    endpoints: set[tuple[str, str]] = set()
-    for relative_file, route_base in FASTAPI_ROUTE_BASES.items():
-        text = read_text(root / relative_file)
-        endpoints.update(extract_fastapi_file_endpoints(text, route_base))
-    return endpoints
-
-
-def extract_fastapi_file_endpoints(text: str, route_base: str) -> set[tuple[str, str]]:
-    """提取单个 FastAPI 路由文件里的装饰器端点。"""
-    endpoints: set[tuple[str, str]] = set()
-    pattern = r"@router\.(get|post|put|patch|delete)\(\s*(?:\n\s*)?['\"]([^'\"]*)['\"]"
-    for method, route_path in re.findall(pattern, text):
-        endpoints.add((method.upper(), normalize_fastapi_route(route_base, route_path)))
-    return endpoints
-
-
-def normalize_fastapi_route(route_base: str, route_path: str) -> str:
-    """组合 router 前缀与装饰器路径，并统一动态 ID 占位符。"""
-    parts = [part.strip("/") for part in (route_base, route_path) if part.strip("/")]
-    route = "/".join(parts)
-    return re.sub(r"\{[A-Za-z_]+_id\}", "{id}", route)
 
 
 def is_placeholder(segment: str) -> bool:

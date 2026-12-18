@@ -20,6 +20,7 @@ const (
 	defaultDatabaseURL        = "postgres://localhost:5432/dvadmin"
 	defaultRedisURL           = "redis://localhost:6379/0"
 	defaultCORSAllowedOrigins = "http://localhost:9527,http://127.0.0.1:9527"
+	defaultAllowedHosts       = "localhost,127.0.0.1"
 	defaultMaxUploadSize      = 10 * 1024 * 1024
 	defaultMediaRootDevTest   = "./media"
 	defaultMediaRootProd      = "/data/media"
@@ -44,6 +45,7 @@ type Config struct {
 	PasswordMaxLength        int
 	DefaultPassword          string
 	TrustedProxyIPs          string
+	AllowedHosts             []string
 	CORSAllowedOrigins       []string
 	LogLevel                 string
 	DBMinConns               int32
@@ -186,6 +188,10 @@ func LoadFromLookup(lookup lookupFunc) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	allowedHosts, err := loadAllowedHosts(lookup, appEnv)
+	if err != nil {
+		return nil, err
+	}
 	logLevel, err := parseStringValue(lookup, "LOG_LEVEL", "INFO", false)
 	if err != nil {
 		return nil, err
@@ -278,6 +284,7 @@ func LoadFromLookup(lookup lookupFunc) (*Config, error) {
 		PasswordMaxLength:        passwordMax,
 		DefaultPassword:          defaultPassword,
 		TrustedProxyIPs:          trustedProxyIPs,
+		AllowedHosts:             allowedHosts,
 		CORSAllowedOrigins:       corsOrigins,
 		LogLevel:                 logLevel,
 		DBMinConns:               int32(dbMinConns),
@@ -420,6 +427,37 @@ func loadCORSOrigins(lookup lookupFunc) ([]string, error) {
 		return nil, errors.New("CORS_ALLOWED_ORIGINS 不能为空")
 	}
 	return origins, nil
+}
+
+func loadAllowedHosts(lookup lookupFunc, appEnv string) ([]string, error) {
+	raw, exists := lookup("ALLOWED_HOSTS")
+	trimmed := strings.TrimSpace(raw)
+	if appEnv == EnvProduction && (!exists || trimmed == "") {
+		return nil, errors.New("生产环境必须设置 ALLOWED_HOSTS")
+	}
+	if !exists || trimmed == "" {
+		raw = defaultAllowedHosts
+	}
+	hosts := make([]string, 0)
+	seen := make(map[string]struct{})
+	for _, item := range strings.Split(raw, ",") {
+		host := strings.ToLower(strings.TrimSpace(item))
+		if host == "" {
+			continue
+		}
+		if strings.Contains(host, "://") || strings.ContainsAny(host, "/\\ \t\r\n") {
+			return nil, fmt.Errorf("ALLOWED_HOSTS 包含无效主机: %s", item)
+		}
+		if _, duplicate := seen[host]; duplicate {
+			continue
+		}
+		seen[host] = struct{}{}
+		hosts = append(hosts, host)
+	}
+	if len(hosts) == 0 {
+		return nil, errors.New("ALLOWED_HOSTS 不能为空")
+	}
+	return hosts, nil
 }
 
 func isPostgresURL(value string) bool {

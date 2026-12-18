@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 
@@ -102,3 +103,61 @@ def dict_subscript_assignment_keys(node: ast.AST) -> set[str]:
         if isinstance(target.slice, ast.Constant) and isinstance(target.slice.value, str):
             keys.add(target.slice.value)
     return keys
+
+
+def resolve_go_source(root: Path, source: str) -> tuple[Path, str]:
+    """解析 `go-backend/.../file.go:Symbol` 形式的 Go 源码证据。"""
+    path_part, separator, symbol = source.partition(":")
+    if not separator or not path_part or not symbol:
+        raise ValueError(f"Go 字段来源必须使用 <path>:<Symbol> 格式: {source}")
+    return root / path_part, symbol
+
+
+def go_source_has_symbol(source_text: str, symbol: str) -> bool:
+    """判断 Go 源文件声明了指定 struct 或函数符号。"""
+    escaped = re.escape(symbol)
+    struct_pattern = rf"(?m)^type\s+{escaped}\s+struct\s*\{{"
+    func_pattern = rf"(?m)^func\s+(?:\([^)]*\)\s*)?{escaped}\s*\("
+    return bool(re.search(struct_pattern, source_text) or re.search(func_pattern, source_text))
+
+
+def extract_go_struct_json_fields(source_text: str, symbol: str) -> dict[str, str] | None:
+    """提取 Go struct 的 JSON 字段到 Go 类型映射，展开同文件内嵌 struct。"""
+    structs: dict[str, tuple[dict[str, str], list[str]]] = {}
+    for match in re.finditer(r"(?ms)^type\s+(\w+)\s+struct\s*\{(.*?)^\}", source_text):
+        struct_name, body = match.group(1), match.group(2)
+        fields: dict[str, str] = {}
+        embedded: list[str] = []
+        for raw_line in body.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("//"):
+                continue
+            field_match = re.match(r"^(\w+)\s+([^\s`]+)(?:\s+`([^`]*)`)?$", line)
+            if field_match:
+                _, field_type, tags = field_match.groups()
+                json_tag_match = re.search(r'json:"([^"]+)"', tags or "")
+                if json_tag_match:
+                    json_name = json_tag_match.group(1).split(",", 1)[0]
+                    if json_name and json_name != "-":
+                        fields[json_name] = field_type
+                continue
+            if re.fullmatch(r"\w+", line):
+                embedded.append(line)
+        structs[struct_name] = (fields, embedded)
+    if symbol not in structs:
+        return None
+    resolved: dict[str, str] = {}
+    visiting: set[str] = set()
+
+    def resolve(name: str) -> None:
+        if name in visiting or name not in structs:
+            return
+        visiting.add(name)
+        fields, embedded = structs[name]
+        for embed_name in embedded:
+            resolve(embed_name)
+        for field_name, field_type in fields.items():
+            resolved[field_name] = field_type
+
+    resolve(symbol)
+    return resolved

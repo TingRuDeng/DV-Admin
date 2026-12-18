@@ -126,10 +126,11 @@ func newPhase3bEnvironmentOnPool(
 		CORSAllowedOrigins: []string{"http://localhost:9527", "http://127.0.0.1:9527"},
 		Health:             httpapi.NewHealthHandler(pool, redisPinger{client: redisClient}),
 	})
+	routes := httpapi.NewRouteRegistry(router)
 	oauth.NewHandler(service, authenticator).
 		WithAudit(auditMiddleware).
 		WithOIDC(oidcService).
-		RegisterRoutes(router)
+		RegisterRoutes(routes)
 	server := newHTTPTestServer(t, router)
 	return &phase3bEnvironment{
 		pool:        pool,

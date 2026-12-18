@@ -1,7 +1,12 @@
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from scripts import api_runtime_route_contracts as contracts
+from scripts.api_route_coverage_validation import load_go_routes
+
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class RuntimeRouteRegistryTests(unittest.TestCase):
@@ -15,6 +20,13 @@ class RuntimeRouteRegistryTests(unittest.TestCase):
             self.assertEqual(
                 contracts.normalize_path(sample), "/api/v1/system/users/{}"
             )
+
+    def test_go_openapi_routes_match_runtime_route_registry(self):
+        actual = {
+            (method, contracts.normalize_path(path))
+            for (method, path) in load_go_routes(ROOT)
+        }
+        self.assertEqual(actual, contracts.expected_routes("go"))
 
     def test_adding_removing_or_changing_method_is_not_silently_accepted(self):
         for backend in contracts.BOTH:
@@ -50,3 +62,7 @@ class RuntimeRouteRegistryTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(AssertionError, "Duplicate route"):
                 contracts.assert_runtime_route_registry()
+
+
+if __name__ == "__main__":
+    unittest.main()

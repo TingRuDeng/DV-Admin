@@ -12,8 +12,9 @@ MENU_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("children", "component", "perm", "routePath"),
         permissions=("system:permissions:query",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/menus/", "menus_tree")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/menus/:", 'x-contract-key: "menus_tree"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("menus", "MenusViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/menus.py", ("/", "system:permissions:query")),
             ContractEvidence("frontend/src/api/system/menu-api.ts", ("getList", "/api/system/menus")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/menus/",)),
         ),
@@ -27,8 +28,9 @@ MENU_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "type"),
         permissions=("system:permissions:add",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/menus/", "menus_create")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/menus/:", 'x-contract-key: "menus_create"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("menus", "MenusViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/menus.py", ("@router.post", "system:permissions:add")),
             ContractEvidence("frontend/src/api/system/menu-api.ts", ("create", 'method: "post"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("POST   /api/v1/system/menus/",)),
         ),
@@ -41,8 +43,9 @@ MENU_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "name", "type"),
         permissions=("system:permissions:edit",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/menus/{id}/", "menus_update")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/menus/{id}/:", 'x-contract-key: "menus_update"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("menus", "MenusViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/menus.py", ("@router.put", "system:permissions:edit")),
             ContractEvidence("frontend/src/api/system/menu-api.ts", ("update", 'method: "put"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("PUT    /api/v1/system/menus/{id}/",)),
         ),
@@ -54,8 +57,9 @@ MENU_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         permissions=("system:permissions:delete",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/menus/{id}/", "menus_delete")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/menus/{id}/:", 'x-contract-key: "menus_delete"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("menus", "MenusViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/menus.py", ("@router.delete", "system:permissions:delete")),
             ContractEvidence("frontend/src/api/system/menu-api.ts", ("deleteById", 'method: "delete"')),
             ContractEvidence("docs/API_ENDPOINTS.md", ("DELETE /api/v1/system/menus/{id}/",)),
         ),

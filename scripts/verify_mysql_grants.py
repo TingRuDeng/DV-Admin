@@ -20,14 +20,11 @@ def main() -> None:
     if sys.flags.optimize or os.environ.get("PYTHONOPTIMIZE"):
         raise RuntimeError("Assertions must be enabled for this regression gate")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", required=True, choices=("django", "fastapi"))
+    parser.add_argument("--backend", required=True, choices=("django",))
     parser.add_argument("--isolation", choices=ISOLATIONS)
     args = parser.parse_args()
-    project = ROOT / ("backend" if args.backend == "django" else "fastapi")
-    probe = (
-        project / "drf_admin/utils/mysql_grant_probe.py"
-        if args.backend == "django" else project / "tests/mysql_grant_probe.py"
-    )
+    project = ROOT / "backend"
+    probe = project / "drf_admin/utils/mysql_grant_probe.py"
     # Each run owns exactly this generated schema; never reset a configured application DB.
     with pymysql.connect(**credentials(), autocommit=True) as admin:
         with admin.cursor() as cursor:

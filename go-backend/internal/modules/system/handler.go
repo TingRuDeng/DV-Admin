@@ -46,68 +46,68 @@ func (h *Handler) middlewares(permission string) []func(http.Handler) http.Handl
 	return append(middlewares, h.permissions.RequirePerm(permission))
 }
 
-func (h *Handler) RegisterRoutes(router chi.Router) {
-	h.registerDepartmentRoutes(router)
-	h.registerMenuRoutes(router)
-	h.registerRoleRoutes(router)
-	h.registerUserRoutes(router)
-	h.registerLogRoutes(router)
-	h.registerNoticeRoutes(router)
+func (h *Handler) RegisterRoutes(routes *httpapi.RouteRegistry) {
+	h.registerDepartmentRoutes(routes)
+	h.registerMenuRoutes(routes)
+	h.registerRoleRoutes(routes)
+	h.registerUserRoutes(routes)
+	h.registerLogRoutes(routes)
+	h.registerNoticeRoutes(routes)
 }
 
-func (h *Handler) registerDepartmentRoutes(router chi.Router) {
-	router.With(h.middlewares("system:departments:query")...).Get("/api/v1/system/departments/", h.listDepartments)
-	router.With(h.middlewares("system:departments:query")...).Get("/api/v1/system/departments/options", h.listDepartmentOptions)
-	router.With(h.middlewares("system:departments:query")...).Get("/api/v1/system/departments/options/", h.listDepartmentOptions)
-	router.With(h.middlewares("system:departments:query")...).Get("/api/v1/system/departments/{id}/", h.getDepartment)
-	router.With(h.middlewares("system:departments:add")...).Post("/api/v1/system/departments/", h.createDepartment)
-	router.With(h.middlewares("system:departments:edit")...).Put("/api/v1/system/departments/{id}/", h.updateDepartment)
-	router.With(h.middlewares("system:departments:delete")...).Delete("/api/v1/system/departments/{id}/", h.deleteDepartment)
-	router.With(h.middlewares("system:departments:delete")...).Delete("/api/v1/system/departments/", h.bulkDeleteDepartments)
+func (h *Handler) registerDepartmentRoutes(routes *httpapi.RouteRegistry) {
+	routes.Get("/api/v1/system/departments/", "listDepartments", "depts_tree", true, "system:departments:query", h.listDepartments, h.middlewares("system:departments:query")...)
+	routes.Get("/api/v1/system/departments/options", "listDepartmentOptionsNoSlash", "", true, "system:departments:query", h.listDepartmentOptions, h.middlewares("system:departments:query")...)
+	routes.Get("/api/v1/system/departments/options/", "listDepartmentOptions", "", true, "system:departments:query", h.listDepartmentOptions, h.middlewares("system:departments:query")...)
+	routes.Get("/api/v1/system/departments/{id}/", "getDepartment", "", true, "system:departments:query", h.getDepartment, h.middlewares("system:departments:query")...)
+	routes.Post("/api/v1/system/departments/", "createDepartment", "depts_create", true, "system:departments:add", h.createDepartment, h.middlewares("system:departments:add")...)
+	routes.Put("/api/v1/system/departments/{id}/", "updateDepartment", "depts_update", true, "system:departments:edit", h.updateDepartment, h.middlewares("system:departments:edit")...)
+	routes.Delete("/api/v1/system/departments/{id}/", "deleteDepartment", "", true, "system:departments:delete", h.deleteDepartment, h.middlewares("system:departments:delete")...)
+	routes.Delete("/api/v1/system/departments/", "batchDeleteDepartments", "depts_delete", true, "system:departments:delete", h.bulkDeleteDepartments, h.middlewares("system:departments:delete")...)
 }
 
-func (h *Handler) registerMenuRoutes(router chi.Router) {
-	router.With(h.middlewares("system:permissions:query")...).Get("/api/v1/system/menus/", h.listMenus)
-	router.With(h.middlewares("system:permissions:query")...).Get("/api/v1/system/menus/options/", h.listMenuOptions)
-	router.With(h.middlewares("system:permissions:query")...).Get("/api/v1/system/menus/perms", h.listMenuPerms)
-	router.With(h.middlewares("system:permissions:query")...).Get("/api/v1/system/menus/perms/", h.listMenuPerms)
-	router.With(h.middlewares("system:permissions:query")...).Get("/api/v1/system/menus/{id}/", h.getMenu)
-	router.With(h.middlewares("system:permissions:add")...).Post("/api/v1/system/menus/", h.createMenu)
-	router.With(h.middlewares("system:permissions:edit")...).Put("/api/v1/system/menus/{id}/", h.updateMenu)
-	router.With(h.middlewares("system:permissions:delete")...).Delete("/api/v1/system/menus/{id}/", h.deleteMenu)
+func (h *Handler) registerMenuRoutes(routes *httpapi.RouteRegistry) {
+	routes.Get("/api/v1/system/menus/", "listMenus", "menus_tree", true, "system:permissions:query", h.listMenus, h.middlewares("system:permissions:query")...)
+	routes.Get("/api/v1/system/menus/options/", "listMenuOptions", "", true, "system:permissions:query", h.listMenuOptions, h.middlewares("system:permissions:query")...)
+	routes.Get("/api/v1/system/menus/perms", "listMenuPerms", "", true, "system:permissions:query", h.listMenuPerms, h.middlewares("system:permissions:query")...)
+	routes.Get("/api/v1/system/menus/perms/", "listMenuPermsAlias", "", true, "system:permissions:query", h.listMenuPerms, h.middlewares("system:permissions:query")...)
+	routes.Get("/api/v1/system/menus/{id}/", "getMenu", "", true, "system:permissions:query", h.getMenu, h.middlewares("system:permissions:query")...)
+	routes.Post("/api/v1/system/menus/", "createMenu", "menus_create", true, "system:permissions:add", h.createMenu, h.middlewares("system:permissions:add")...)
+	routes.Put("/api/v1/system/menus/{id}/", "updateMenu", "menus_update", true, "system:permissions:edit", h.updateMenu, h.middlewares("system:permissions:edit")...)
+	routes.Delete("/api/v1/system/menus/{id}/", "deleteMenu", "menus_delete", true, "system:permissions:delete", h.deleteMenu, h.middlewares("system:permissions:delete")...)
 }
 
-func (h *Handler) registerRoleRoutes(router chi.Router) {
-	router.With(h.middlewares("system:roles:query")...).Get("/api/v1/system/roles/", h.listRoles)
-	router.With(h.middlewares("system:roles:query")...).Get("/api/v1/system/roles/options/", h.listRoleOptions)
-	router.With(h.middlewares("system:roles:add")...).Post("/api/v1/system/roles/", h.createRole)
-	router.With(h.middlewares("system:roles:delete")...).Delete("/api/v1/system/roles/", h.batchDeleteRoles)
-	router.With(h.middlewares("system:roles:delete")...).Post("/api/v1/system/roles/batch-delete/retry/", h.retryBatchDeleteRoles)
-	router.With(h.middlewares("system:roles:query")...).Get("/api/v1/system/roles/{id}/", h.getRole)
-	router.With(h.middlewares("system:roles:edit")...).Put("/api/v1/system/roles/{id}/", h.updateRole)
-	router.With(h.middlewares("system:roles:delete")...).Delete("/api/v1/system/roles/{id}/", h.deleteRole)
-	router.With(h.middlewares("system:roles:query")...).Get("/api/v1/system/roles/{id}/menu-ids/", h.getRoleMenuIDs)
-	router.With(h.middlewares("system:roles:edit")...).Put("/api/v1/system/roles/{id}/menus/", h.assignRoleMenus)
-	router.With(h.middlewares("system:roles:query")...).Get("/api/v1/system/roles/{id}/menus/", h.getRoleMenus)
+func (h *Handler) registerRoleRoutes(routes *httpapi.RouteRegistry) {
+	routes.Get("/api/v1/system/roles/", "listRoles", "roles_page", true, "system:roles:query", h.listRoles, h.middlewares("system:roles:query")...)
+	routes.Get("/api/v1/system/roles/options/", "listRoleOptions", "", true, "system:roles:query", h.listRoleOptions, h.middlewares("system:roles:query")...)
+	routes.Post("/api/v1/system/roles/", "createRole", "roles_create", true, "system:roles:add", h.createRole, h.middlewares("system:roles:add")...)
+	routes.Delete("/api/v1/system/roles/", "batchDeleteRoles", "roles_delete", true, "system:roles:delete", h.batchDeleteRoles, h.middlewares("system:roles:delete")...)
+	routes.Post("/api/v1/system/roles/batch-delete/retry/", "retryBatchDeleteRoles", "roles_delete_retry", true, "system:roles:delete", h.retryBatchDeleteRoles, h.middlewares("system:roles:delete")...)
+	routes.Get("/api/v1/system/roles/{id}/", "getRole", "roles_form", true, "system:roles:query", h.getRole, h.middlewares("system:roles:query")...)
+	routes.Put("/api/v1/system/roles/{id}/", "updateRole", "roles_update", true, "system:roles:edit", h.updateRole, h.middlewares("system:roles:edit")...)
+	routes.Delete("/api/v1/system/roles/{id}/", "deleteRole", "", true, "system:roles:delete", h.deleteRole, h.middlewares("system:roles:delete")...)
+	routes.Get("/api/v1/system/roles/{id}/menu-ids/", "getRoleMenuIds", "roles_menu_ids", true, "system:roles:query", h.getRoleMenuIDs, h.middlewares("system:roles:query")...)
+	routes.Put("/api/v1/system/roles/{id}/menus/", "assignRoleMenus", "roles_menu_assign", true, "system:roles:edit", h.assignRoleMenus, h.middlewares("system:roles:edit")...)
+	routes.Get("/api/v1/system/roles/{id}/menus/", "getRoleMenus", "", true, "system:roles:query", h.getRoleMenus, h.middlewares("system:roles:query")...)
 }
 
-func (h *Handler) registerUserRoutes(router chi.Router) {
-	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/", h.listUsers)
-	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/options", h.listUserOptions)
-	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/options/", h.listUserOptions)
-	router.With(h.middlewares("system:users:import")...).Get("/api/v1/system/users/template", h.downloadUserImportTemplate)
-	router.With(h.middlewares("system:users:import")...).Post("/api/v1/system/users/import", h.importUsers)
-	router.With(h.middlewares("system:users:export")...).Post("/api/v1/system/users/export/", h.exportUsers)
-	router.With(h.middlewares("system:users:add")...).Post("/api/v1/system/users/", h.createUser)
-	router.With(h.middlewares("system:users:delete")...).Delete("/api/v1/system/users/", h.batchDeleteUsers)
-	router.With(h.middlewares("system:users:delete")...).Post("/api/v1/system/users/batch-delete/retry/", h.retryBatchDeleteUsers)
-	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/{id}/", h.getUser)
-	router.With(h.middlewares("system:users:edit")...).Put("/api/v1/system/users/{id}/", h.updateUser)
-	router.With(h.middlewares("system:users:edit")...).Patch("/api/v1/system/users/{id}/", h.partialUpdateUser)
-	router.With(h.middlewares("system:users:delete")...).Delete("/api/v1/system/users/{id}/", h.deleteUser)
-	router.With(h.middlewares("system:users:password:reset")...).Put("/api/v1/system/users/{id}/password/reset/", h.resetUserPassword)
-	router.With(h.middlewares("system:users:password:reset")...).Post("/api/v1/system/users/{id}/password/reset/", h.resetUserPasswordToDefault)
-	router.With(h.middlewares("system:users:query")...).Get("/api/v1/system/users/{id}/permissions/", h.getUserPermissions)
+func (h *Handler) registerUserRoutes(routes *httpapi.RouteRegistry) {
+	routes.Get("/api/v1/system/users/", "listUsers", "users_page", true, "system:users:query", h.listUsers, h.middlewares("system:users:query")...)
+	routes.Get("/api/v1/system/users/options", "listUserOptionsNoSlash", "", true, "system:users:query", h.listUserOptions, h.middlewares("system:users:query")...)
+	routes.Get("/api/v1/system/users/options/", "listUserOptions", "users_options", true, "system:users:query", h.listUserOptions, h.middlewares("system:users:query")...)
+	routes.Get("/api/v1/system/users/template", "downloadUserImportTemplate", "users_template", true, "system:users:import", h.downloadUserImportTemplate, h.middlewares("system:users:import")...)
+	routes.Post("/api/v1/system/users/import", "importUsers", "users_import", true, "system:users:import", h.importUsers, h.middlewares("system:users:import")...)
+	routes.Post("/api/v1/system/users/export/", "exportUsers", "users_export", true, "system:users:export", h.exportUsers, h.middlewares("system:users:export")...)
+	routes.Post("/api/v1/system/users/", "createUser", "users_create", true, "system:users:add", h.createUser, h.middlewares("system:users:add")...)
+	routes.Delete("/api/v1/system/users/", "batchDeleteUsers", "users_delete", true, "system:users:delete", h.batchDeleteUsers, h.middlewares("system:users:delete")...)
+	routes.Post("/api/v1/system/users/batch-delete/retry/", "retryBatchDeleteUsers", "users_delete_retry", true, "system:users:delete", h.retryBatchDeleteUsers, h.middlewares("system:users:delete")...)
+	routes.Get("/api/v1/system/users/{id}/", "getUser", "users_form", true, "system:users:query", h.getUser, h.middlewares("system:users:query")...)
+	routes.Put("/api/v1/system/users/{id}/", "updateUser", "users_update", true, "system:users:edit", h.updateUser, h.middlewares("system:users:edit")...)
+	routes.Patch("/api/v1/system/users/{id}/", "partialUpdateUser", "", true, "system:users:edit", h.partialUpdateUser, h.middlewares("system:users:edit")...)
+	routes.Delete("/api/v1/system/users/{id}/", "deleteUser", "", true, "system:users:delete", h.deleteUser, h.middlewares("system:users:delete")...)
+	routes.Put("/api/v1/system/users/{id}/password/reset/", "resetUserPassword", "users_password_reset", true, "system:users:password:reset", h.resetUserPassword, h.middlewares("system:users:password:reset")...)
+	routes.Post("/api/v1/system/users/{id}/password/reset/", "resetUserPasswordToDefault", "", true, "system:users:password:reset", h.resetUserPasswordToDefault, h.middlewares("system:users:password:reset")...)
+	routes.Get("/api/v1/system/users/{id}/permissions/", "getUserPermissions", "", true, "system:users:query", h.getUserPermissions, h.middlewares("system:users:query")...)
 }
 
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, destination any) error {

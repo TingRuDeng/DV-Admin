@@ -80,8 +80,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("username", "password"),
         response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/oauth/handler.go", ("/api/v1/oauth/login/", "auth_login")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/oauth/login/:", 'x-contract-key: "auth_login"')),
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("login/",)),
-            ContractEvidence("fastapi/app/api/v1/oauth/routes/login.py", ("/login/", "UserLogin")),
             ContractEvidence("frontend/src/api/auth-api.ts", ("/api/oauth", "/login/")),
         ),
     ),
@@ -93,6 +94,8 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("refreshToken",),
         response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/oauth/handler.go", ("/api/v1/oauth/refresh-token/", "auth_refresh")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/oauth/refresh-token/:", 'x-contract-key: "auth_refresh"')),
             ContractEvidence(
                 "backend/drf_admin/apps/oauth/urls.py",
                 ("refresh-token/", "RefreshTokenAPIView"),
@@ -100,10 +103,6 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ContractEvidence(
                 "backend/drf_admin/apps/oauth/views/oauth.py",
                 ("class RefreshTokenAPIView", "authentication_classes = []", "build_token_payload"),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/oauth/routes/session.py",
-                ('"/refresh-token/"', "RefreshTokenRequest", "issue_login_tokens"),
             ),
             ContractEvidence(
                 "frontend/src/api/auth-api.ts",
@@ -118,8 +117,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=False,
         response_fields=("authorizationUrl", "state", "flowSecret"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/oauth/handler.go", ("/api/v1/oauth/oidc/authorize/", "auth_oidc_authorize")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/oauth/oidc/authorize/:", 'x-contract-key: "auth_oidc_authorize"')),
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("oidc/authorize/",)),
-            ContractEvidence("fastapi/app/api/v1/oauth/routes/oidc.py", ("/oidc/authorize/",)),
             ContractEvidence("frontend/src/api/auth-api.ts", ("oidcAuthorize", "/oidc/authorize/")),
         ),
     ),
@@ -131,8 +131,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("authorizationCode", "state", "flowSecret"),
         response_fields=("accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/oauth/handler.go", ("/api/v1/oauth/oidc/login/", "auth_oidc_login")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/oauth/oidc/login/:", 'x-contract-key: "auth_oidc_login"')),
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("oidc/login/",)),
-            ContractEvidence("fastapi/app/api/v1/oauth/routes/oidc.py", ("/oidc/login/", "OidcLogin")),
             ContractEvidence("frontend/src/api/auth-api.ts", ("oidcLogin", "/oidc/login/")),
         ),
     ),
@@ -144,8 +145,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=(),
         response_fields=("endSessionUrl",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/oauth/handler.go", ("/api/v1/oauth/oidc/end-session/", "auth_oidc_end_session")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/oauth/oidc/end-session/:", 'x-contract-key: "auth_oidc_end_session"')),
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("oidc/end-session/",)),
-            ContractEvidence("fastapi/app/api/v1/oauth/routes/oidc.py", ("/oidc/end-session/",)),
             ContractEvidence("frontend/src/api/auth-api.ts", ("oidcEndSession", "/oidc/end-session/")),
         ),
     ),
@@ -156,8 +158,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         response_fields=("id", "username", "roles", "perms"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/oauth/handler.go", ("/api/v1/oauth/info/", "auth_info")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/oauth/info/:", 'x-contract-key: "auth_info"')),
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("info/",)),
-            ContractEvidence("fastapi/app/api/v1/oauth/routes/profile.py", ("/info/", "CurrentUser")),
             ContractEvidence("frontend/src/api/auth-api.ts", ("getInfo", "/info/")),
         ),
     ),
@@ -168,8 +171,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         response_fields=("children", "component", "meta", "path"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/oauth/handler.go", ("/api/v1/oauth/menus/routes/", "auth_routes")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/oauth/menus/routes/:", 'x-contract-key: "auth_routes"')),
             ContractEvidence("backend/drf_admin/apps/oauth/urls.py", ("menus/routes/",)),
-            ContractEvidence("fastapi/app/api/v1/oauth/routes/menus.py", ("/menus/routes/", "get_user_menus")),
             ContractEvidence("frontend/src/api/auth-api.ts", ("getRoutes", "/menus/routes/")),
         ),
     ),
@@ -184,12 +188,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         permissions=("system:users:query",),
         paginated=True,
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/", "users_page")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/:", 'x-contract-key: "users_page"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("users", "UsersViewSet")),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/user_routes/query.py",
-                ("/", "system:users:query", "page_params"),
-            ),
-            ContractEvidence("fastapi/app/api/pagination.py", ("page_params", 'alias="pageNum"', 'alias="pageSize"')),
             ContractEvidence("frontend/src/api/system/user-api.ts", ("getPage", "/api/system/users")),
         ),
     ),
@@ -201,8 +202,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "value", "label", "username", "namePinyin", "namePinyinInitials"),
         permissions=("system:users:query",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/options/", "users_options")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/options/:", 'x-contract-key: "users_options"')),
             ContractEvidence("backend/drf_admin/apps/system/views/users.py", ("UsersOptionsViewSet",)),
-            ContractEvidence("fastapi/app/api/v1/system/user_routes/query.py", ("/options/", "UserOption")),
             ContractEvidence("frontend/src/api/system/user-api.ts", ("getOptions", "/api/system/users")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET  /api/v1/system/users/options/",)),
         ),
@@ -215,8 +217,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "username", "roles"),
         permissions=("system:users:query",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/{id}/", "users_form")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/{id}/:", 'x-contract-key: "users_form"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("users", "UsersViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/user_routes/query.py", ("/{user_id}/", "UserFormOut")),
             ContractEvidence("frontend/src/api/system/user-api.ts", ("getFormData", "/api/system/users")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/users/{id}/",)),
         ),
@@ -230,8 +233,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "username", "name"),
         permissions=("system:users:add",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/", "users_create")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/:", 'x-contract-key: "users_create"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("users", "UsersViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/user_routes/mutation.py", ("@router.post", "system:users:add")),
             ContractEvidence("frontend/src/api/system/user-api.ts", ("create", 'method: "post"')),
         ),
     ),
@@ -243,8 +247,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("id", "username", "name"),
         permissions=("system:users:edit",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/{id}/", "users_update")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/{id}/:", 'x-contract-key: "users_update"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("users", "UsersViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/user_routes/mutation.py", ("@router.put", "system:users:edit")),
             ContractEvidence("frontend/src/api/system/user-api.ts", ("update", 'method: "put"')),
         ),
     ),
@@ -256,6 +261,8 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("password", "confirm_password"),
         permissions=("system:users:password:reset",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/{id}/password/reset/", "users_password_reset")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/{id}/password/reset/:", 'x-contract-key: "users_password_reset"')),
             ContractEvidence(
                 "backend/drf_admin/apps/system/urls.py",
                 ("users/<int:pk>/password/reset/", "ResetPasswordAPIView"),
@@ -263,10 +270,6 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ContractEvidence(
                 "backend/drf_admin/apps/system/views/users.py",
                 ("ResetPasswordAPIView", '"put": "password:reset"'),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/user_routes/password.py",
-                ("@router.put", "UserPasswordReset", "system:users:password:reset"),
             ),
             ContractEvidence(
                 "frontend/src/api/system/user-api.ts",
@@ -287,8 +290,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=BATCH_DELETE_RESPONSE_FIELDS,
         permissions=("system:users:delete",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/", "users_delete")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/:", 'x-contract-key: "users_delete"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("users", "UsersViewSet")),
-            ContractEvidence("fastapi/app/api/v1/system/user_routes/mutation.py", ("@router.delete", "system:users:delete")),
             ContractEvidence("frontend/src/api/system/user-api.ts", ("deleteByIds", 'method: "delete"')),
         ),
     ),
@@ -301,11 +305,9 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=BATCH_DELETE_RESPONSE_FIELDS,
         permissions=("system:users:delete",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/batch-delete/retry/", "users_delete_retry")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/batch-delete/retry/:", 'x-contract-key: "users_delete_retry"')),
             ContractEvidence("backend/drf_admin/apps/system/urls.py", ("users/batch-delete/retry/",)),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/user_routes/mutation.py",
-                ("/batch-delete/retry/", "system:users:delete"),
-            ),
             ContractEvidence(
                 "frontend/src/api/system/user-api.ts",
                 ("retryBatchDelete", "/batch-delete/retry/", 'method: "post"'),
@@ -321,6 +323,8 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("filename", "content", "contentType"),
         permissions=("system:users:import",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/template", "users_template")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/template:", 'x-contract-key: "users_template"')),
             ContractEvidence(
                 "backend/drf_admin/apps/system/urls.py",
                 ("users/template", "UserImportTemplateAPIView"),
@@ -328,10 +332,6 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ContractEvidence(
                 "backend/drf_admin/apps/system/views/users.py",
                 ("UserImportTemplateAPIView", '"get": "import"'),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/user_routes/import_export.py",
-                ('@router.get("/template"', "system:users:import"),
             ),
             ContractEvidence(
                 "frontend/src/api/system/user-api.ts",
@@ -349,6 +349,8 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("validCount", "skippedCount", "invalidCount", "messageList"),
         permissions=("system:users:import",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/import", "users_import")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/import:", 'x-contract-key: "users_import"')),
             ContractEvidence(
                 "backend/drf_admin/apps/system/urls.py",
                 ("users/import", "UserImportAPIView"),
@@ -356,10 +358,6 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ContractEvidence(
                 "backend/drf_admin/apps/system/views/users.py",
                 ("UserImportAPIView", '"post": "import"', 'get("deptId"'),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/user_routes/import_export.py",
-                ('@router.post(', 'alias="deptId"', "system:users:import"),
             ),
             ContractEvidence(
                 "frontend/src/api/system/user-api.ts",
@@ -375,6 +373,8 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         response_fields=("filename", "content", "contentType"),
         permissions=("system:users:export",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/system/handler.go", ("/api/v1/system/users/export/", "users_export")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/users/export/:", 'x-contract-key: "users_export"')),
             ContractEvidence(
                 "backend/drf_admin/apps/system/urls.py",
                 ("users/export/", "UserExportAPIView"),
@@ -382,10 +382,6 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ContractEvidence(
                 "backend/drf_admin/apps/system/views/users.py",
                 ("UserExportAPIView", '"post": "export"'),
-            ),
-            ContractEvidence(
-                "fastapi/app/api/v1/system/user_routes/import_export.py",
-                ('@router.post("/export/"', "system:users:export"),
             ),
             ContractEvidence(
                 "frontend/src/api/system/user-api.ts",
@@ -419,19 +415,8 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         permissions=("system:logs:query",),
         paginated=True,
         evidence=(
-            ContractEvidence(
-                "fastapi/app/api/v1/system/log_routes/query.py",
-                (
-                    "/page",
-                    "system:logs:query",
-                    "page_params",
-                    'alias="requestId"',
-                    'alias="objectType"',
-                    'alias="objectId"',
-                    'alias="startTime"',
-                ),
-            ),
-            ContractEvidence("fastapi/app/api/pagination.py", ("page_params", 'alias="pageNum"', 'alias="pageSize"')),
+            ContractEvidence("go-backend/internal/modules/system/log_handler.go", ("/api/v1/system/logs/page", "logs_page")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/logs/page:", 'x-contract-key: "logs_page"')),
             ContractEvidence(
                 "backend/drf_admin/apps/system/urls.py",
                 ("logs/page", "LogPageAPIView"),
@@ -445,7 +430,6 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
                 ("getPage", "/api/system/logs", "requestId", "objectType", "objectId"),
             ),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/logs/page", "objectType/objectId")),
-            ContractEvidence("fastapi/app/api/v1/README.md", ("GET /api/v1/system/logs/page",)),
         ),
     ),
     EndpointContract(
@@ -467,10 +451,8 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         ),
         permissions=("system:logs:query",),
         evidence=(
-            ContractEvidence(
-                "fastapi/app/api/v1/system/log_routes/query.py",
-                ("/{log_id}", "get_log_detail", "system:logs:query", "OperationLogOut"),
-            ),
+            ContractEvidence("go-backend/internal/modules/system/log_handler.go", ("/api/v1/system/logs/{id}", "logs_detail")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/system/logs/{id}:", 'x-contract-key: "logs_detail"')),
             ContractEvidence(
                 "backend/drf_admin/apps/system/urls.py",
                 ("logs/<int:id>", "LogResourceAPIView"),
@@ -481,7 +463,6 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
             ),
             ContractEvidence("frontend/src/api/system/log-api.ts", ("getDetail", "${LOG_BASE_URL}/${id}")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("GET    /api/v1/system/logs/{id}",)),
-            ContractEvidence("fastapi/app/api/v1/README.md", ("GET /api/v1/system/logs/{id}",)),
         ),
     ),
     EndpointContract(
@@ -492,15 +473,15 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         request_fields=("file",),
         response_fields=("name", "url", "path"),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/files/handler.go", ("/api/v1/files/", "files_upload")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/files/:", 'x-contract-key: "files_upload"')),
             ContractEvidence("backend/drf_admin/apps/files/urls.py", ("FileAPIView.as_view",)),
             ContractEvidence(
                 "backend/drf_admin/apps/files/views.py",
                 ("class FileAPIView", "def post", "save_upload_file"),
             ),
-            ContractEvidence("fastapi/app/api/v1/files/upload.py", ("@router.post", "save_upload_file")),
             ContractEvidence("frontend/src/api/file-api.ts", ("upload", "/api/v1/files/", "path")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("POST   /api/v1/files/", "name/url/path")),
-            ContractEvidence("fastapi/app/api/v1/README.md", ("POST /api/v1/files/", "name/url/path")),
         ),
     ),
     EndpointContract(
@@ -510,15 +491,15 @@ CRITICAL_ENDPOINT_CONTRACTS: tuple[EndpointContract, ...] = (
         auth_required=True,
         query_params=("filePath",),
         evidence=(
+            ContractEvidence("go-backend/internal/modules/files/handler.go", ("/api/v1/files/", "files_delete")),
+            ContractEvidence("go-backend/openapi.yaml", ("/api/v1/files/:", 'x-contract-key: "files_delete"')),
             ContractEvidence("backend/drf_admin/apps/files/urls.py", ("FileAPIView.as_view",)),
             ContractEvidence(
                 "backend/drf_admin/apps/files/views.py",
                 ("def delete", 'get("filePath")', "ensure_file_owner"),
             ),
-            ContractEvidence("fastapi/app/api/v1/files/upload.py", ("@router.delete", "filePath")),
             ContractEvidence("frontend/src/api/file-api.ts", ("delete", "/api/v1/files/")),
             ContractEvidence("docs/API_ENDPOINTS.md", ("DELETE /api/v1/files/",)),
-            ContractEvidence("fastapi/app/api/v1/README.md", ("DELETE /api/v1/files/",)),
         ),
     ),
 )

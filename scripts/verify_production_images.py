@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import subprocess
+import tarfile
 import time
 import urllib.error
 import urllib.request
@@ -128,12 +130,12 @@ def compose_environment() -> dict[str, str]:
 
 
 def verify_compose_configuration(backend: str) -> dict:
-    variant = "django" if backend == "backend" else "fastapi"
+    variant = "django" if backend == "backend" else "go" if backend == "go" else "fastapi"
     config = subprocess.run(
         [
             "docker",
             "compose",
-            *(["--profile", "ops"] if backend == "backend" else []),
+            *(["--profile", "ops"] if backend in {"backend", "go"} else []),
             "-f",
             str(ROOT / "deploy/compose.production.yml"),
             "-f",
@@ -179,6 +181,42 @@ def verify_compose_configuration(backend: str) -> dict:
         assert init_data["restart"] == "no"
         assert "bootstrap_seed" in init_data["command"]
         assert services["api"]["environment"]["ENVIRONMENT"] == "pro"
+    elif backend == "go":
+        api_environment = services["api"]["environment"]
+        assert api_environment["PORT"] == "8000"
+        assert api_environment["APP_ENV"] == "production"
+        assert api_environment["DEBUG"] == "false"
+        assert api_environment["MEDIA_ROOT"] == "/data/media"
+        for key in (
+            "ALLOWED_HOSTS",
+            "CORS_ALLOWED_ORIGINS",
+            "DATABASE_URL",
+            "REDIS_URL",
+            "REDIS_PASSWORD",
+            "SECRET_KEY",
+            "DEFAULT_PASSWORD",
+            "TRUSTED_PROXY_IPS",
+            "MAX_UPLOAD_SIZE",
+            "CAPTCHA_ENABLED",
+            "OIDC_ENABLED",
+            "OIDC_ISSUER",
+            "OIDC_CLIENT_ID",
+            "OIDC_CLIENT_SECRET",
+            "OIDC_REDIRECT_URI",
+        ):
+            assert key in api_environment, f"go api missing environment {key}"
+        assert api_environment["ALLOWED_HOSTS"]
+        assert services["api"]["command"] == ["/app/server", "serve"]
+        assert services["api"]["build"]["context"].endswith("go-backend")
+        assert services["api"]["build"]["dockerfile"] == "Dockerfile"
+        assert services["migrate"]["command"] == ["/app/server", "migrate"]
+        assert set(services["migrate"]["environment"]) == {"DATABASE_URL"}
+        seed = services["seed"]
+        assert seed["profiles"] == ["ops"]
+        assert seed["restart"] == "no"
+        assert seed["command"] == ["/app/server", "seed"]
+        assert seed["depends_on"]["migrate"]["condition"] == "service_completed_successfully"
+        assert seed["depends_on"]["postgres"]["condition"] == "service_healthy"
     else:
         assert services["api"]["environment"]["APP_ENV"] == "production"
         assert "tortoise" in services["migrate"]["command"]
@@ -187,6 +225,15 @@ def verify_compose_configuration(backend: str) -> dict:
 
 def inspect_image(backend: str, image: str, build: bool) -> dict:
     versions = json.loads((ROOT / "deploy/runtime-versions.json").read_text())
+    if backend == "go":
+        dockerfile = ROOT / "go-backend/Dockerfile"
+        context = ROOT / "go-backend"
+        if build:
+            print(f"Building {image}", flush=True)
+            docker("build", "-f", str(dockerfile), "-t", image, str(context))
+        inspect = json.loads(docker("image", "inspect", image))[0]
+        inspect_go_image(image, inspect)
+        return inspect
     if build:
         print(f"Building {image}", flush=True)
         docker(
@@ -251,13 +298,104 @@ def inspect_image(backend: str, image: str, build: bool) -> dict:
     return inspect
 
 
+def inspect_go_image(image: str, inspect: dict) -> None:
+    """验证 Go 生产镜像静态属性、无 shell/源码/工具链且默认二进制可执行。"""
+    config = inspect["Config"]
+    assert config["User"] == "10001:10001", config["User"]
+    assert config.get("Entrypoint") == ["/app/server"], config.get("Entrypoint")
+    assert config.get("Cmd") == ["serve"], config.get("Cmd")
+    assert "8000/tcp" in (config.get("ExposedPorts") or {}), config.get("ExposedPorts")
+    environment = dict(
+        item.split("=", 1) for item in config.get("Env", []) if "=" in item
+    )
+    assert environment.get("PORT") == "8000"
+    assert environment.get("APP_ENV") == "production"
+    assert environment.get("MEDIA_ROOT") == "/data/media"
+    health = config["Healthcheck"]["Test"]
+    assert health == ["CMD", "/app/server", "healthcheck"], health
+
+    container_name = f"{image.split(':', 1)[0]}-surface"
+    container_name = container_name.replace("/", "-")
+    try:
+        docker("create", "--name", container_name, image)
+        exported = subprocess.run(
+            ["docker", "export", container_name],
+            capture_output=True,
+            timeout=180,
+        )
+        if exported.returncode:
+            raise RuntimeError(
+                f"docker export failed: {exported.stderr.decode(errors='replace')[-2000:]}"
+            )
+        with tarfile.open(fileobj=io.BytesIO(exported.stdout), mode="r:") as archive:
+            members = {member.name.lstrip("./"): member for member in archive.getmembers()}
+        server_member = members.get("app/server")
+        assert server_member is not None, "runtime image missing /app/server"
+        assert server_member.mode & 0o111, "/app/server is not executable"
+        assert any(name == "data/media" or name.startswith("data/media/") for name in members), (
+            "runtime image missing writable /data/media directory"
+        )
+        forbidden = sorted(
+            name
+            for name in members
+            if name == "bin/sh"
+            or name.startswith("usr/local/go")
+            or name.startswith("src/")
+            or name.endswith("go.mod")
+            or name.endswith(".go")
+        )
+        assert not forbidden, f"runtime image leaks shell/toolchain/source: {forbidden[:10]}"
+    finally:
+        docker("rm", "-f", container_name, check=False)
+
+    usage = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "/app/server", image, "unknown"],
+        text=True,
+        capture_output=True,
+        timeout=60,
+    )
+    assert usage.returncode == 2 and "用法" in usage.stderr + usage.stdout, (
+        f"/app/server executable probe failed: {usage.returncode} "
+        f"{usage.stderr[-500:]} {usage.stdout[-500:]}"
+    )
+    shell = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "/bin/sh", image, "-c", "true"],
+        text=True,
+        capture_output=True,
+        timeout=60,
+    )
+    assert shell.returncode != 0, "runtime image must not include /bin/sh"
+    toolchain = subprocess.run(
+        ["docker", "run", "--rm", "--entrypoint", "/usr/local/go/bin/go", image, "version"],
+        text=True,
+        capture_output=True,
+        timeout=60,
+    )
+    assert toolchain.returncode != 0, "runtime image must not include Go toolchain"
+    print("go: non-root, static binary, no shell/toolchain/source, healthcheck command: OK", flush=True)
+
+
 def image_environment(backend: str, database_url: str, redis_container: str) -> dict[str, str]:
     common = {
         "SECRET_KEY": "isolated-image-verification-key-not-a-deployment-secret-2026",
         "DEBUG": "False",
         "DATABASE_URL": database_url,
     }
-    if backend == "fastapi":
+    if backend == "go":
+        common.update(
+            APP_ENV="production",
+            PORT="8000",
+            DEFAULT_PASSWORD="Isolated image test passphrase",
+            MEDIA_ROOT="/data/media",
+            ALLOWED_HOSTS="127.0.0.1,localhost,api",
+            CORS_ALLOWED_ORIGINS="http://localhost:9527",
+            REDIS_URL=f"redis://{redis_container}:6379/0",
+            REDIS_PASSWORD="",
+            MAX_UPLOAD_SIZE="10485760",
+            CAPTCHA_ENABLED="false",
+            OIDC_ENABLED="false",
+        )
+    elif backend == "fastapi":
         common.update(
             APP_ENV="production",
             DEFAULT_PASSWORD="Isolated image test passphrase",
@@ -279,6 +417,9 @@ def image_environment(backend: str, database_url: str, redis_container: str) -> 
 
 def verify_fail_closed_startup(backend: str, image: str) -> None:
     """Prove an image rejects unsafe production configuration before serving."""
+    if backend == "go":
+        verify_go_fail_closed_startup(image)
+        return
     base_environment = image_environment(
         backend,
         "postgresql://user:pass@postgres:5432/dv_admin",
@@ -349,6 +490,123 @@ def verify_fail_closed_startup(backend: str, image: str) -> None:
             f"returncode={result.returncode} output={combined_output[-1000:]}"
         )
         print(f"{backend}: {label} fail-closed startup: OK", flush=True)
+
+
+def verify_go_fail_closed_startup(image: str) -> None:
+    """逐项验证 Go 生产配置弱项在开始服务前非零退出并输出明确错误。"""
+    base_environment = image_environment(
+        "go",
+        "postgresql://user:pass@postgres:5432/dv_admin",
+        "redis",
+    )
+    cases = [
+        ("DEBUG=true", {"DEBUG": "true"}, "DEBUG"),
+        ("missing SECRET_KEY", {"SECRET_KEY": None}, "SECRET_KEY"),
+        (
+            "placeholder SECRET_KEY",
+            {"SECRET_KEY": "replace-with-a-generated-secret-key"},
+            "SECRET_KEY",
+        ),
+        ("short SECRET_KEY", {"SECRET_KEY": "short-secret-key"}, "SECRET_KEY"),
+        ("missing DEFAULT_PASSWORD", {"DEFAULT_PASSWORD": None}, "DEFAULT_PASSWORD"),
+        (
+            "weak DEFAULT_PASSWORD",
+            {"DEFAULT_PASSWORD": "change-me-production-passphrase-2026"},
+            "DEFAULT_PASSWORD",
+        ),
+        ("short DEFAULT_PASSWORD", {"DEFAULT_PASSWORD": "short"}, "DEFAULT_PASSWORD"),
+        ("overlong DEFAULT_PASSWORD", {"DEFAULT_PASSWORD": "A" * 129}, "DEFAULT_PASSWORD"),
+        (
+            "SQLite DATABASE_URL",
+            {"DATABASE_URL": "sqlite:///tmp/prod.db"},
+            "DATABASE_URL",
+        ),
+        (
+            "MySQL DATABASE_URL",
+            {"DATABASE_URL": "mysql://root:pass@mysql:3306/dv_admin"},
+            "DATABASE_URL",
+        ),
+        ("missing REDIS_URL", {"REDIS_URL": None}, "REDIS_URL"),
+        ("invalid REDIS_URL", {"REDIS_URL": "http://redis:6379/0"}, "REDIS_URL"),
+        ("relative MEDIA_ROOT", {"MEDIA_ROOT": "media"}, "MEDIA_ROOT"),
+        ("missing ALLOWED_HOSTS", {"ALLOWED_HOSTS": None}, "ALLOWED_HOSTS"),
+        ("empty ALLOWED_HOSTS", {"ALLOWED_HOSTS": ""}, "ALLOWED_HOSTS"),
+        ("wildcard ALLOWED_HOSTS", {"ALLOWED_HOSTS": "*"}, "ALLOWED_HOSTS"),
+        (
+            "partial wildcard ALLOWED_HOSTS",
+            {"ALLOWED_HOSTS": "localhost,*.example.com"},
+            "ALLOWED_HOSTS",
+        ),
+        ("wildcard CORS", {"CORS_ALLOWED_ORIGINS": "*"}, "CORS_ALLOWED_ORIGINS"),
+        (
+            "OIDC missing issuer",
+            {
+                "OIDC_ENABLED": "true",
+                "OIDC_CLIENT_ID": "dv-admin",
+                "OIDC_REDIRECT_URI": "https://admin.example.test/oidc/callback",
+            },
+            "OIDC_",
+        ),
+        (
+            "OIDC http issuer",
+            {
+                "OIDC_ENABLED": "true",
+                "OIDC_ISSUER": "http://idp.example.test/realms/dv",
+                "OIDC_CLIENT_ID": "dv-admin",
+                "OIDC_REDIRECT_URI": "https://admin.example.test/oidc/callback",
+            },
+            "OIDC_",
+        ),
+        (
+            "OIDC http redirect",
+            {
+                "OIDC_ENABLED": "true",
+                "OIDC_ISSUER": "https://idp.example.test/realms/dv",
+                "OIDC_CLIENT_ID": "dv-admin",
+                "OIDC_REDIRECT_URI": "http://admin.example.test/oidc/callback",
+            },
+            "OIDC_",
+        ),
+        ("PASSWORD_MIN_LENGTH below 15", {"PASSWORD_MIN_LENGTH": "14"}, "password bounds"),
+        ("PASSWORD_MAX_LENGTH above 128", {"PASSWORD_MAX_LENGTH": "129"}, "password bounds"),
+    ]
+    for label, overrides, expected_output in cases:
+        environment = {**base_environment}
+        for key, value in overrides.items():
+            if value is None:
+                environment.pop(key, None)
+            else:
+                environment[key] = value
+        container_name = f"{image.split(':', 1)[0]}-fail-closed-{uuid.uuid4().hex[:12]}"
+        arguments = [
+            "docker",
+            "run",
+            "--rm",
+            "--name",
+            container_name,
+        ]
+        for key, value in environment.items():
+            arguments.extend(["-e", f"{key}={value}"])
+        arguments.append(image)
+        try:
+            result = subprocess.run(
+                arguments,
+                text=True,
+                capture_output=True,
+                timeout=90,
+            )
+        finally:
+            docker("rm", "-f", container_name, check=False)
+        combined_output = result.stderr + result.stdout
+        assert result.returncode != 0, (
+            f"go: {label} unexpectedly started; returncode={result.returncode} "
+            f"output={combined_output[-1000:]}"
+        )
+        assert expected_output in combined_output, (
+            f"go: {label} did not reject with {expected_output!r}; "
+            f"returncode={result.returncode} output={combined_output[-1000:]}"
+        )
+        print(f"go: {label} fail-closed startup: OK", flush=True)
 
 
 def run_arguments(
@@ -504,7 +762,9 @@ def verify(backend: str, build: bool) -> None:
         wait_postgres(f"{name}-postgres")
 
         arguments = run_arguments(name, media_volume, environment)
-        if backend == "fastapi":
+        if backend == "go":
+            migration = ["migrate"]
+        elif backend == "fastapi":
             migration = [
                 "python",
                 "-m",
@@ -639,8 +899,6 @@ def verify(backend: str, build: bool) -> None:
             flush=True,
         )
 
-        path, content = upload_media(backend, f"{name}-api", proxy_url, docker)
-        assert_media_read(proxy_url, path, content)
         docker(
             "exec",
             f"{name}-nginx",
@@ -649,13 +907,30 @@ def verify(backend: str, build: bool) -> None:
             "if touch /data/media/should-not-exist; then exit 1; else exit 0; fi",
         )
         health = inspect["Config"]["Healthcheck"]["Test"]
-        assert health[0] == "CMD-SHELL"
-        docker("exec", f"{name}-api", "sh", "-c", health[1])
+        if backend == "go":
+            assert health == ["CMD", "/app/server", "healthcheck"]
+            docker("exec", f"{name}-api", "/app/server", "healthcheck")
+            path = "/media/avatar/default.png"
+            content = (ROOT / "backend/drf_admin/media/avatar/default.png").read_bytes()
+            assert_media_read(proxy_url, path, content)
+        else:
+            path, content = upload_media(backend, f"{name}-api", proxy_url, docker)
+            assert_media_read(proxy_url, path, content)
+            assert health[0] == "CMD-SHELL"
+            docker("exec", f"{name}-api", "sh", "-c", health[1])
 
         docker("stop", f"{name}-redis")
         wait_status(api_url + "/health/ready", 503)
         wait_status(proxy_url + "/health/ready", 503)
         wait_status(api_url + "/health/live", 200)
+        if backend == "go":
+            unhealthy = subprocess.run(
+                ["docker", "exec", f"{name}-api", "/app/server", "healthcheck"],
+                text=True,
+                capture_output=True,
+                timeout=30,
+            )
+            assert unhealthy.returncode != 0, "Go healthcheck must fail while Redis is down"
         docker("start", f"{name}-redis")
         wait_status(api_url + "/health/ready", 200)
         wait_status(proxy_url + "/health/ready", 200)
@@ -676,7 +951,8 @@ def verify(backend: str, build: bool) -> None:
             flush=True,
         )
 
-        verify_forwarded_proto(name, image, FRONTEND_IMAGE)
+        if backend != "go":
+            verify_forwarded_proto(name, image, FRONTEND_IMAGE)
 
         print(
             f"{backend}: actual workers, Docker probe, PostgreSQL 16 chain: OK; image={inspect['Id']}",
@@ -697,8 +973,8 @@ def verify(backend: str, build: bool) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--backend", choices=("backend", "fastapi", "all"), default="all")
+    parser.add_argument("--backend", choices=("backend", "fastapi", "go", "all"), default="all")
     parser.add_argument("--skip-build", action="store_true")
     args = parser.parse_args()
-    for project in ("backend", "fastapi") if args.backend == "all" else (args.backend,):
+    for project in ("backend", "go") if args.backend == "all" else (args.backend,):
         verify(project, not args.skip_build)
