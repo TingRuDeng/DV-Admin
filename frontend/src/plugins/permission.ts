@@ -1,4 +1,3 @@
-import type { RouteRecordRaw } from "vue-router";
 import NProgress from "@/utils/nprogress";
 import router from "@/router";
 import { usePermissionStore, useUserStore } from "@/store";
@@ -11,6 +10,59 @@ const permissionLogger = createLogger("permission");
 const whiteList = ["/login", "/oidc/callback", "/401", "/403", "/404"];
 
 let authStorageSyncBound = false;
+let routeInitEpoch = 0;
+let pendingRouteInit: Promise<boolean> | null = null;
+
+export function resetPendingRouteInit(): void {
+  routeInitEpoch += 1;
+  pendingRouteInit = null;
+}
+
+async function initializeDynamicRoutes(epoch: number): Promise<boolean> {
+  const permissionStore = usePermissionStore();
+  const userStore = useUserStore();
+
+  try {
+    if (!userStore.userInfo?.roles?.length) {
+      await userStore.getUserInfo();
+    }
+    if (epoch !== routeInitEpoch) {
+      return false;
+    }
+
+    const dynamicRoutes = await permissionStore.generateRoutes();
+    if (epoch !== routeInitEpoch) {
+      return false;
+    }
+
+    for (const route of dynamicRoutes) {
+      if (epoch !== routeInitEpoch) {
+        return false;
+      }
+      router.addRoute(route);
+    }
+    return true;
+  } catch (error) {
+    if (epoch !== routeInitEpoch) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function ensureDynamicRoutes(): Promise<boolean> {
+  if (!pendingRouteInit) {
+    // 首屏并发导航共用同一次初始化，无论成功或失败都在 finally 释放以便后续重试。
+    const epoch = routeInitEpoch;
+    const trackedPromise = initializeDynamicRoutes(epoch).finally(() => {
+      if (pendingRouteInit === trackedPromise) {
+        pendingRouteInit = null;
+      }
+    });
+    pendingRouteInit = trackedPromise;
+  }
+  return pendingRouteInit;
+}
 
 /**
  * 同步其他标签页的登出行为，避免本标签页继续使用已失效的登录态。
@@ -67,15 +119,14 @@ export function setupPermission() {
 
       // 动态路由生成
       if (!permissionStore.isRouteGenerated) {
-        if (!userStore.userInfo?.roles?.length) {
-          await userStore.getUserInfo();
+        const initialized = await ensureDynamicRoutes();
+        if (!initialized && !userStore.isLoggedIn()) {
+          if (whiteList.includes(to.path)) {
+            return;
+          }
+          NProgress.done();
+          return `/login?redirect=${encodeURIComponent(to.fullPath)}`;
         }
-
-        const dynamicRoutes = await permissionStore.generateRoutes();
-        dynamicRoutes.forEach((route: RouteRecordRaw) => {
-          router.addRoute(route);
-        });
-
         return { ...to, replace: true };
       }
 

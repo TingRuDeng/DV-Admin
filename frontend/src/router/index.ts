@@ -1,5 +1,6 @@
 import type { App } from "vue";
 import { createRouter, createWebHistory, type RouteRecordRaw } from "vue-router";
+import { setupChunkErrorRecovery } from "./chunk-error";
 
 export const Layout = () => import("@/layouts/index.vue");
 
@@ -97,6 +98,7 @@ const router = createRouter({
 
 // 全局注册 router
 export function setupRouter(app: App<Element>) {
+  setupChunkErrorRecovery(router);
   app.use(router);
 }
 

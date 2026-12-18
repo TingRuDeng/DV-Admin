@@ -76,6 +76,36 @@ class NginxRenderTests(unittest.TestCase):
         self.assertIn("try_files $uri $uri/ /index.html;", result.stdout)
         self.assertIn("location /ws/ {", result.stdout)
 
+    def test_entry_html_no_cache_and_missing_hashed_assets_return_404(self):
+        result = render("10.0.0.0/8")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rendered = result.stdout
+        index_marker = "location = /index.html {"
+        asset_marker = "location ~* ^/(js|css|fonts|img)/ {"
+        spa_marker = "location / {"
+
+        self.assertIn(index_marker, rendered)
+        self.assertIn(asset_marker, rendered)
+        index_block = rendered.split(index_marker, 1)[1].split("}", 1)[0]
+        self.assertIn("root /usr/share/nginx/html;", index_block)
+        self.assertIn('add_header Cache-Control "no-cache";', index_block)
+
+        asset_block = rendered.split(asset_marker, 1)[1].split("}", 1)[0]
+        self.assertIn("root /usr/share/nginx/html;", asset_block)
+        self.assertIn("try_files $uri =404;", asset_block)
+        self.assertIn(
+            'add_header Cache-Control "public, max-age=31536000, immutable";', asset_block
+        )
+
+        # 入口 HTML 与静态分片规则必须位于 SPA 回退之前，避免被 /index.html 兜底吞掉。
+        self.assertLess(rendered.index(index_marker), rendered.index(spa_marker))
+        self.assertLess(rendered.index(asset_marker), rendered.index(spa_marker))
+        spa_block = rendered.split(spa_marker, 1)[1].split("}", 1)[0]
+        self.assertIn("try_files $uri $uri/ /index.html;", spa_block)
+        self.assertIn("location ^~ /media/ {", rendered)
+        self.assertIn("alias /data/media/;", rendered)
+
     def test_invalid_cidr_is_rejected(self):
         result = render("10.0.0.0/8;include")
 

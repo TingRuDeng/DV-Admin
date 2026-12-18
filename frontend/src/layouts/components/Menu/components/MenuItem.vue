@@ -4,7 +4,7 @@
     <template
       v-if="
         // 未配置始终显示，使用唯一子节点替换父节点显示为叶子节点
-        (hasOneShowingChild(item.children, item) &&
+        (hasOneShowingChild &&
           !item.meta?.alwaysShow &&
           (!onlyOneChild.children || onlyOneChild.noShowingChildren)) ||
         // 即使配置了始终显示，但无子节点，也显示为叶子节点
@@ -20,7 +20,7 @@
           class="menu-item-link"
           :to="{
             path: resolvePath(onlyOneChild.path),
-            query: onlyOneChild.meta.params,
+            query: onlyOneChild.meta.params as LocationQueryRaw,
           }"
         >
           <MenuItemContent
@@ -72,7 +72,8 @@ defineOptions({
 });
 
 import path from "path-browserify";
-import { RouteRecordRaw, useRoute } from "vue-router";
+import type { LocationQueryRaw, RouteRecordRaw } from "vue-router";
+import { useRoute } from "vue-router";
 
 import { isExternal } from "@/utils";
 
@@ -104,39 +105,27 @@ const props = defineProps({
 
 const route = useRoute();
 
-// 可见的唯一子节点
-const onlyOneChild = ref();
+type MenuRoute = RouteRecordRaw & { noShowingChildren?: boolean };
 
-/**
- * 检查是否仅有一个可见子节点
- *
- * @param children 子路由数组
- * @param parent 父级路由
- * @returns 是否仅有一个可见子节点
- */
-function hasOneShowingChild(children: RouteRecordRaw[] = [], parent: RouteRecordRaw) {
-  // 过滤出可见子节点
-  const showingChildren = children.filter((route: RouteRecordRaw) => {
-    if (!route.meta?.hidden) {
-      onlyOneChild.value = route;
-      return true;
-    }
-    return false;
-  });
+// 菜单树在渲染期间只读取派生状态，不在模板求值中写入 ref，避免触发递归更新。
+const visibleChildren = computed(() =>
+  (props.item.children ?? []).filter((child: RouteRecordRaw) => !child.meta?.hidden)
+);
 
-  // 仅有一个节点
-  if (showingChildren.length === 1) {
-    return true;
+const hasOneShowingChild = computed(() => visibleChildren.value.length <= 1);
+
+const onlyOneChild = computed<MenuRoute>(() => {
+  if (visibleChildren.value.length === 1) {
+    return visibleChildren.value[0];
   }
 
-  // 无子节点时
-  if (showingChildren.length === 0) {
-    // 父节点设置为唯一显示节点，并标记为无子节点
-    onlyOneChild.value = { ...parent, path: "", noShowingChildren: true };
-    return true;
+  if (visibleChildren.value.length === 0) {
+    return { ...props.item, path: "", noShowingChildren: true } as unknown as MenuRoute;
   }
-  return false;
-}
+
+  // 多子节点时该值不会进入叶子分支，保留父节点可避免模板访问未定义值。
+  return props.item as MenuRoute;
+});
 
 const activePath = computed(() =>
   typeof route.meta?.activeMenu === "string" && route.meta.activeMenu
@@ -147,10 +136,10 @@ const activePath = computed(() =>
 // 当前一级项本身是激活页，或它包含激活的子路由时，图标使用 duotone。
 // 递归子组件的 basePath 已是当前节点完整路径，不能再拼接一次 item.path。
 const isMenuActive = computed(() => {
-  const candidates = [resolvePath("")];
-  if (onlyOneChild.value?.path) {
-    candidates.push(resolvePath(onlyOneChild.value.path));
-  }
+  const candidates = [
+    resolvePath(""),
+    ...visibleChildren.value.map((child) => resolvePath(child.path)),
+  ];
 
   return candidates
     .filter((candidate): candidate is string => Boolean(candidate))

@@ -223,7 +223,7 @@ test.describe("日志管理链路 smoke", () => {
     await expect(page.locator("tbody").getByText("失败", { exact: true })).toBeVisible();
 
     await page.getByLabel("请求 ID").fill("audit-request-901");
-    await page.getByRole("button", { name: "搜索", exact: true }).click();
+    await page.getByLabel("请求 ID").press("Enter");
     await expect.poll(() => state.seenRequestIds).toContain("audit-request-901");
     await expect(page.locator("tbody").getByText("删除用户失败")).toBeVisible();
 
@@ -257,7 +257,7 @@ test.describe("日志高级筛选", () => {
 
     await page.getByLabel("请求 ID").fill("audit-request-901");
     await objectTypeField.fill("system.users");
-    await page.getByRole("button", { name: "搜索", exact: true }).click();
+    await objectTypeField.press("Enter");
     await expect.poll(() => state.seenRequestIds).toContain("audit-request-901");
 
     await page.getByRole("button", { name: "重置", exact: true }).click();

@@ -28,11 +28,17 @@ export const usePermissionStore = defineStore("permission", () => {
   const mixLayoutSideMenus = ref<RouteRecordRaw[]>([]);
   // 动态路由是否已生成
   const isRouteGenerated = ref(false);
+  // 路由生成代数：重置后旧的 generateRoutes 返回不得写回状态
+  let routeGeneration = 0;
 
   /** 生成动态路由 */
   async function generateRoutes(): Promise<RouteRecordRaw[]> {
+    const requestGeneration = routeGeneration;
     try {
       const data = await AuthAPI.getRoutes(); // 获取当前登录人的菜单路由
+      if (requestGeneration !== routeGeneration) {
+        return [];
+      }
       const dynamicRoutes = transformRoutes(data);
 
       routes.value = [...constantRoutes, ...dynamicRoutes];
@@ -41,6 +47,9 @@ export const usePermissionStore = defineStore("permission", () => {
 
       return dynamicRoutes;
     } catch (error) {
+      if (requestGeneration !== routeGeneration) {
+        return [];
+      }
       // 路由生成失败，重置状态
       isRouteGenerated.value = false;
       throw error;
@@ -55,6 +64,7 @@ export const usePermissionStore = defineStore("permission", () => {
 
   /** 重置路由状态 */
   const resetRouter = () => {
+    routeGeneration += 1;
     // 移除动态添加的路由
     const constantRouteNames = new Set(constantRoutes.map((route) => route.name).filter(Boolean));
     routes.value.forEach((route) => {

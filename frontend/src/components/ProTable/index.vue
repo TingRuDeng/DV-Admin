@@ -44,6 +44,7 @@ import type { TableInstance } from "element-plus";
 import DataPanel from "@/components/DataPanel/index.vue";
 import Pagination from "@/components/Pagination/index.vue";
 import type { ProTableExpose, ProTablePaginationPayload, ProTableRequestResult } from "./types";
+import { trackTextInputEvents } from "./text-input-debounce";
 
 defineOptions({
   inheritAttrs: false,
@@ -66,6 +67,8 @@ const props = withDefaults(
     immediate?: boolean;
     rowKey?: string | ((row: unknown) => string);
     showPagination?: boolean;
+    // 普通文本输入的自动刷新防抖；下拉、日期、清空与显式 reload 不受影响。
+    debounceMs?: number;
     // 可选：无固定高度且非原生滚动条时，让横向滚动条吸底并可通过键盘聚焦
     stickyHorizontalScrollbar?: boolean;
   }>(),
@@ -79,6 +82,7 @@ const props = withDefaults(
     immediate: true,
     rowKey: "id",
     showPagination: true,
+    debounceMs: 280,
     stickyHorizontalScrollbar: false,
   }
 );
@@ -166,6 +170,44 @@ const limitProxy = computed({
 let pendingAutoReload: boolean | undefined;
 let requestSequence = 0;
 let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+let imePendingRefresh = false;
+let unmounted = false;
+const textInputTracker = trackTextInputEvents();
+
+function cancelDebouncedReload() {
+  if (debounceTimer !== undefined) {
+    clearTimeout(debounceTimer);
+    debounceTimer = undefined;
+  }
+}
+
+function scheduleDebouncedReload() {
+  cancelDebouncedReload();
+  if (props.debounceMs <= 0) {
+    queueAutoReload(true);
+    return;
+  }
+  debounceTimer = setTimeout(() => {
+    debounceTimer = undefined;
+    if (unmounted) {
+      return;
+    }
+    if (textInputTracker.isComposing()) {
+      imePendingRefresh = true;
+      return;
+    }
+    queueAutoReload(true);
+  }, props.debounceMs);
+}
+
+const releaseCompositionEnd = textInputTracker.onCompositionEnd(() => {
+  if (unmounted || !imePendingRefresh || !isRequestMode.value || !props.immediate) {
+    return;
+  }
+  imePendingRefresh = false;
+  scheduleDebouncedReload();
+});
 
 async function runReload(resetPage: boolean) {
   if (!props.request) {
@@ -229,6 +271,8 @@ function queueAutoReload(resetPage: boolean) {
 
 async function reload(resetPage: boolean = false) {
   // 显式刷新接管同一事件循环内的自动刷新，保证 resetFields + reload(true) 只发一笔请求。
+  cancelDebouncedReload();
+  imePendingRefresh = false;
   pendingAutoReload = undefined;
   await runReload(resetPage);
 }
@@ -279,12 +323,32 @@ watch(
     if (!isRequestMode.value || !props.immediate) {
       return;
     }
+    if (textInputTracker.isComposing()) {
+      cancelDebouncedReload();
+      imePendingRefresh = true;
+      return;
+    }
+    if (
+      (textInputTracker.isTextInputEvent() || textInputTracker.isCompositionEnding()) &&
+      props.debounceMs > 0
+    ) {
+      imePendingRefresh = false;
+      scheduleDebouncedReload();
+      return;
+    }
+    imePendingRefresh = false;
+    cancelDebouncedReload();
     queueAutoReload(true);
   },
   { deep: true, flush: "sync" }
 );
 
 onBeforeUnmount(() => {
+  unmounted = true;
+  imePendingRefresh = false;
+  cancelDebouncedReload();
+  releaseCompositionEnd();
+  textInputTracker.release();
   pendingAutoReload = undefined;
   requestSequence += 1;
   if (loadingTimer !== undefined) {
