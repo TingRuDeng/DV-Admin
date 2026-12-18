@@ -205,7 +205,6 @@ jobs:
       DATABASE_URL: postgresql://dv_admin:go-integration-ci-password@127.0.0.1:5432/dv_admin
       REDIS_URL: redis://127.0.0.1:16379/0
       NO_PROXY: localhost,127.0.0.1,::1
-      no_proxy: localhost,127.0.0.1,::1
     steps:
       - name: Checkout repository
         env:
@@ -385,7 +384,6 @@ jobs:
           DATABASE_URL: postgresql://dv_admin:go-browser-ci-password@127.0.0.1:5432/dv_admin
           REDIS_URL: redis://127.0.0.1:16379/0
           NO_PROXY: localhost,127.0.0.1,::1
-          no_proxy: localhost,127.0.0.1,::1
         run: go test -tags=integration -count=1 -v ./internal/integration -run TestLiveHTTP
       - name: Upload real backend Playwright artifacts
         if: always()
