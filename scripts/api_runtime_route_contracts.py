@@ -95,6 +95,13 @@ SUPPLEMENTAL_ROUTES = (
         "PATCH", "/api/v1/system/users/{id}", BOTH, "compat", "legacy partial update"
     ),
     RouteRegistration(
+        "POST",
+        "/api/v1/system/client-errors",
+        BOTH,
+        "shared",
+        "authenticated frontend diagnostics logging",
+    ),
+    RouteRegistration(
         "DELETE", "/api/v1/system/menus", DJANGO, "compat", "legacy JSON batch delete"
     ),
     RouteRegistration(

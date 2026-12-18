@@ -40,6 +40,7 @@ import { store as piniaStore } from "@/store";
 import { usePermissionStore } from "@/store/modules/permission-store";
 import { useUserStore } from "@/store/modules/user-store";
 import { AuthStorage } from "@/utils/auth";
+import { clearClientDiagnostics } from "@/utils/client-diagnostics";
 
 const backendRoutes: RouteVO[] = [
   {
@@ -100,8 +101,10 @@ describe("permission 动态路由初始化单飞", () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 202 }));
     localStorage.clear();
     sessionStorage.clear();
+    clearClientDiagnostics();
     await resetRouterLocation();
     setLoggedInTokens();
 
@@ -110,6 +113,7 @@ describe("permission 动态路由初始化单飞", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -157,6 +161,16 @@ describe("permission 动态路由初始化单飞", () => {
 
     expect(AuthAPI.getInfo).toHaveBeenCalledTimes(1);
     expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
+    const reportCalls = vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => String(url).includes("/system/client-errors/"));
+    expect(reportCalls).toHaveLength(1);
+    const reportInit = reportCalls[0][1];
+    expect(reportInit?.method).toBe("POST");
+    expect(reportInit?.keepalive).toBe(true);
+    const reportBody = JSON.parse(String(reportInit?.body)) as Record<string, unknown>;
+    expect(reportBody.kind).toBe("guard_error");
+    expect(reportBody.path).toBe("/target-a");
     expect(useUserStore().isLoggedIn()).toBe(false);
     expect(useUserStore().userInfo.roles).toEqual([]);
     expect(usePermissionStore().isRouteGenerated).toBe(false);

@@ -21,6 +21,7 @@
 import { type RouteLocationNormalized } from "vue-router";
 import { useSettingsStore, useTagsViewStore } from "@/store";
 import variables from "@/styles/variables.module.scss";
+import { reportClientError } from "@/utils/client-diagnostics";
 import { getRouteRenderKey } from "@/utils/view-cache";
 import { createLogger } from "@/utils/logger";
 import Error404 from "@/views/error/404.vue";
@@ -45,6 +46,14 @@ const currentComponent = (component: Component, route: RouteLocationNormalized) 
           return h(component);
         } catch (error) {
           appMainLogger.error(`渲染路由组件失败: ${componentName}`, error);
+          reportClientError({
+            kind: "app_render_error",
+            message: error instanceof Error ? error.message : String(error || "渲染路由组件失败"),
+            stack: error instanceof Error ? error.stack : undefined,
+            path: route.fullPath,
+            component: componentName,
+            info: "render",
+          });
           return h(Error404);
         }
       },

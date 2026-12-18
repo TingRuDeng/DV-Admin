@@ -1,7 +1,15 @@
 
 from django.urls import include, path
 
-from drf_admin.apps.system.views import departments, logs, menus, notices, roles, users
+from drf_admin.apps.system.views import (
+    client_errors,
+    departments,
+    logs,
+    menus,
+    notices,
+    roles,
+    users,
+)
 from drf_admin.utils import routers
 
 router = routers.AdminRouter()
@@ -46,6 +54,7 @@ urlpatterns = [
     path('logs/clear/<int:days>', logs.LogClearAPIView.as_view()),  # 清理历史日志
     path('logs/<int:id>', logs.LogResourceAPIView.as_view()),  # 日志详情或单条删除
     path('logs/<str:ids>', logs.LogResourceAPIView.as_view()),  # 批量删除日志
+    path('client-errors/', client_errors.ClientErrorReportAPIView.as_view()),  # 前端异常诊断上报
 
     path('', include(router.urls)),
 ]

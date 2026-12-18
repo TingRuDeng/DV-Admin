@@ -634,6 +634,18 @@ DELETE /api/v1/system/logs/clear/{days}            # 清理历史日志
 - `/logs/page` 支持通过 `objectType` 与 `objectId` 精确筛选；详情与列表返回 `objectType/objectId/requestContext`。
 - Django 对非法 `status/pageNum/pageSize/startTime/endTime/startDate/endDate/ids` 会返回 400，避免把外部输入解析错误暴露为 500；Go 侧通过 Query/Path 类型约束处理同类入参。
 
+### 前端异常诊断上报
+
+```
+POST   /api/v1/system/client-errors/              # 受控上报前端错误摘要，返回 202 与标准成功信封
+```
+
+- Django 与 Go 均仅允许已登录用户上报（不要求管理员菜单按钮权限）；匿名请求返回 401。
+- 请求体按白名单字段接收：`kind`（`vue_error` / `window_error` / `unhandled_rejection` / `chunk_error` / `guard_error` / `app_render_error`）、`message`（必填非空，最多 500 字符）、可选 `path`（最多 256 字符，服务端去除 query/hash）、`stack`（最多 2000 字符）、`recentRoutes`（最多 10 项、每项最多 256 字符，去除 query/hash）、`component` / `info`（各最多 120 字符）；多余字段、类型错误或超长字段返回 400。Go 同时限制请求体不超过 16 KiB，并兼容有无尾斜杠的路径。
+- 单个用户限流 `30/min`，超限返回 429（Go 附带 `Retry-After`）。
+- 服务端二次脱敏控制字符、Header、Bearer、URL query 凭据与 JWT，保留自由文本中的 `code`/`state`；仅写入运行日志（Django `client_error` 日志文件与控制台，Go `slog` 结构化日志 `logger=client_error` 并关联 `requestId`），不写入数据库，也不写入管理员「操作日志」表。
+- Django 与 Go 均返回 HTTP `202` 与各自标准成功信封，统一通过 `code == 20000` 与 `data.accepted == true` 表达受理结果：Django 返回 `{"code": 20000, "msg": "成功", "errors": null, "data": {"accepted": true}}`，Go 返回 `{"code": 20000, "message": "success", "data": {"accepted": true}}`。响应信封不包含裸 `{"accepted": true}` 变体；限流存储不可用时 Go 返回 `503` 标准错误信封。
+
 ---
 
 ## 个人中心模块 (Information)
