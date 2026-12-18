@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouteLocationNormalized, Router } from "vue-router";
 import { isChunkLoadError, setupChunkErrorRecovery } from "@/router/chunk-error";
+import { AuthStorage } from "@/utils/auth";
+import { clearClientDiagnostics } from "@/utils/client-diagnostics";
 
 type ErrorHandler = (
   error: unknown,
@@ -124,7 +126,10 @@ describe("setupChunkErrorRecovery", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     sessionStorage.clear();
+    clearClientDiagnostics();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, status: 202 }));
     assignSpy = vi.fn();
     setWindowLocation("/dashboard", assignSpy);
     vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -134,6 +139,9 @@ describe("setupChunkErrorRecovery", () => {
   afterEach(() => {
     cleanup?.();
     cleanup = undefined;
+    vi.unstubAllGlobals();
+    clearClientDiagnostics();
+    localStorage.clear();
     Object.defineProperty(window, "location", {
       configurable: true,
       value: originalLocation,
@@ -249,5 +257,35 @@ describe("setupChunkErrorRecovery", () => {
     setWindowLocation("/system/users", assignSpy);
     dispatchVitePreloadError(new Error("Failed to fetch dynamically imported module: /x.js"));
     expect(assignSpy).not.toHaveBeenCalled();
+  });
+
+  it("分片恢复与停止循环刷新时均上报 chunk_error 且保留 keepalive", () => {
+    AuthStorage.setTokens("chunk-access-token", "chunk-refresh-token", true);
+    const fetchMock = vi.mocked(fetch);
+    const mock = createRouterMock();
+    cleanup = setupChunkErrorRecovery(mock.router);
+
+    mock.emitError(
+      new Error("Failed to fetch dynamically imported module: /assets/js/system-users.abc.js"),
+      "/system/users?token=secret"
+    );
+    expect(assignSpy).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain("/api/v1/system/client-errors/");
+    expect(init?.method).toBe("POST");
+    expect(init?.keepalive).toBe(true);
+    const firstBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(firstBody.kind).toBe("chunk_error");
+    expect(firstBody.path).toBe("/system/users");
+    expect(firstBody.info).toBe("recovery_reload");
+
+    mock.emitError(new Error("Importing a module script failed."), "/system/users?token=secret");
+    expect(assignSpy).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const secondInit = fetchMock.mock.calls[1][1];
+    const secondBody = JSON.parse(String(secondInit?.body)) as Record<string, unknown>;
+    expect(secondBody.kind).toBe("chunk_error");
+    expect(secondBody.info).toBe("recovery_limit");
   });
 });

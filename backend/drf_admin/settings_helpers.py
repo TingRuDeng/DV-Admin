@@ -72,6 +72,7 @@ def build_rest_framework_config() -> dict[str, Any]:
         "DEFAULT_SCHEMA_CLASS": "rest_framework.schemas.coreapi.AutoSchema",
         "DEFAULT_THROTTLE_RATES": {
             "anon": "10/min",
+            "client_error": "30/min",
         },
         "DEFAULT_RENDERER_CLASSES": (
             "djangorestframework_camel_case.render.CamelCaseJSONRenderer",
@@ -355,7 +356,13 @@ def _build_log_handlers(logs_dir: Path) -> dict[str, Any]:
             logs_dir, "admin_operation.log", "INFO", "simple"
         ),
         "query": _build_rotating_handler(logs_dir, "admin_query.log", "INFO", "simple"),
-        "error": _build_rotating_handler(logs_dir, "admin_error.log", "ERROR", "standard"),
+        # error logger 仍为 ERROR；接受 WARNING 是为了让 client_error 上报同时落入 admin_error.log。
+        "error": _build_rotating_handler(logs_dir, "admin_error.log", "WARNING", "standard"),
+        "client_error_console": {
+            "level": "WARNING",
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
     }
 
 
@@ -394,5 +401,10 @@ def _build_loggers() -> dict[str, Any]:
             "handlers": ["error", "console"],
             "level": "ERROR",
             "propagate": True,
+        },
+        "client_error": {
+            "handlers": ["error", "client_error_console"],
+            "level": "WARNING",
+            "propagate": False,
         },
     }

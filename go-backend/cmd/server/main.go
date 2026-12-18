@@ -279,7 +279,9 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		OAuth: oauth.NewHandler(service, authenticator).
 			WithAudit(auditMiddleware).
 			WithOIDC(oidcService),
-		System:      system.NewHandler(systemService, authenticator).WithAudit(auditMiddleware),
+		System: system.NewHandler(systemService, authenticator).
+			WithAudit(auditMiddleware).
+			WithClientError(system.NewRedisClientErrorLimiter(redisClient), logger),
 		Information: information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware),
 		Files:       files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware),
 	})

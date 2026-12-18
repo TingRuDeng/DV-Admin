@@ -26,6 +26,12 @@ SENSITIVE_KEYWORDS = ["password", "token", "secret", "key", "authorization"]
 MAX_LOG_LENGTH = 4096
 # 只持久化写操作，避免 GET 轮询淹没审计表
 PERSISTED_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# 前端异常上报只写运行日志，不能污染管理员操作日志表。
+CLIENT_ERROR_REPORT_PATH = "/api/v1/system/client-errors/"
+
+
+def is_client_error_report_path(path) -> bool:
+    return str(path or "").rstrip("/") == CLIENT_ERROR_REPORT_PATH.rstrip("/")
 
 
 def mask_sensitive_data(data: Any, depth: int = 0) -> Any:
@@ -72,6 +78,9 @@ class OperationLogMiddleware:
         self.query_logger = logging.getLogger("query")
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
+        # 前端异常上报只进入 client_error 日志，完全不进入操作日志文本或数据库。
+        if is_client_error_report_path(request.path):
+            return self.get_response(request)
         request_body = self._parse_request_body(request)
 
         if request.method == "GET":
@@ -145,6 +154,8 @@ class OperationLogMiddleware:
     ) -> None:
         """将写操作落库到 OperationLog；任何失败都不得影响主请求。"""
         if request.method not in PERSISTED_METHODS:
+            return
+        if is_client_error_report_path(request.path):
             return
         if not request.path.startswith("/api/"):
             return
@@ -274,7 +285,7 @@ class ResponseMiddleware(MiddlewareMixin):
             if response.status_code in {429, 503}:
                 code = response.status_code
 
-        elif response.status_code in [200, 201]:
+        elif response.status_code in [200, 201, 202]:
             data = response.data
 
             if isinstance(data, dict) and set(data.keys()) == {"code", "msg", "errors", "data"}:

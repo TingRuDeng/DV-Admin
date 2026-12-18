@@ -60,6 +60,7 @@ def test_build_rest_framework_config_keeps_auth_and_camel_case_boundaries():
     assert "djangorestframework_camel_case.parser.CamelCaseJSONParser" in (
         rest_framework["DEFAULT_PARSER_CLASSES"]
     )
+    assert rest_framework["DEFAULT_THROTTLE_RATES"]["client_error"] == "30/min"
 
 
 def test_build_simple_jwt_config_keeps_lifetime_and_rotation_policy():
@@ -158,6 +159,21 @@ def test_build_logging_config_keeps_rotating_file_handlers(tmp_path: Path):
     assert handlers["default"]["maxBytes"] == LOG_FILE_MAX_BYTES
     assert handlers["default"]["backupCount"] == LOG_FILE_BACKUP_COUNT
     assert handlers["console"]["filters"] == ["require_debug_true"]
+    assert handlers["error"]["level"] == "WARNING"
+    assert handlers["client_error_console"] == {
+        "level": "WARNING",
+        "class": "logging.StreamHandler",
+        "formatter": "standard",
+    }
+    client_error_logger = logging_config["loggers"]["client_error"]
+    assert client_error_logger["handlers"] == ["error", "client_error_console"]
+    assert client_error_logger["level"] == "WARNING"
+    assert client_error_logger["propagate"] is False
+    assert "filters" not in client_error_logger
+    assert all(
+        "filters" not in handlers[name]
+        for name in ("error", "client_error_console")
+    )
 
 
 def test_production_environment_aliases():

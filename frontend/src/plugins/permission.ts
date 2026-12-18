@@ -1,6 +1,7 @@
 import NProgress from "@/utils/nprogress";
 import router from "@/router";
 import { usePermissionStore, useUserStore } from "@/store";
+import { reportClientError } from "@/utils/client-diagnostics";
 import { hasRouteAccess } from "@/utils/route-access";
 import { createLogger } from "@/utils/logger";
 import { AUTH_KEYS } from "@/constants";
@@ -152,6 +153,13 @@ export function setupPermission() {
     } catch (error) {
       // 错误处理：重置状态并跳转登录
       permissionLogger.error("路由守卫异常:", error);
+      reportClientError({
+        kind: "guard_error",
+        message: error instanceof Error ? error.message : String(error || "路由守卫异常"),
+        stack: error instanceof Error ? error.stack : undefined,
+        path: to.fullPath,
+        info: "beforeEach",
+      });
       await useUserStore().resetAllState();
       NProgress.done();
       return "/login";

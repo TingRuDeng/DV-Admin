@@ -200,9 +200,9 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         ? {
             compress: {
               keep_infinity: true, // 防止 Infinity 被压缩成 1/0，这可能会导致 Chrome 上的性能问题
-              drop_console: true, // 生产环境去除 console.log, console.warn, console.error 等
               drop_debugger: true, // 生产环境去除 debugger
-              pure_funcs: ["console.log", "console.info"], // 移除指定的函数调用
+              // 仅移除调试日志，保留 console.warn/console.error 供现场排障。
+              pure_funcs: ["console.log", "console.info", "console.debug"],
             },
             format: {
               comments: false, // 删除注释

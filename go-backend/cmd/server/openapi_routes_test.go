@@ -265,8 +265,10 @@ func validateRegistryAgainstOpenAPI(
 		if !securityMatches(operation.Security, meta.AuthRequired) {
 			t.Fatalf("%s security=%v, authRequired=%v", key, operation.Security, meta.AuthRequired)
 		}
-		if _, exists := operation.Responses["200"]; !exists {
-			t.Fatalf("%s 缺少 200 响应定义", key)
+		_, hasOK := operation.Responses["200"]
+		_, hasAccepted := operation.Responses["202"]
+		if !hasOK && !hasAccepted {
+			t.Fatalf("%s 缺少 200/202 成功响应定义", key)
 		}
 	}
 }

@@ -1,5 +1,10 @@
 import type { RouteLocationNormalized, Router } from "vue-router";
 
+import {
+  extractClientErrorMessage,
+  extractClientErrorStack,
+  reportClientError,
+} from "@/utils/client-diagnostics";
 import { createLogger } from "@/utils/logger";
 
 const logger = createLogger("router-chunk");
@@ -120,11 +125,25 @@ function recoverFromChunkError(error: unknown, targetFullPath: string): void {
   const now = Date.now();
   if (hasRecentRecovery(target, now)) {
     logger.error("动态分片加载失败且已重试，停止循环刷新:", target, error);
+    reportClientError({
+      kind: "chunk_error",
+      message: extractClientErrorMessage(error) || "Chunk load failed",
+      stack: extractClientErrorStack(error),
+      path: target,
+      info: "recovery_limit",
+    });
     return;
   }
 
   markRecovery(target, now);
   logger.warn("动态分片加载失败，刷新入口并直达目标路由:", target, error);
+  reportClientError({
+    kind: "chunk_error",
+    message: extractClientErrorMessage(error) || "Chunk load failed",
+    stack: extractClientErrorStack(error),
+    path: target,
+    info: "recovery_reload",
+  });
   window.location.assign(target);
 }
 

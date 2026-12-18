@@ -25,6 +25,8 @@ tags:
     name: "notices"
   -
     name: "logs"
+  -
+    name: "client-errors"
 components:
   securitySchemes:
     BearerAuth:
@@ -2225,6 +2227,200 @@ paths:
                           errorMsg: {}
                           requestContext: {}
                         additionalProperties: true
+  /api/v1/system/client-errors/:
+    post:
+      tags:
+        - "client-errors"
+      summary: "reportClientError"
+      operationId: "reportClientError"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: ""
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                kind:
+                  type: "string"
+                  enum:
+                    - "vue_error"
+                    - "window_error"
+                    - "unhandled_rejection"
+                    - "chunk_error"
+                    - "guard_error"
+                    - "app_render_error"
+                message:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 500
+                path:
+                  type: "string"
+                  maxLength: 256
+                stack:
+                  type: "string"
+                  maxLength: 2000
+                recentRoutes:
+                  type: "array"
+                  maxItems: 10
+                  items:
+                    type: "string"
+                    maxLength: 256
+                component:
+                  type: "string"
+                  maxLength: 120
+                info:
+                  type: "string"
+                  maxLength: 120
+              required:
+                - "kind"
+                - "message"
+      responses:
+        202:
+          description: "已接受前端异常摘要，仅写运行日志；统一信封 code=20000 且 data.accepted=true"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        required:
+                          - "accepted"
+                        properties:
+                          accepted:
+                            type: "boolean"
+                            example: true
+        400:
+          description: "载荷字段非法、超长或包含未知字段"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+        401:
+          description: "未登录或访问令牌无效"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+        429:
+          description: "按用户限流 30/min 超限，响应头携带 Retry-After"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+        503:
+          description: "诊断限流存储暂不可用"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+  /api/v1/system/client-errors:
+    post:
+      tags:
+        - "client-errors"
+      summary: "reportClientErrorNoSlash"
+      operationId: "reportClientErrorNoSlash"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: ""
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              additionalProperties: false
+              properties:
+                kind:
+                  type: "string"
+                  enum:
+                    - "vue_error"
+                    - "window_error"
+                    - "unhandled_rejection"
+                    - "chunk_error"
+                    - "guard_error"
+                    - "app_render_error"
+                message:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 500
+                path:
+                  type: "string"
+                  maxLength: 256
+                stack:
+                  type: "string"
+                  maxLength: 2000
+                recentRoutes:
+                  type: "array"
+                  maxItems: 10
+                  items:
+                    type: "string"
+                    maxLength: 256
+                component:
+                  type: "string"
+                  maxLength: 120
+                info:
+                  type: "string"
+                  maxLength: 120
+              required:
+                - "kind"
+                - "message"
+      responses:
+        202:
+          description: "已接受前端异常摘要，仅写运行日志；统一信封 code=20000 且 data.accepted=true"
+          content:
+            application/json:
+              schema:
+                allOf:
+                  -
+                    $ref: "#/components/schemas/Envelope"
+                  -
+                    type: "object"
+                    properties:
+                      data:
+                        type: "object"
+                        required:
+                          - "accepted"
+                        properties:
+                          accepted:
+                            type: "boolean"
+                            example: true
+        400:
+          description: "载荷字段非法、超长或包含未知字段"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+        401:
+          description: "未登录或访问令牌无效"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+        429:
+          description: "按用户限流 30/min 超限，响应头携带 Retry-After"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+        503:
+          description: "诊断限流存储暂不可用"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
   /api/v1/system/notices/page:
     get:
       tags:

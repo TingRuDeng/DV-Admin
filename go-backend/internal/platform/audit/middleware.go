@@ -102,6 +102,11 @@ func Middleware(sink Sink, options Options) func(http.Handler) http.Handler {
 				requestID = generateRequestID()
 			}
 			writer.Header().Set("X-Request-ID", requestID)
+			request = withRequestID(request, requestID)
+			if isClientErrorReportPath(request.URL.Path) {
+				next.ServeHTTP(writer, request)
+				return
+			}
 			if !isPersistedMethod(request.Method) {
 				next.ServeHTTP(writer, request)
 				return
@@ -124,6 +129,12 @@ func Middleware(sink Sink, options Options) func(http.Handler) http.Handler {
 			persistEntry(logger, sink, request, entry)
 		})
 	}
+}
+
+const clientErrorReportPath = "/api/v1/system/client-errors"
+
+func isClientErrorReportPath(path string) bool {
+	return strings.TrimRight(path, "/") == clientErrorReportPath
 }
 
 func buildEntry(

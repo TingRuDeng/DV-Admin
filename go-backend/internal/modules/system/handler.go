@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -16,23 +17,38 @@ import (
 )
 
 type Handler struct {
-	service         *Service
-	authenticator   auth.TokenAuthenticator
-	permissions     auth.PermissionMiddleware
-	auditMiddleware func(http.Handler) http.Handler
+	service            *Service
+	authenticator      auth.TokenAuthenticator
+	permissions        auth.PermissionMiddleware
+	auditMiddleware    func(http.Handler) http.Handler
+	clientErrorLimiter ClientErrorLimiter
+	clientErrorLogger  *slog.Logger
 }
 
 func NewHandler(service *Service, authenticator auth.TokenAuthenticator) *Handler {
 	return &Handler{
-		service:       service,
-		authenticator: authenticator,
-		permissions:   auth.PermissionMiddleware{Evaluator: service},
+		service:            service,
+		authenticator:      authenticator,
+		permissions:        auth.PermissionMiddleware{Evaluator: service},
+		clientErrorLimiter: NewMemoryClientErrorLimiter(),
+		clientErrorLogger:  slog.Default(),
 	}
 }
 
 // WithAudit 挂载写请求审计中间件，保持 RequireAuth -> audit -> RequirePerm 顺序。
 func (h *Handler) WithAudit(middleware func(http.Handler) http.Handler) *Handler {
 	h.auditMiddleware = middleware
+	return h
+}
+
+// WithClientError 挂载前端异常上报的限流器与结构化日志器。
+func (h *Handler) WithClientError(limiter ClientErrorLimiter, logger *slog.Logger) *Handler {
+	if limiter != nil {
+		h.clientErrorLimiter = limiter
+	}
+	if logger != nil {
+		h.clientErrorLogger = logger
+	}
 	return h
 }
 
@@ -52,6 +68,7 @@ func (h *Handler) RegisterRoutes(routes *httpapi.RouteRegistry) {
 	h.registerRoleRoutes(routes)
 	h.registerUserRoutes(routes)
 	h.registerLogRoutes(routes)
+	h.registerClientErrorRoutes(routes)
 	h.registerNoticeRoutes(routes)
 }
 

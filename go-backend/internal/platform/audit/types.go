@@ -57,6 +57,18 @@ type Options struct {
 
 type auditStateKey struct{}
 
+type requestIDContextKey struct{}
+
+func withRequestID(r *http.Request, requestID string) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), requestIDContextKey{}, requestID))
+}
+
+// RequestID 返回审计中间件为当前请求解析的链路标识。
+func RequestID(ctx context.Context) string {
+	requestID, _ := ctx.Value(requestIDContextKey{}).(string)
+	return requestID
+}
+
 type auditState struct {
 	mu            sync.Mutex
 	objectType    string
