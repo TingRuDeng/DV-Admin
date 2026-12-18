@@ -634,6 +634,48 @@ Element Plus 的 popper 默认 `role="tooltip"`，并把 `role`、`aria-label`�
 
 ---
 
+### 左侧菜单偶发无反应（菜单渲染期改写 `ref`、旧分片回退 HTML 与路由初始化竞态）
+
+**问题描述：**
+侧栏菜单偶发点击无反应或地址栏不变。该现象涉及菜单渲染期状态写入、旧分片回退 HTML 和首次动态路由初始化并发三条路径，任一环缺失都会复现。
+
+**约束与做法：**
+1. `frontend/src/layouts/components/Menu/components/MenuItem.vue` 的可见子节点与唯一子节点派生必须保持纯只读 `computed`，禁止在模板调用函数内修改 `ref`，否则叶子节点反复构造新对象会触发 Vue 递归更新异常（回归测试：`frontend/src/layouts/components/Menu/components/__tests__/menu-item-regression.spec.ts`）。
+2. Vite 懒加载分片发版后，旧页面请求旧 hash 分片时，Nginx `location /` 的 `try_files ... /index.html` 会返回 HTML 200，导致动态导入静默失败、地址栏不变；`deploy/nginx/nginx.conf.template` 必须保持 `location = /index.html` 带 `Cache-Control: no-cache`、`/js|css|fonts|img/` 使用 `try_files $uri =404` + `immutable`（校验：`tests/test_nginx_render.py`），前端通过 `frontend/src/router/chunk-error.ts`（`router.onError` + `vite:preloadError`、`preventDefault`、优先待跳转目标路径与 30 秒 TTL 限流）自动恢复（测试：`frontend/src/router/__tests__/chunk-error.spec.ts`）。
+3. 动态路由首次初始化（`frontend/src/plugins/permission.ts`）必须做单飞 Promise 收敛，并在 `frontend/src/plugins/permission.ts` / `frontend/src/store/modules/permission-store.ts` / `frontend/src/store/modules/user-store.ts` 校验会话代数，避免登出或跨标签重置后旧请求写回旧会话路由（测试：`frontend/src/plugins/__tests__/permission-route-init.spec.ts`）。
+
+**相关代码：**
+- `frontend/src/layouts/components/Menu/components/MenuItem.vue`
+- `deploy/nginx/nginx.conf.template`
+- `tests/test_nginx_render.py`
+- `frontend/src/router/chunk-error.ts`
+- `frontend/src/plugins/permission.ts`
+- `frontend/src/store/modules/permission-store.ts`
+- `frontend/src/store/modules/user-store.ts`
+
+---
+
+### 前端生产日志裁剪与诊断脱敏边界
+
+**问题描述：**
+前端生产/QA 诊断需要保留足够上下文并限制敏感凭据出库；构建裁剪、入口语法兼容与脱敏规则顺序都直接影响现场排障与安全性。
+
+**约束与做法：**
+- `frontend/vite.config.ts` 不得启用无差别 `drop_console: true`（会连带删除 `console.warn/error`，导致 QA/生产排障失明），只使用 `pure_funcs: ["console.log", "console.info", "console.debug"]`。
+- 入口加载的 `frontend/src/utils/client-diagnostics.ts` 不得使用正则负向后顾（`(?<!...)` / `(?<=...)`），否则 Safari 16.4 以下会在解析期直接白屏；Go 侧 `go-backend/internal/modules/system/client_errors.go` 同样遵循 RE2 无后顾写法。
+- 诊断文本脱敏中 `code` / `state` 仅在 URL 查询串（`?`/`&` 之后）打码，不纳入自由文本键值脱敏（避免抹掉 `status code: 401`）；`Bearer` 规则需先于普通键值规则执行，防止 `token: Bearer <val>` 漏出后半段。规则覆盖 Django（`backend/drf_admin/apps/system/views/client_errors.py`）、Go（`go-backend/internal/modules/system/client_errors.go`）与前端 `frontend/src/utils/client-diagnostics.ts`，三端回归测试见 `backend/drf_admin/apps/system/test_client_errors.py`、`go-backend/internal/modules/system/client_errors_test.go`、`frontend/src/utils/__tests__/client-diagnostics.spec.ts`。
+
+**相关代码：**
+- `frontend/vite.config.ts`
+- `frontend/src/utils/client-diagnostics.ts`
+- `backend/drf_admin/apps/system/views/client_errors.py`
+- `go-backend/internal/modules/system/client_errors.go`
+- `backend/drf_admin/apps/system/test_client_errors.py`
+- `go-backend/internal/modules/system/client_errors_test.go`
+- `frontend/src/utils/__tests__/client-diagnostics.spec.ts`
+
+---
+
 ## 后端开发陷阱
 
 ### 陷阱 10：Django 和 Go API 不一致
