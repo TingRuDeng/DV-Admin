@@ -51,7 +51,7 @@ function normalizeCode(value: unknown): number | undefined {
   return Number.isSafeInteger(parsedCode) ? parsedCode : undefined;
 }
 
-function normalizeFastApiValidationErrors(data: unknown): string | undefined {
+function normalizeValidationErrors(data: unknown): string | undefined {
   if (!data || typeof data !== "object") {
     return undefined;
   }
@@ -69,7 +69,7 @@ export function normalizeApiErrorEnvelope(
 
   const envelope = payload as ApiErrorEnvelope;
   const message =
-    normalizeFastApiValidationErrors(envelope.data) ||
+    normalizeValidationErrors(envelope.data) ||
     normalizeErrorValue(envelope.errors) ||
     normalizeErrorValue(envelope.msg) ||
     normalizeErrorValue(envelope.message) ||
@@ -83,7 +83,7 @@ export function normalizeApiErrorEnvelope(
   };
 }
 
-// Django 使用 msg/errors，FastAPI 使用 message；前端在边界层统一读取顺序。
+// Django 使用 msg/errors，Go 使用 message；前端在边界层统一读取顺序。
 export function getApiErrorMessage(payload: unknown, fallback = "请求失败") {
   return normalizeApiErrorEnvelope(payload, fallback).message;
 }

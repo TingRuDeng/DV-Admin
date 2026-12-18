@@ -20,8 +20,6 @@ def module_path(root: Path, module_name: str) -> Path:
     """将模块名转换为仓库内源码路径。"""
     if module_name.startswith("drf_admin."):
         return root / "backend" / Path(*module_name.split(".")).with_suffix(".py")
-    if module_name.startswith("app."):
-        return root / "fastapi" / Path(*module_name.split(".")).with_suffix(".py")
     return root / Path(*module_name.split(".")).with_suffix(".py")
 
 

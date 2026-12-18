@@ -88,13 +88,13 @@ class NoticesViewSet(AdminViewSet):
         return queryset
 
     def perform_create(self, serializer):
-        """创建时写入发布人信息，保持与 FastAPI 响应字段一致。"""
+        """创建时写入发布人信息，保持与 Go 响应字段一致。"""
         user = self.request.user
         publisher_name = getattr(user, "name", "") or getattr(user, "username", "")
         serializer.save(publisher_id=user.id, publisher_name=publisher_name, publish_status=0)
 
     def update(self, request, *args, **kwargs):
-        """已发布通知不允许编辑，保持与 FastAPI 写接口规则一致。"""
+        """已发布通知不允许编辑，保持与 Go 写接口规则一致。"""
         instance = self.get_object()
         if instance.publish_status == 1:
             raise ValidationError("已发布通知不允许编辑")
@@ -298,9 +298,9 @@ class NoticesAPIView(AutoPermissionAPIView):
     """
     我的通知
 
-    返回当前登录用户可见的已发布通知，分页结构与 FastAPI 的 `my-page` 对齐。
+    返回当前登录用户可见的已发布通知，分页结构与 Go 的 `my-page` 对齐。
 
-    读取状态持久化到 `NoticeReads`，与 FastAPI 的详情和全部已读语义一致。
+    读取状态持久化到 `NoticeReads`，与 Go 的详情和全部已读语义一致。
     """
 
     permission_classes = [IsAuthenticated]
@@ -410,7 +410,7 @@ class NoticeReadAllAPIView(AutoPermissionAPIView):
 
 
 def parse_positive_query_int(raw_value, *, name: str, default: int, maximum: int | None = None) -> int:
-    """解析正整数查询参数，并与 FastAPI 的分页约束保持一致。"""
+    """解析正整数查询参数，并与 Go 的分页约束保持一致。"""
     if raw_value in (None, ""):
         return default
     try:

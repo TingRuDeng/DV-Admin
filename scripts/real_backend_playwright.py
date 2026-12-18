@@ -14,7 +14,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 FRONTEND_ROOT = PROJECT_ROOT / "frontend"
 DEFAULT_FRONTEND_PORTS = {
     "Django": 9530,
-    "FastAPI": 9531,
     "Go": 9532,
 }
 PLAYWRIGHT_TIMEOUT_SECONDS = 900
@@ -37,7 +36,7 @@ def _frontend_port(backend_name: str, environment: dict[str, str]) -> str:
 
 def _playwright_command(backend_name: str) -> list[str]:
     """按后端选择真实后端 Playwright 用例；Django 与 Go 共用完整 smoke。"""
-    if backend_name in ("Django", "FastAPI", "Go"):
+    if backend_name in ("Django", "Go"):
         return ["pnpm", "run", "test:e2e:real-backend"]
     raise ValueError(
         f"Unsupported backend_name {backend_name!r}; expected one of: "

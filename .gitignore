@@ -6,7 +6,6 @@ frontend/logs
 frontend/*.pid
 backend/logs
 backend/*.pid
-fastapi/logs
 *.pid
 .eslintcache
 .stylelintcache
@@ -44,7 +43,6 @@ frontend/dist
 .vibe
 .windsurf
 .zencoder
-fastapi/dv_admin_fastapi.egg-info
 find-skills
 .env
 .env.*
@@ -60,15 +58,12 @@ htmlcov/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-fastapi/uploads/avatar
-fastapi/uploads/files
 .worktrees/
 dv_admin.db-shm
 dv_admin.db-wal
 !frontend/package.json
 !frontend/pnpm-lock.yaml
 !backend/uv.lock
-!fastapi/uv.lock
 
 # Django 迁移必须纳入版本控制，避免被用户全局 ignore 规则误排除。
 !backend/drf_admin/apps/**/migrations/

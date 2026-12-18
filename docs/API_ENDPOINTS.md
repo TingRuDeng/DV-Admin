@@ -244,7 +244,7 @@ POST /api/v1/oauth/login/
 
 ### 单点登录（OIDC）
 
-**Django & Go：** 授权码 + PKCE（S256），由 SPA 接收回调，两端共享逐字节一致的 `oidc_policy.py`。默认关闭（`OIDC_ENABLED=false`）；关闭时两个接口仍注册，调用返回 40000「未启用单点登录」。两个接口都是公开接口，与密码登录共用按 IP 的限速桶，超限返回 429，Redis 不可用返回 503。
+**Django & Go：** 授权码 + PKCE（S256），由 SPA 接收回调，两端通过共享的 130 条 Golden JSON 向量（`tests/fixtures/oidc_policy_golden.json`）对齐 OIDC 协议决策（Django `oidc_policy.py` / Go `oidc_policy.go`）。默认关闭（`OIDC_ENABLED=false`）；关闭时两个接口仍注册，调用返回 40000「未启用单点登录」。两个接口都是公开接口，与密码登录共用按 IP 的限速桶，超限返回 429，Redis 不可用返回 503。
 
 ```
 POST /api/v1/oauth/oidc/authorize/

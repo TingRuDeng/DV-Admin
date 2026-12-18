@@ -11,7 +11,7 @@
 **/dist
 **/.coverage
 backend
-fastapi
+go-backend
 docs
 tests
 tasks

@@ -215,17 +215,6 @@ def is_django_detail_action_route(
     return action_key in routes["system_detail_actions"]
 
 
-def validate_fastapi_contract_route(contract: EndpointContract, routes: dict[str, object]) -> list[str]:
-    """4A 兼容旧结构断言函数；主路由覆盖校验已切换为 Go openapi.yaml。"""
-    endpoints = routes.get("fastapi_endpoints")
-    if not isinstance(endpoints, set):
-        return []
-    expected = (contract.method, normalized_contract_route(contract))
-    if expected in endpoints:
-        return []
-    return [f"{contract.key}: 未覆盖具体端点 {contract.method} {expected[1]!r}"]
-
-
 def load_django_routes(root: Path) -> dict[str, object]:
     """读取 Django OAuth/information/system/files 路由注册信息。"""
     oauth_text = read_text(root / "backend/drf_admin/apps/oauth/urls.py")

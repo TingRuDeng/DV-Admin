@@ -76,7 +76,7 @@ def validate_visit_trend_range(start: datetime, end: datetime) -> None:
 
 
 class LogPermissionAPIView(APIView):
-    """显式声明 system:logs 权限码，对齐 FastAPI 与前端契约。"""
+    """显式声明 system:logs 权限码，对齐 Go 与前端契约。"""
 
     permission_classes = [RBACPermission]
     required_permissions = {
@@ -86,7 +86,7 @@ class LogPermissionAPIView(APIView):
 
 
 class LogPageAPIView(LogPermissionAPIView):
-    """操作日志分页列表，结构与 FastAPI `/logs/page` 对齐为 list/total。"""
+    """操作日志分页列表，结构与 Go `/logs/page` 及共享契约对齐为 list/total。"""
 
     def get(self, request):
         queryset = apply_log_data_scope(OperationLog.objects.all(), request.user)
@@ -142,7 +142,7 @@ class LogPageAPIView(LogPermissionAPIView):
 
 
 class VisitTrendAPIView(LogPermissionAPIView):
-    """访问趋势（按日聚合），与 FastAPI VisitTrendOut 对齐为 [{date, count}]。"""
+    """访问趋势（按日聚合），与共享契约 VisitTrendOut 对齐为 [{date, count}]。"""
 
     def get(self, request):
         params = request.query_params
@@ -180,7 +180,7 @@ class VisitTrendAPIView(LogPermissionAPIView):
 
 
 class VisitStatsAPIView(LogPermissionAPIView):
-    """访问统计汇总，与 FastAPI VisitStatsOut 对齐。"""
+    """访问统计汇总，与共享契约 VisitStatsOut 对齐。"""
 
     def get(self, request):
         now = timezone.localtime()

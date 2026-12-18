@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """OIDC 授权码登录：请求身份提供方、校验回调并解析本地账号。
 
-协议判断全部复用与 FastAPI 字节一致的 oidc_policy，本模块只负责 IO 与持久化。
+协议判断全部复用 oidc_policy，并通过共享 Golden JSON 与 Go 对齐，本模块只负责 IO 与持久化。
 """
 
 import logging

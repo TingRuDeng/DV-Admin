@@ -13,7 +13,7 @@ class OperationLogSerializer(RequestFieldPermissionMixin, serializers.ModelSeria
     """
     操作日志序列化器
 
-    字段集合与 FastAPI `OperationLogOut` 对齐（含 createdAt/updatedAt）。
+    字段集合与 Go 及共享操作日志响应契约对齐（含 createdAt/updatedAt）。
     """
 
     class Meta:

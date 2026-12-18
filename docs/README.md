@@ -85,7 +85,6 @@ DV-Admin/
 │   ├── ADR-0001-FRONTEND-MODERNIZATION.md # [权威-决策] 前端现代化决策
 │   ├── ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md # [权威-决策] 前端视觉系统决策
 │   ├── ADR-0003-DOUBLE-COLUMN-LAYOUT.md # [权威-决策] 双列布局决策
-│   ├── FRONTEND_OPTIMIZATION_BACKLOG.md # [跟踪] 当前前端优化待办
 │   ├── API_ENDPOINTS.md        # [权威-概览] API 契约核心概览
 │   ├── DATABASE_SCHEMA.md      # [权威-概览] 数据库模型核心概览
 │   ├── KNOWN_PITFALLS.md       # [权威] 已知陷阱和常见错误
@@ -94,8 +93,9 @@ DV-Admin/
 │   ├── TECH_DEBT.md            # [权威-跟踪] 技术债务记录
 │   ├── AGENT_STARTER_PROMPT.md # [工具] 代理启动提示词
 │   ├── DOC_SYNC_CHECKLIST.md   # [权威-流程] 文档同步检查清单
-│   └── archive/                # [历史] 归档区边界说明
-│       └── README.md
+│   └── archive/                # [历史] 归档区边界与历史记录
+│       ├── README.md
+│       └── FRONTEND_OPTIMIZATION_BACKLOG.md # [历史] ADR-0001 实施证据
 ├── backend/
 │   └── README.md               # [模块] Django 后端说明
 ├── go-backend/
@@ -226,9 +226,8 @@ go run ./cmd/server serve
 | **权威-概览** | 经过代码核验的核心概要，非全量清单 | `docs/API_ENDPOINTS.md`, `docs/DATABASE_SCHEMA.md` |
 | **权威-跟踪** | 已确认且持续维护的治理事项 | `docs/TECH_DEBT.md` |
 | **权威-流程** | 提交和交付阶段必须遵循的流程门禁 | `docs/DOC_SYNC_CHECKLIST.md` |
-| **跟踪** | 迭代规划与待办，不作为当前事实规范 | `docs/FRONTEND_OPTIMIZATION_BACKLOG.md` |
 | **模块** | 模块级说明，模块内权威 | 各子目录 `README.md` |
-| **历史** | 归档文档，仅供参考 | `docs/archive/` |
+| **历史** | 归档文档，仅供参考 | `docs/archive/`、`docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md` |
 
 ---
 
@@ -251,7 +250,7 @@ go run ./cmd/server serve
 2. docs/ARCHITECTURE.md                        # 核对当前架构事实
 3. docs/ADR-0001-FRONTEND-MODERNIZATION.md     # 核对已接受决策与停止条件
    docs/ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md # 改配色、玻璃、字体或动效时核对视觉约束
-4. docs/FRONTEND_OPTIMIZATION_BACKLOG.md       # 核对当前阶段与验收项
+4. docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md # 核对历史阶段与验收项
 5. frontend/package.json + frontend/vite.config.ts  # 核对实际依赖和配置
 6. frontend/src/router/ + frontend/src/layouts/     # 核对路由与壳层实现
 ```
@@ -595,7 +594,7 @@ go run ./cmd/server serve
 - [前端现代化 ADR](./ADR-0001-FRONTEND-MODERNIZATION.md)
 - [前端视觉系统 ADR](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md)
 - [双列布局 ADR](./ADR-0003-DOUBLE-COLUMN-LAYOUT.md)
-- [前端优化 backlog](./FRONTEND_OPTIMIZATION_BACKLOG.md)
+- [前端优化 backlog（归档）](./archive/FRONTEND_OPTIMIZATION_BACKLOG.md)
 - [API 端点](./API_ENDPOINTS.md)
 - [数据库模型](./DATABASE_SCHEMA.md)
 - [文档同步清单](./DOC_SYNC_CHECKLIST.md)

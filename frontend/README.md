@@ -48,7 +48,7 @@ pnpm run dev
 
 - 前端开发服务器默认运行在 `http://localhost:9527`
 - 开发环境下，前端会将 `/dev-api` 代理到 `http://127.0.0.1:8769`
-- 本地联调时，请在 Django `backend/` 和 FastAPI `fastapi/` 两套后端实现中选择一套启动即可
+- 本地联调时，请在 Django `backend/` 和 Go `go-backend/` 两套后端实现中选择一套启动即可
 - 如果你修改了后端端口，需要同步更新 [.env.development](.env.development) 中的 `VITE_APP_API_URL`
 - 开发种子数据默认可用账户：
   - `admin/123456`
@@ -79,15 +79,15 @@ pnpm run build
 # 双后端真实浏览器 smoke（从仓库根目录运行其一；测试会启动隔离后端和 Vite）
 (cd backend && RUN_REAL_BACKEND_PLAYWRIGHT=1 .venv/bin/pytest \
   drf_admin/utils/runtime_api_contracts/test_live_http_contract.py::DjangoLiveHttpContractTestCase::test_shared_frontend_flow_over_real_django_http)
-(cd fastapi && RUN_REAL_BACKEND_PLAYWRIGHT=1 .venv/bin/pytest \
-  tests/test_live_http_contract.py::test_shared_frontend_flow_over_real_fastapi_http)
+(cd go-backend && RUN_REAL_BACKEND_PLAYWRIGHT=1 go test -tags=integration -count=1 -v ./internal/integration -run TestLiveHTTP)
 
 # 代码提交（请在提交前先执行 pnpm run quality 检查代码是否符合规范）
 pnpm run commit
 ```
 
 真实后端 smoke 不拦截 API；同一份 Playwright 流程会分别连接 Django LiveServer 与
-FastAPI Uvicorn，使用隔离数据库和临时上传目录。日常前端 Mock E2E 仍由
+Go 真实 HTTP 服务，使用隔离数据库和临时上传目录。Go 用例需要可用的 PostgreSQL 16 与 Redis
+环境（通过 `DATABASE_URL`、`REDIS_URL` 提供）。日常前端 Mock E2E 仍由
 `pnpm run test:e2e:smoke` 执行。
 
 `audit:prod` 会实时读取 pnpm 公告。临时豁免仅允许登记在

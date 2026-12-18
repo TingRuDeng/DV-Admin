@@ -6,9 +6,9 @@ class OperationLog(models.Model):
     操作日志
 
     记录用户的写操作行为（请求信息、响应状态、执行时间等）。
-    字段与 FastAPI `app.db.models.system_log.OperationLog` 对齐；
+    字段与 Go 及共享操作日志契约对齐；
     时间字段使用 created_at/updated_at（对外驼峰 createdAt/updatedAt），
-    与 FastAPI 及前端 `LogPageVO` 一致，因此不复用 BaseModel 的 create_time/update_time。
+    与 Go 及前端 `LogPageVO` 一致，因此不复用 BaseModel 的 create_time/update_time。
     """
 
     user_id = models.IntegerField(null=True, blank=True, verbose_name="用户ID")
