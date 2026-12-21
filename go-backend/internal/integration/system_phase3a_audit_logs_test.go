@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -300,6 +301,20 @@ func TestLogsEndpointsScopeMaskingTrendStatsDeleteClear(t *testing.T) {
 		t, env.pool, &hiddenUser, "log_hidden_target", "隐藏操作", "POST", "/api/hidden",
 		"log-req-hidden", "system.roles", "9", "", "", "172.16.0.1", day1, 1, 500, map[string]any{},
 	)
+	for logID, name := range map[int32]string{
+		visible1: "可见姓名甲",
+		visible2: "可见姓名乙",
+		hidden1:  "隐藏姓名丙",
+	} {
+		if _, err := env.pool.Exec(
+			context.Background(),
+			`UPDATE system_operation_log SET name = $1 WHERE id = $2`,
+			name,
+			logID,
+		); err != nil {
+			t.Fatalf("update operation log name: %v", err)
+		}
+	}
 	_ = operatorID
 
 	page := decodeEnvelopeData[map[string]any](t, env.request(
@@ -341,6 +356,9 @@ func TestLogsEndpointsScopeMaskingTrendStatsDeleteClear(t *testing.T) {
 		total int
 	}{
 		{"username=log_visible_target", 2},
+		{"username=" + url.QueryEscape("可见姓名"), 2},
+		{"username=" + url.QueryEscape("隐藏姓名"), 0},
+		{"username=" + url.QueryEscape("不存在姓名"), 0},
 		{"operation=" + url.QueryEscape("可见操作"), 1},
 		{"requestId=log-req-1", 1},
 		{"objectType=system.users", 2},
@@ -360,6 +378,16 @@ func TestLogsEndpointsScopeMaskingTrendStatsDeleteClear(t *testing.T) {
 		if int(filtered["total"].(float64)) != filterCase.total {
 			t.Fatalf("filter %q total = %v, want %d", filterCase.query, filtered["total"], filterCase.total)
 		}
+	}
+	adminNameFiltered := decodeEnvelopeData[map[string]any](t, env.request(
+		t,
+		http.MethodGet,
+		"/api/v1/system/logs/page?username="+url.QueryEscape("隐藏姓名"),
+		env.adminToken,
+		nil,
+	))
+	if adminNameFiltered["total"].(float64) != 1 {
+		t.Fatalf("admin name filter total = %v", adminNameFiltered["total"])
 	}
 	for _, invalidQuery := range []string{"status=abc", "startTime=not-a-date", "endTime=2026-13-40"} {
 		requireErrorEnvelope(t, env.request(

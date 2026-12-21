@@ -2015,6 +2015,7 @@ paths:
           name: "username"
           in: "query"
           required: false
+          description: "同时按用户名与姓名模糊筛选"
           schema:
             type: "string"
         -

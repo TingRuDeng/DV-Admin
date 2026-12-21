@@ -76,7 +76,7 @@ describe("操作日志筛选工具栏前缀", () => {
 
     expect(prefixTexts(wrapper)).toEqual([]);
     expect(wrapper.find('input[placeholder="日志内容"]').exists()).toBe(true);
-    expect(wrapper.find('input[placeholder="用户名"]').exists()).toBe(true);
+    expect(wrapper.find('input[placeholder="姓名/用户名"]').exists()).toBe(true);
     expect(wrapper.find('input[placeholder="完整请求 ID"]').exists()).toBe(true);
     expect(wrapper.text()).toContain("执行状态");
     expect(wrapper.text()).toContain("请求方法");
@@ -87,7 +87,7 @@ describe("操作日志筛选工具栏前缀", () => {
   it("输入文本与选择失败/请求方法后显示全部对应短前缀", async () => {
     const wrapper = mountLogPage();
 
-    await setInput(wrapper, "用户名", "admin");
+    await setInput(wrapper, "姓名/用户名", "admin");
     await setInput(wrapper, "完整请求 ID", "req-1");
     await setInput(wrapper, "如 system.users", "system.users");
     await setInput(wrapper, "完整对象 ID", "object-1");

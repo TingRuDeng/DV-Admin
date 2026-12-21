@@ -6,6 +6,7 @@
   // 工具栏与数据卡片融合成一张面板，纵向不再留页面级 gap
   gap: 0;
   width: 100%;
+  min-height: 0;
 }
 
 .ff-management-toolbar .ff-filter-panel {
@@ -125,10 +126,10 @@
   background: color-mix(in srgb, var(--ff-danger) 10%, transparent);
 }
 
-// 页面主体纵向撑满，表格在剩余空间内滚动
+// 数据区按内容高度收缩，分页栏紧跟数据行
 .ff-management-data {
   display: flex;
-  flex: 1;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 0;
   min-height: 0;
@@ -136,9 +137,14 @@
 
 // 数据卡片与筛选卡片无缝拼接，只保留左右和底部内边距
 .ff-management-data .ff-data-panel {
+  flex: 0 0 auto;
   padding: 0 16px 12px;
   border-top: 0;
   border-radius: 0 0 var(--ff-radius-panel) var(--ff-radius-panel);
+}
+
+.ff-management-data .ff-data-panel__body {
+  flex: 0 0 auto;
 }
 
 // 标题与面包屑重复时隐藏，表头压缩为右对齐的列设置工具行
