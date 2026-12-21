@@ -183,7 +183,7 @@ frontend/src/
 - 左侧布局收起时悬停侧栏会临时展开预览（`settingsStore.sidebarPeek`，默认开），预览状态只在组件内，侧栏浮在内容上方，主内容不重排，也不改写 `app-store` 持久化的展开状态。
 - 全站图标（菜单、页签、面包屑、IconSelect 选择器与业务按钮）统一经 `AppIcon/icon-map.ts` 映射到 Phosphor 线性图标；已移除旧菜单前缀（`el-icon-*`、`i-svg:*`）兼容，Django 与 Go 两套后端种子图标和前端页面统一使用规范主名，`menu-icon-coverage.spec.ts` 要求种子菜单图标和页面里写死的图标名都有专属映射，避免回落成问号。
 - 全局排版使用语义字号与控件高度令牌，不调整浏览器根字号：桌面端固定一套紧凑令牌，移动端（`max-width: 767px`）由同一令牌层抬高控件高度与正文可读性。Element Plus、共享皮肤和 Teleport 弹层读取 `:root` 上的同一套令牌；界面不提供密度切换，也不持久化密度偏好，因此不存在首屏密度跳变。`App.vue` 固定向 Element Plus 传 `ComponentSize.DEFAULT`，避免 `large` 把弹窗按钮撑大。
-- 启动时不再全量注册 `@element-plus/icons-vue`，也不再依赖 `assets/icons` 的 `i-svg:` 图标；`IconSelect` 与演示页直接使用 `AppIcon` 分类目录。登录页、全局壳层和首页工作台的图标同样通过 `components/AppIcon` 统一管理，页面层不直接新增手绘 SVG 或表情符号。登录页主页是 `840px` 双栏门户（左侧 DV-Admin 品牌与能力亮点，右侧登录表单），注册与 OIDC 回调继续复用默认 `400px` 品牌玻璃卡片；样式以 `.ff-login-page` 为根的全局 `styles/pages/_login.scss` 承载，这样才能改到 Element Plus 内部元素。
+- 启动时不再全量注册 `@element-plus/icons-vue`，也不再依赖 `assets/icons` 的 `i-svg:` 图标；`IconSelect` 与演示页直接使用 `AppIcon` 分类目录。登录页、全局壳层和首页工作台的图标同样通过 `components/AppIcon` 统一管理，页面层不直接新增手绘 SVG 或表情符号。登录主页（含登录、注册与找回密码切换）与 OIDC 回调统一使用 `400px` 居中单栏玻璃卡片，不堆砌宣传描述文案；样式以 `.ff-login-page` 为根的全局 `styles/pages/_login.scss` 承载，这样才能改到 Element Plus 内部元素。
 - 首页工作台由 `views/dashboard/components` 下的紧凑身份顶栏、四格指标、快捷入口/最近访问和待读通知组成，只从用户信息、权限路由和既有通知分页接口派生数据，不新增首页专用 API。
 - 历史样式垫片 `frontend/src/styles/_minimal-saas.scss` 已全部退场；深色布局容器唯一保留的 WebKit 文字填充兜底已迁入 `theme/_dark.scss`，模板统一使用 `--ff-color-text-*` 语义 token，不再写 `text-slate-*` 等浅色专用工具类
 - `components/CURD` 历史兼容层已删除；新页面/重构页面统一使用 `ProSearch`、`ProTable`、`ProFormDrawer`

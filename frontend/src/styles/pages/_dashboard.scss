@@ -48,7 +48,6 @@
 
 .dashboard-hero__meta {
   display: grid;
-  gap: 3px;
   min-width: 0;
 }
 
@@ -62,13 +61,6 @@
   color: var(--ff-color-text-primary);
   letter-spacing: -0.01em;
   white-space: nowrap;
-}
-
-.dashboard-hero__subtitle {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--ff-color-text-secondary);
 }
 
 .dashboard-hero__moment {

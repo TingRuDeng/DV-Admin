@@ -14,3 +14,7 @@
 
 - 递归菜单/树组件必须保持纯只读 `computed`，禁止在模板求值或渲染期改写 `ref`；参照 [MenuItem.vue](../../../frontend/src/layouts/components/Menu/components/MenuItem.vue)。
 - 入口加载的正则不得使用负向后顾（`(?<!...)` / `(?<=...)`），以兼容 Safari <16.4；参照 [client-diagnostics.ts](../../../frontend/src/utils/client-diagnostics.ts)。
+
+## 文案克制
+
+- 页面与认证表单禁止堆砌宣传性简介、眉标、能力卖点列表和无信息量的欢迎副标题，仅保留防错、约束说明或明确动作引导的必要微文案。

@@ -10,7 +10,6 @@
   "login": {
     "themeToggle": "Theme Switch",
     "languageToggle": "Language Switch",
-    "subtitle": "Unified access · Secure by design · Built for focus",
     "dark": "Dark",
     "light": "Light",
     "username": "Username",
@@ -47,19 +46,7 @@
     "noAccount": "Don't have an account?",
     "quickFill": "Quick fill",
     "reg": "Register",
-    "oidcDisabledTip": "Enterprise login is not enabled — contact your administrator to configure OIDC",
-    "portal": {
-      "welcome": "Welcome back",
-      "hero": {
-        "eyebrow": "RBAC ADMIN PLATFORM",
-        "description": "A modular admin console with role-based permissions, data scopes, and two interchangeable backends sharing one API contract.",
-        "highlights": [
-          "Role permissions with data-scope control",
-          "Two backend implementations, one API contract",
-          "Modular admin console with audit logs"
-        ]
-      }
-    }
+    "oidcDisabledTip": "Enterprise login is not enabled — contact your administrator to configure OIDC"
   },
   "navbar": {
     "dashboard": "Dashboard",
