@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 from django.db import transaction
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, Q
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
@@ -93,7 +93,7 @@ class LogPageAPIView(LogPermissionAPIView):
         params = request.query_params  # 经 CamelCaseMiddleWare 下划线化
 
         operation = params.get("operation")
-        username = params.get("username")
+        username = (params.get("username") or "").strip()
         request_id = params.get("request_id")
         object_type = params.get("object_type")
         object_id = params.get("object_id")
@@ -112,7 +112,9 @@ class LogPageAPIView(LogPermissionAPIView):
         if operation:
             queryset = queryset.filter(operation__icontains=operation)
         if username:
-            queryset = queryset.filter(username__icontains=username)
+            queryset = queryset.filter(
+                Q(username__icontains=username) | Q(name__icontains=username)
+            )
         if request_id:
             queryset = queryset.filter(request_id=request_id)
         if object_type:

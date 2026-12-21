@@ -205,6 +205,91 @@ class OperationLogPageTestCase(TestCase):
         self.assertEqual(data["total"], 1)
         self.assertEqual(data["list"][0]["operation"], "删除角色")
 
+    def test_page_filters_by_operator_name_keyword(self):
+        """username 查询参数模糊匹配操作日志中的中文姓名。"""
+        OperationLog.objects.all().delete()
+        OperationLog.objects.create(
+            username="zhangsan",
+            name="张三丰",
+            operation="按姓名操作",
+            method="POST",
+            path="/api/name",
+            status=1,
+        )
+        OperationLog.objects.create(
+            username="lisi",
+            name="李四",
+            operation="其他操作",
+            method="POST",
+            path="/api/other",
+            status=1,
+        )
+
+        response = self.client.get("/api/v1/system/logs/page", {"username": "三丰"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()["data"]
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["list"][0]["operation"], "按姓名操作")
+        self.assertEqual(data["list"][0]["name"], "张三丰")
+
+    def test_page_filters_by_operator_username_keyword(self):
+        """username 查询参数模糊匹配操作人的英文账号。"""
+        OperationLog.objects.all().delete()
+        OperationLog.objects.create(
+            username="jasset_sync",
+            name="同步账号",
+            operation="同步操作",
+            method="POST",
+            path="/api/sync",
+            status=1,
+        )
+        OperationLog.objects.create(
+            username="other_user",
+            name="其他账号",
+            operation="其他操作",
+            method="POST",
+            path="/api/other",
+            status=1,
+        )
+
+        response = self.client.get("/api/v1/system/logs/page", {"username": "jasset"})
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()["data"]
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["list"][0]["username"], "jasset_sync")
+
+    def test_page_operator_filter_returns_empty_when_account_and_name_not_matched(self):
+        """账号与姓名均不匹配时不返回日志。"""
+        response = self.client.get(
+            "/api/v1/system/logs/page",
+            {"username": "不存在的操作人"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["data"]["total"], 0)
+        self.assertEqual(response.json()["data"]["list"], [])
+
+    def test_page_operator_name_filter_respects_data_scope(self):
+        """非超管按姓名筛选时仍不会返回数据范围外的日志。"""
+        OperationLog.objects.all().delete()
+        context = create_scoped_log_context()
+        OperationLog.objects.filter(
+            id__in=[context["visible_log"].id, context["hidden_log"].id]
+        ).update(name="共享姓名关键字")
+        self.client.force_authenticate(user=context["operator"])
+
+        response = self.client.get(
+            "/api/v1/system/logs/page",
+            {"username": "共享姓名关键字"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()["data"]
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["list"][0]["username"], context["visible_log"].username)
+
     def test_page_filters_by_exact_request_id(self):
         """按 requestId 精确过滤，避免链路标识被模糊命中。"""
         response = self.client.get(

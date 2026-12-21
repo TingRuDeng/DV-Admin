@@ -1,8 +1,8 @@
 .ff-user-page__grid {
   display: grid;
-  flex: 1;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ff-page-gap);
+  align-items: start;
   min-height: 0;
 }
 
@@ -21,9 +21,9 @@
   min-height: 0;
 }
 
-// 表格区占满剩余高度，密度切换时行高变化不撑塌外层网格
+// 表格区按内容高度收缩，分页栏紧跟数据行，不占满外层剩余高度
 .ff-user-page__main > .ff-management-data {
-  flex: 1;
+  flex: 0 0 auto;
   min-height: 0;
 }
 

@@ -20,7 +20,7 @@
       <el-form-item prop="username" label="操作人" class="mb-0">
         <el-input
           v-model="queryParams.username"
-          placeholder="用户名"
+          placeholder="姓名/用户名"
           clearable
           @keyup.enter="handleQuery"
         >
@@ -162,9 +162,14 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column v-if="isVisible('username')" label="操作人" width="100">
+        <el-table-column
+          v-if="isVisible('username')"
+          label="操作人"
+          width="120"
+          show-overflow-tooltip
+        >
           <template #default="{ row }">
-            {{ row.username || "—" }}
+            {{ row.name || row.username || "—" }}
           </template>
         </el-table-column>
         <el-table-column v-if="isVisible('method')" label="请求方法" prop="method" width="84">

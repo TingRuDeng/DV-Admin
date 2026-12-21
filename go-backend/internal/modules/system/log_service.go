@@ -224,48 +224,12 @@ func (s *Service) ListLogs(
 	params LogPageParams,
 ) (ContractPage[OperationLogOut], error) {
 	args := make([]any, 0)
-	clauses := make([]string, 0)
 	scopeClauses, err := s.buildLogScopeClauses(ctx, s.pool, actor, "l", &args)
 	if err != nil {
 		return ContractPage[OperationLogOut]{}, err
 	}
-	clauses = append(clauses, scopeClauses...)
-	if strings.TrimSpace(params.Username) != "" {
-		args = append(args, "%"+escapeLikePattern(strings.TrimSpace(params.Username))+"%")
-		clauses = append(clauses, fmt.Sprintf("l.username ILIKE $%d", len(args)))
-	}
-	if strings.TrimSpace(params.Operation) != "" {
-		args = append(args, "%"+escapeLikePattern(strings.TrimSpace(params.Operation))+"%")
-		clauses = append(clauses, fmt.Sprintf("l.operation ILIKE $%d", len(args)))
-	}
-	if params.RequestID != "" {
-		args = append(args, params.RequestID)
-		clauses = append(clauses, fmt.Sprintf("l.request_id = $%d", len(args)))
-	}
-	if params.ObjectType != "" {
-		args = append(args, params.ObjectType)
-		clauses = append(clauses, fmt.Sprintf("l.object_type = $%d", len(args)))
-	}
-	if params.ObjectID != "" {
-		args = append(args, params.ObjectID)
-		clauses = append(clauses, fmt.Sprintf("l.object_id = $%d", len(args)))
-	}
-	if params.Method != "" {
-		args = append(args, strings.ToUpper(params.Method))
-		clauses = append(clauses, fmt.Sprintf("l.method = $%d", len(args)))
-	}
-	if params.Status != nil {
-		args = append(args, *params.Status)
-		clauses = append(clauses, fmt.Sprintf("l.status = $%d", len(args)))
-	}
-	if params.StartTime != nil {
-		args = append(args, *params.StartTime)
-		clauses = append(clauses, fmt.Sprintf("l.created_at >= $%d", len(args)))
-	}
-	if params.EndTime != nil {
-		args = append(args, *params.EndTime)
-		clauses = append(clauses, fmt.Sprintf("l.created_at <= $%d", len(args)))
-	}
+	clauses := append([]string{}, scopeClauses...)
+	clauses = append(clauses, buildLogListFilterClauses(params, &args)...)
 	whereSQL := ""
 	if len(clauses) > 0 {
 		whereSQL = " WHERE " + strings.Join(clauses, " AND ")
@@ -306,6 +270,50 @@ func (s *Service) ListLogs(
 		return ContractPage[OperationLogOut]{}, err
 	}
 	return newContractPage(list, total), nil
+}
+
+func buildLogListFilterClauses(params LogPageParams, args *[]any) []string {
+	clauses := make([]string, 0)
+	if trimmedUsername := strings.TrimSpace(params.Username); trimmedUsername != "" {
+		*args = append(*args, "%"+escapeLikePattern(trimmedUsername)+"%")
+		clauses = append(
+			clauses,
+			fmt.Sprintf("(l.username ILIKE $%d OR l.name ILIKE $%d)", len(*args), len(*args)),
+		)
+	}
+	if strings.TrimSpace(params.Operation) != "" {
+		*args = append(*args, "%"+escapeLikePattern(strings.TrimSpace(params.Operation))+"%")
+		clauses = append(clauses, fmt.Sprintf("l.operation ILIKE $%d", len(*args)))
+	}
+	if params.RequestID != "" {
+		*args = append(*args, params.RequestID)
+		clauses = append(clauses, fmt.Sprintf("l.request_id = $%d", len(*args)))
+	}
+	if params.ObjectType != "" {
+		*args = append(*args, params.ObjectType)
+		clauses = append(clauses, fmt.Sprintf("l.object_type = $%d", len(*args)))
+	}
+	if params.ObjectID != "" {
+		*args = append(*args, params.ObjectID)
+		clauses = append(clauses, fmt.Sprintf("l.object_id = $%d", len(*args)))
+	}
+	if params.Method != "" {
+		*args = append(*args, strings.ToUpper(params.Method))
+		clauses = append(clauses, fmt.Sprintf("l.method = $%d", len(*args)))
+	}
+	if params.Status != nil {
+		*args = append(*args, *params.Status)
+		clauses = append(clauses, fmt.Sprintf("l.status = $%d", len(*args)))
+	}
+	if params.StartTime != nil {
+		*args = append(*args, *params.StartTime)
+		clauses = append(clauses, fmt.Sprintf("l.created_at >= $%d", len(*args)))
+	}
+	if params.EndTime != nil {
+		*args = append(*args, *params.EndTime)
+		clauses = append(clauses, fmt.Sprintf("l.created_at <= $%d", len(*args)))
+	}
+	return clauses
 }
 
 func (s *Service) GetLogDetail(

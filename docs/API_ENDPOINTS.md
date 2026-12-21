@@ -633,6 +633,7 @@ DELETE /api/v1/system/logs/clear/{days}            # 清理历史日志
 - 批量删除日志采用全有或全无语义，任一 ID 不存在或不可见时不删除任何目标；历史清理只清理当前用户范围内的日志。
 - `/logs/page` 与 `/logs/{id}` 返回 `requestId`；分页接口支持通过 `requestId` 精确筛选，详情页可据此关联响应头和结构化运行日志。
 - `/logs/page` 支持通过 `objectType` 与 `objectId` 精确筛选；详情与列表返回 `objectType/objectId/requestContext`。
+- `/logs/page` 的 `username` 查询参数同时按操作人用户名（`username`）与姓名（`name`）模糊匹配，并裁剪首尾空白。
 - Django 对非法 `status/pageNum/pageSize/startTime/endTime/startDate/endDate/ids` 会返回 400，避免把外部输入解析错误暴露为 500；Go 侧通过 Query/Path 类型约束处理同类入参。
 
 ### 前端异常诊断上报
