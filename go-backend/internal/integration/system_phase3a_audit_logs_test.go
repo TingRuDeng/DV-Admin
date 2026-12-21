@@ -302,9 +302,9 @@ func TestLogsEndpointsScopeMaskingTrendStatsDeleteClear(t *testing.T) {
 		"log-req-hidden", "system.roles", "9", "", "", "172.16.0.1", day1, 1, 500, map[string]any{},
 	)
 	for logID, name := range map[int32]string{
-		visible1: "可见姓名甲",
-		visible2: "可见姓名乙",
-		hidden1:  "隐藏姓名丙",
+		visible1: "可见姓名",
+		visible2: "可见姓名",
+		hidden1:  "隐藏姓名",
 	} {
 		if _, err := env.pool.Exec(
 			context.Background(),
