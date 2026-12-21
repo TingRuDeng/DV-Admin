@@ -45,7 +45,7 @@ const portalStubs = {
   "el-tooltip": { template: "<div><slot /></div>" },
 };
 
-describe("登录页企业门户布局", () => {
+describe("登录页单栏卡片布局", () => {
   let asyncComponentIndex = 0;
 
   beforeEach(() => {
@@ -66,59 +66,55 @@ describe("登录页企业门户布局", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the DV-Admin hero and authentication panel in the two-column portal", async () => {
+  it("renders a restrained single-column login card without portal copy", async () => {
     const wrapper = mount(LoginPage, {
       global: { plugins: [createPinia()], stubs: portalStubs },
     });
     await flushPromises();
     await nextTick();
 
-    expect(wrapper.find(".ff-login-page__slab--portal").exists()).toBe(true);
-    expect(wrapper.find(".ff-login-page__hero").exists()).toBe(true);
-    expect(wrapper.find(".ff-login-page__panel").exists()).toBe(true);
+    const slabs = wrapper.findAll(".ff-login-page__slab");
+    expect(slabs).toHaveLength(1);
+    expect(slabs[0].classes()).toEqual(["ff-login-page__slab"]);
+    expect(wrapper.find(".ff-login-page__hero").exists()).toBe(false);
+    expect(wrapper.find(".ff-login-page__highlight").exists()).toBe(false);
+    expect(wrapper.find(".ff-login-page__subtitle").exists()).toBe(false);
 
-    expect(wrapper.find(".ff-login-page__brand-name").text()).toBe("DV-Admin");
-    expect(wrapper.find(".ff-login-page__logo").exists()).toBe(true);
-    expect(wrapper.find(".ff-login-page__eyebrow").text()).toBe(
-      translate("login.portal.hero.eyebrow")
+    const main = wrapper.find("main");
+    expect(main.attributes("aria-labelledby")).toBe("login-page-title");
+
+    const brand = wrapper.find(".ff-login-page__brand");
+    expect(brand.find(".ff-login-page__logo").exists()).toBe(true);
+
+    const title = brand.find(".ff-login-page__title");
+    expect(title.element.tagName).toBe("H1");
+    expect(title.attributes("id")).toBe("login-page-title");
+    expect(title.text()).toBe(defaultSettings.title);
+
+    expect(wrapper.find("footer.ff-login-page__version").text()).toBe(
+      `v${defaultSettings.version}`
     );
-    expect(wrapper.find(".ff-login-page__hero-title").text()).toBe(defaultSettings.title);
-    expect(wrapper.find(".ff-login-page__hero-description").text()).toBe(
-      translate("login.portal.hero.description")
-    );
-    expect(wrapper.findAll(".ff-login-page__highlight")).toHaveLength(3);
-    expect(wrapper.findAll(".ff-login-page__highlight").map((item) => item.text())).toEqual([
-      "角色权限与数据范围控制",
-      "双后端兼容与统一接口契约",
-      "模块化管理台与审计日志",
-    ]);
-    expect(wrapper.find(".ff-login-page__hero-meta").text()).toBe(
-      `DV-Admin · v${defaultSettings.version}`
-    );
-    expect(wrapper.find(".ff-login-page__welcome").text()).toBe("欢迎登录");
-    expect(wrapper.find(".ff-login-page__subtitle").text()).toBe(translate("login.subtitle"));
-    expect(wrapper.find(".ff-login-page__panel .login-form-stub").exists()).toBe(true);
+    expect(main.find(".ff-login-page__slab .login-form-stub").exists()).toBe(true);
   });
 
-  it("switches the authentication form inside the right-hand panel", async () => {
+  it("switches the authentication form inside the single card", async () => {
     const wrapper = mount(LoginPage, {
       global: { plugins: [createPinia()], stubs: portalStubs },
     });
     await flushPromises();
     await nextTick();
 
-    await wrapper.find(".ff-login-page__panel .login-form-stub").trigger("click");
+    await wrapper.find(".ff-login-page__slab .login-form-stub").trigger("click");
     await nextTick();
-    expect(wrapper.find(".ff-login-page__panel .register-form-stub").exists()).toBe(true);
-    expect(wrapper.find(".ff-login-page__panel .login-form-stub").exists()).toBe(false);
-    expect(wrapper.find(".ff-login-page__panel").exists()).toBe(true);
+    expect(wrapper.find(".ff-login-page__slab .register-form-stub").exists()).toBe(true);
+    expect(wrapper.find(".ff-login-page__slab .login-form-stub").exists()).toBe(false);
 
-    await wrapper.find(".ff-login-page__panel .register-form-stub").trigger("click");
+    await wrapper.find(".ff-login-page__slab .register-form-stub").trigger("click");
     await nextTick();
-    expect(wrapper.find(".ff-login-page__panel .reset-form-stub").exists()).toBe(true);
+    expect(wrapper.find(".ff-login-page__slab .reset-form-stub").exists()).toBe(true);
 
-    await wrapper.find(".ff-login-page__panel .reset-form-stub").trigger("click");
+    await wrapper.find(".ff-login-page__slab .reset-form-stub").trigger("click");
     await nextTick();
-    expect(wrapper.find(".ff-login-page__panel .login-form-stub").exists()).toBe(true);
+    expect(wrapper.find(".ff-login-page__slab .login-form-stub").exists()).toBe(true);
   });
 });

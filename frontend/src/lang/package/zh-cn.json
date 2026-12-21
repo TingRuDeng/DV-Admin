@@ -10,7 +10,6 @@
   "login": {
     "themeToggle": "主题切换",
     "languageToggle": "语言切换",
-    "subtitle": "统一权限 · 安全访问 · 高效协作",
     "dark": "暗黑",
     "light": "明亮",
     "username": "用户名",
@@ -47,19 +46,7 @@
     "noAccount": "您没有账号？",
     "quickFill": "快速填写",
     "reg": "注 册",
-    "oidcDisabledTip": "企业账号登录未启用，请联系管理员配置 OIDC 集成",
-    "portal": {
-      "welcome": "欢迎登录",
-      "hero": {
-        "eyebrow": "RBAC 管理平台",
-        "description": "基于角色权限与数据范围的模块化管理台，双后端实现共享同一套接口契约。",
-        "highlights": [
-          "角色权限与数据范围控制",
-          "双后端兼容与统一接口契约",
-          "模块化管理台与审计日志"
-        ]
-      }
-    }
+    "oidcDisabledTip": "企业账号登录未启用，请联系管理员配置 OIDC 集成"
   },
   "navbar": {
     "dashboard": "首页",

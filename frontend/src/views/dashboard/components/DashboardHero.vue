@@ -7,7 +7,6 @@
       </div>
       <div class="dashboard-hero__meta">
         <h1 id="dashboard-title" class="dashboard-hero__title">你好，{{ name }}</h1>
-        <p class="dashboard-hero__subtitle">工作台已就绪，今天也保持高效。</p>
       </div>
     </div>
 
