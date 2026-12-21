@@ -149,6 +149,8 @@ type exportFilterPayload struct {
 	DeptID        *int32  `json:"deptId"`
 	Dept          *int32  `json:"dept"`
 	DeptIDSnake   *int32  `json:"dept_id"`
+	RoleID        *int32  `json:"roleId"`
+	RoleIDSnake   *int32  `json:"role_id"`
 	Ordering      *string `json:"ordering"`
 }
 
@@ -182,8 +184,13 @@ func (h *Handler) parseExportUserFilters(request *http.Request) (UserPageParams,
 	if err != nil {
 		return UserPageParams{}, err
 	}
+	roleID, err := parseOptionalQueryInt32(request, "roleId", "role_id")
+	if err != nil {
+		return UserPageParams{}, err
+	}
 	params.IsActive = isActive
 	params.DeptID = deptID
+	params.RoleID = roleID
 	contentType := strings.ToLower(request.Header.Get("Content-Type"))
 	if strings.Contains(contentType, "application/json") && request.Body != nil {
 		var payload exportFilterPayload
@@ -201,6 +208,9 @@ func (h *Handler) parseExportUserFilters(request *http.Request) (UserPageParams,
 			}
 			if value := firstInt32(payload.DeptID, firstInt32(payload.Dept, payload.DeptIDSnake)); value != nil {
 				params.DeptID = value
+			}
+			if value := firstInt32(payload.RoleID, payload.RoleIDSnake); value != nil {
+				params.RoleID = value
 			}
 			if payload.Ordering != nil {
 				params.Ordering = strings.TrimSpace(*payload.Ordering)

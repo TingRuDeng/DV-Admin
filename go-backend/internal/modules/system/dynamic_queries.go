@@ -57,6 +57,7 @@ type UserPageParams struct {
 	Search   string
 	IsActive *int32
 	DeptID   *int32
+	RoleID   *int32
 	Ordering string
 }
 
@@ -116,6 +117,13 @@ func (s *Service) queryUserPage(
 	if params.DeptID != nil && *params.DeptID != 0 {
 		args = append(args, *params.DeptID)
 		clauses = append(clauses, fmt.Sprintf("u.dept_id = $%d", len(args)))
+	}
+	if params.RoleID != nil {
+		args = append(args, *params.RoleID)
+		clauses = append(clauses, fmt.Sprintf(
+			"EXISTS (SELECT 1 FROM system_users_to_system_roles ur WHERE ur.users_id = u.id AND ur.roles_id = $%d)",
+			len(args),
+		))
 	}
 	whereSQL := ""
 	if len(clauses) > 0 {

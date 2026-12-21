@@ -15,6 +15,7 @@ interface MockState {
   users: UserRow[];
   createPayloads: unknown[];
   exportRequests: number;
+  exportQueries: Array<Record<string, string>>;
   pageQueries: Array<Record<string, string>>;
 }
 
@@ -39,6 +40,7 @@ const API_PREFIX = "/dev-api";
 const USERS_PATH = "/api/v1/system/users/";
 const DEFAULT_USER_PERMS = [
   "system:users:query",
+  "system:roles:query",
   "system:users:add",
   "system:users:edit",
   "system:users:delete",
@@ -51,6 +53,10 @@ const USER_FORM = {
   mobile: "13800139000",
   email: "e2e_user@example.com",
 };
+const ROLE_OPTIONS = [
+  { id: 1, label: "管理员", value: 1 },
+  { id: 2, label: "访客", value: 2 },
+];
 
 function createMockState(): MockState {
   return {
@@ -68,6 +74,7 @@ function createMockState(): MockState {
     ],
     createPayloads: [],
     exportRequests: 0,
+    exportQueries: [],
     pageQueries: [],
   };
 }
@@ -165,22 +172,32 @@ async function handleSystemRequest(context: MockRouteContext) {
   }
 
   if (context.method === "GET" && context.path === "/api/v1/system/roles/options/") {
-    await fulfillJson(context.route, success([{ id: 1, label: "管理员", value: 1 }]));
+    await fulfillJson(context.route, success(ROLE_OPTIONS));
     return true;
   }
 
   if (context.method === "GET" && context.path === USERS_PATH) {
     context.state.pageQueries.push(Object.fromEntries(context.query.entries()));
     const search = context.query.get("search")?.trim().toLowerCase();
+    const roleId = context.query.get("roleId");
+    const roleLabel = ROLE_OPTIONS.find((role) => String(role.id) === roleId)?.label;
     const pageNum = Number(context.query.get("pageNum") ?? 1);
     const pageSize = Number(context.query.get("pageSize") ?? 10);
-    const filteredUsers = search
-      ? context.state.users.filter((user) =>
-          [user.username, user.name, user.mobile].some((value) =>
-            value.toLowerCase().includes(search)
-          )
-        )
-      : context.state.users;
+    const filteredUsers = context.state.users.filter((user) => {
+      const matchesSearch =
+        !search ||
+        [user.username, user.name, user.mobile].some((value) =>
+          value.toLowerCase().includes(search)
+        );
+      const matchesRole =
+        !roleId ||
+        (roleLabel !== undefined &&
+          user.roleNames
+            .split(",")
+            .map((role) => role.trim())
+            .includes(roleLabel));
+      return matchesSearch && matchesRole;
+    });
     const pageStart = (pageNum - 1) * pageSize;
     await fulfillJson(
       context.route,
@@ -210,6 +227,7 @@ async function handleSystemRequest(context: MockRouteContext) {
 
   if (context.method === "POST" && context.path === "/api/v1/system/users/export/") {
     context.state.exportRequests += 1;
+    context.state.exportQueries.push(Object.fromEntries(context.query.entries()));
     await fulfillJson(
       context.route,
       success({
@@ -411,7 +429,46 @@ test.describe("用户管理核心业务 smoke", () => {
     await expect(page.getByRole("menuitem", { name: "批量删除" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "编辑" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "删除" })).toHaveCount(0);
+    await expect(
+      page.locator(".ff-management-toolbar .el-form-item").filter({ hasText: "角色" })
+    ).toHaveCount(0);
     expect(state.createPayloads).toHaveLength(0);
+  });
+
+  test("表格展示角色列并可选择角色筛选与重置", async ({ page }) => {
+    const state = createMockState();
+    await installUserManagementMocks(page, state);
+
+    await page.goto("/login?redirect=%2Fsystem%2Fusers");
+    await page.getByLabel("用户名").fill("admin");
+    await page.getByLabel("密码").fill("123456");
+    await page.getByRole("button", { name: /登\s*录|Login/i }).click();
+
+    await expect(page).toHaveURL(/\/system\/users/, { timeout: 20000 });
+    const table = page.locator(".ff-user-page .ff-table");
+    await expect(
+      table.locator(".ff-user-role-tags").getByText("管理员", { exact: true })
+    ).toBeVisible();
+
+    const roleSelect = page
+      .locator(".ff-management-toolbar .el-form-item")
+      .filter({ hasText: "角色" })
+      .locator(".el-select__wrapper");
+    await roleSelect.click();
+    await page.getByRole("option", { name: "管理员" }).click();
+
+    await expect.poll(() => state.pageQueries.at(-1)?.roleId).toBe("1");
+    await expect(page.locator(".ff-management-toolbar__filter-prefix")).toContainText("角色");
+
+    const downloadPromise = page.waitForEvent("download");
+    await page.getByRole("button", { name: "更多" }).click();
+    await page.getByRole("menuitem", { name: "导出用户" }).click();
+    await downloadPromise;
+    await expect.poll(() => state.exportQueries.at(-1)?.roleId).toBe("1");
+
+    await page.getByRole("button", { name: "重置" }).click();
+    await expect.poll(() => state.pageQueries.at(-1)?.roleId).toBeUndefined();
+    await expect(page.locator(".ff-management-toolbar__filter-prefix")).toHaveCount(0);
   });
 
   test("仅有导出权限时更多菜单只保留导出用户", async ({ page }) => {

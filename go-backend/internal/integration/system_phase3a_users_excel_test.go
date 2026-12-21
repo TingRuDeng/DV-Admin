@@ -55,6 +55,9 @@ func TestUserExcelTemplateExportPermissionsAndMasking(t *testing.T) {
 	execSQL(t, env.pool, `UPDATE system_users SET email = 'hidden@example.com', mobile = '13900000002' WHERE id = $1`, hiddenUser)
 	disabledUser := insertPhase2User(t, env.pool, "export_disabled_user", "", "导出禁用", &visibleDept, 0, false)
 	execSQL(t, env.pool, `UPDATE system_users SET email = 'disabled@example.com', mobile = '13900000003' WHERE id = $1`, disabledUser)
+	exportFilterRole := insertPhase2Role(t, env.pool, "导出筛选角色", "export_filter_role", 1, 1)
+	attachUserRoles(t, env.pool, visibleUser, exportFilterRole)
+	attachUserRoles(t, env.pool, hiddenUser, exportFilterRole)
 
 	_, _, noImportToken := env.createOperator(
 		t, "excel_no_import", []string{"system:users:query"}, systemDataScopeAll(), nil, nil,
@@ -144,6 +147,43 @@ func TestUserExcelTemplateExportPermissionsAndMasking(t *testing.T) {
 	if err != nil || len(bodyRecords) != 2 || bodyRecords[1][0] != "export_disabled_user" {
 		t.Fatalf("body filtered export = %#v, %v", bodyRecords, err)
 	}
+	for _, query := range []string{
+		fmt.Sprintf("roleId=%d", exportFilterRole),
+		fmt.Sprintf("role_id=%d", exportFilterRole),
+	} {
+		roleFilteredResponse := env.request(
+			t,
+			http.MethodPost,
+			"/api/v1/system/users/export/?"+query,
+			operatorToken,
+			nil,
+		)
+		_, _, roleFilteredContent := decodeEncodedFile(t, roleFilteredResponse)
+		roleReader := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(roleFilteredContent, []byte{0xEF, 0xBB, 0xBF})))
+		roleRecords, err := roleReader.ReadAll()
+		if err != nil || len(roleRecords) != 2 || roleRecords[1][0] != "export_visible_user" {
+			t.Fatalf("role filtered export (%s) = %#v, %v", query, roleRecords, err)
+		}
+	}
+	bodyRoleFilteredResponse := env.request(
+		t,
+		http.MethodPost,
+		"/api/v1/system/users/export/",
+		operatorToken,
+		map[string]any{"role_id": exportFilterRole},
+	)
+	_, _, bodyRoleFilteredContent := decodeEncodedFile(t, bodyRoleFilteredResponse)
+	bodyRoleReader := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(bodyRoleFilteredContent, []byte{0xEF, 0xBB, 0xBF})))
+	bodyRoleRecords, err := bodyRoleReader.ReadAll()
+	if err != nil || len(bodyRoleRecords) != 2 || bodyRoleRecords[1][0] != "export_visible_user" {
+		t.Fatalf("body role filtered export = %#v, %v", bodyRoleRecords, err)
+	}
+	requireErrorEnvelope(
+		t,
+		env.request(t, http.MethodPost, "/api/v1/system/users/export/?roleId=abc", operatorToken, nil),
+		http.StatusUnprocessableEntity,
+		422,
+	)
 	// 超管导出包含范围外用户与原始敏感字段
 	adminExport := env.request(
 		t, http.MethodPost, "/api/v1/system/users/export/", env.adminToken, nil,

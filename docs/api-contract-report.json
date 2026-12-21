@@ -297,6 +297,7 @@
         "pageSize",
         "search",
         "isActive",
+        "roleId",
         "dept"
       ],
       "request_fields": [],
@@ -558,7 +559,9 @@
       "permissions": [
         "system:users:export"
       ],
-      "query_params": [],
+      "query_params": [
+        "roleId"
+      ],
       "request_fields": [],
       "response_fields": [
         "filename",

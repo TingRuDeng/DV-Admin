@@ -13,6 +13,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from drf_admin.apps.system.filters.users import filter_users_by_role
 from drf_admin.apps.system.models import Departments, Roles, Users
 from drf_admin.apps.system.services.data_scope import (
     apply_user_data_scope,
@@ -93,9 +94,10 @@ def build_import_template() -> dict[str, str]:
     return _encoded_file("用户导入模板.xlsx", buffer.getvalue(), XLSX_CONTENT_TYPE)
 
 
-def export_users(current_user: Users) -> dict[str, str]:
+def export_users(current_user: Users, *, role_id: int | None = None) -> dict[str, str]:
     """导出当前用户数据范围内的 CSV，并按字段权限脱敏。"""
-    queryset = apply_user_data_scope(Users.objects.all(), current_user).order_by("id")
+    queryset = apply_user_data_scope(Users.objects.all(), current_user)
+    queryset = filter_users_by_role(queryset, role_id).order_by("id")
     can_view_plain = can_view_plain_fields(current_user, USER_FIELD_PLAIN_PERMISSION)
     buffer = io.StringIO()
     writer = csv.writer(buffer)

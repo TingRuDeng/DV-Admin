@@ -51,6 +51,18 @@ describe("system user api governance", () => {
     });
   });
 
+  it("forwards selected roleId when exporting users", () => {
+    vi.clearAllMocks();
+
+    UserAPI.export({ roleId: 3 });
+
+    expect(request).toHaveBeenCalledWith({
+      url: "/api/system/users/export/",
+      method: "post",
+      params: { roleId: 3 },
+    });
+  });
+
   it("does not invent a default department for imports", () => {
     vi.clearAllMocks();
     const file = new File(["xlsx"], "users.xlsx");

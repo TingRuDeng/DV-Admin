@@ -1372,6 +1372,12 @@ paths:
           schema:
             type: "string"
         -
+          name: "roleId"
+          in: "query"
+          required: false
+          schema:
+            type: "integer"
+        -
           name: "dept"
           in: "query"
           required: false
@@ -1641,6 +1647,25 @@ paths:
           BearerAuth: []
       x-permission-code: "system:users:export"
       x-contract-key: "users_export"
+      parameters:
+        -
+          name: "roleId"
+          in: "query"
+          required: false
+          description: "按角色筛选，兼容 role_id"
+          schema:
+            type: "integer"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: "object"
+              properties:
+                roleId:
+                  type: "integer"
+                role_id:
+                  type: "integer"
       responses:
         200:
           description: "统一响应信封"

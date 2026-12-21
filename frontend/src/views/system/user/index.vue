@@ -45,6 +45,26 @@
             </el-select>
           </el-form-item>
 
+          <el-form-item v-if="canQueryRoles" label="角色" prop="roleId">
+            <el-select
+              v-model="queryParams.roleId"
+              class="ff-management-toolbar__select"
+              placeholder="角色"
+              clearable
+              filterable
+            >
+              <template v-if="hasFilterValue(queryParams.roleId)" #prefix>
+                <span class="ff-management-toolbar__filter-prefix">角色</span>
+              </template>
+              <el-option
+                v-for="item in roleOptions"
+                :key="item.id"
+                :label="item.label"
+                :value="item.id"
+              />
+            </el-select>
+          </el-form-item>
+
           <template #actions>
             <el-button
               v-hasPerm="['system:users:add']"
@@ -106,6 +126,16 @@
                 width="120"
                 prop="deptName"
               />
+              <el-table-column
+                v-if="isVisible('roleNames')"
+                label="角色"
+                prop="roleNames"
+                min-width="140"
+              >
+                <template #default="scope">
+                  <UserRoleTags :value="scope.row.roleNames" />
+                </template>
+              </el-table-column>
               <el-table-column
                 v-if="isVisible('mobile')"
                 label="手机号码"
@@ -209,12 +239,14 @@ import { hasFilterValue } from "@/utils/filter-value";
 
 import type { UserInfo } from "@/api/auth-api";
 import type { BatchDeleteResult } from "@/api/system/batch-delete";
+import RoleAPI from "@/api/system/role-api";
 import UserAPI, { UserPageQuery, UserPageVO } from "@/api/system/user-api";
 
 import DeptTree from "./components/DeptTree.vue";
 import UserImport from "./components/UserImport.vue";
 import UserFormDrawer from "./components/UserFormDrawer.vue";
 import UserResetPasswordDialog from "./components/UserResetPasswordDialog.vue";
+import UserRoleTags from "./components/UserRoleTags.vue";
 import UserStatusTag from "./components/UserStatusTag.vue";
 import { useUserStore } from "@/store";
 import { hasPerm } from "@/utils/auth";
@@ -231,6 +263,7 @@ const USER_COLUMNS: ColumnDef[] = [
   { key: "username", label: "用户名", required: true },
   { key: "name", label: "昵称" },
   { key: "deptName", label: "部门" },
+  { key: "roleNames", label: "角色" },
   { key: "mobile", label: "手机号码" },
   { key: "email", label: "邮箱" },
   { key: "isActive", label: "状态" },
@@ -263,11 +296,50 @@ const importDialogVisible = ref(false);
 const canImportUsers = computed(() => hasPerm("system:users:import"));
 const canExportUsers = computed(() => hasPerm("system:users:export"));
 const canDeleteUsers = computed(() => hasPerm("system:users:delete"));
+const canQueryRoles = computed(() => hasPerm("system:roles:query"));
+
+const roleOptions = ref<OptionType[]>([]);
+let roleOptionsRequested = false;
+let roleOptionsDisposed = false;
+const userRoleFilterLogger = createLogger("UserRoleFilter");
+
+async function loadRoleOptions() {
+  if (!canQueryRoles.value || roleOptionsRequested) {
+    return;
+  }
+  roleOptionsRequested = true;
+  try {
+    const options = await RoleAPI.getOptions();
+    if (!roleOptionsDisposed) {
+      roleOptions.value = options;
+    }
+  } catch (error: unknown) {
+    if (!roleOptionsDisposed) {
+      userRoleFilterLogger.error("加载角色选项失败:", error);
+    }
+  }
+}
+
+watch(
+  canQueryRoles,
+  (allowed) => {
+    if (allowed) {
+      void loadRoleOptions();
+    }
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  roleOptionsDisposed = true;
+});
 
 async function handleExport() {
   exporting.value = true;
   try {
-    downloadEncodedFile(await UserAPI.export());
+    downloadEncodedFile(
+      await UserAPI.export(queryParams.roleId == null ? undefined : { roleId: queryParams.roleId })
+    );
     ElMessage.success("导出成功");
   } finally {
     exporting.value = false;
@@ -285,6 +357,7 @@ function handleQuery() {
 function handleResetQuery() {
   queryFormRef.value?.resetFields();
   queryParams.deptId = undefined;
+  queryParams.roleId = undefined;
   tableRef.value?.reload(true);
 }
 
