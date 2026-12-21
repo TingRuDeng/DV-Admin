@@ -495,3 +495,95 @@ func TestUserQuerySearchOrderingPaginationAndDeptAlias(t *testing.T) {
 	noSlashOptions := env.request(t, http.MethodGet, "/api/v1/system/users/options", env.adminToken, nil)
 	requireSuccessEnvelope(t, noSlashOptions)
 }
+
+func TestUserListRoleFilterWithDataScope(t *testing.T) {
+	env := newPhase2Environment(t)
+	queryPermissionID := insertPhase2Permission(t, env.pool, "system:users:query")
+	deptVisible := insertPhase2Dept(t, env.pool, "角色筛选可见部门", nil)
+	deptHidden := insertPhase2Dept(t, env.pool, "角色筛选隐藏部门", nil)
+	targetRole := insertPhase2Role(t, env.pool, "角色筛选目标", "role_filter_target", 1, 1)
+	otherRole := insertPhase2Role(t, env.pool, "角色筛选其他", "role_filter_other", 1, 1)
+
+	multiUser := insertPhase2User(t, env.pool, "role_filter_multi", "", "多角色用户", &deptVisible, 1, false)
+	attachUserRoles(t, env.pool, multiUser, targetRole, otherRole)
+	singleUser := insertPhase2User(t, env.pool, "role_filter_single", "", "单角色用户", &deptVisible, 1, false)
+	attachUserRoles(t, env.pool, singleUser, targetRole)
+	otherUser := insertPhase2User(t, env.pool, "role_filter_other", "", "其他角色用户", &deptVisible, 1, false)
+	attachUserRoles(t, env.pool, otherUser, otherRole)
+	hiddenUser := insertPhase2User(t, env.pool, "role_filter_hidden", "", "范围外角色用户", &deptHidden, 1, false)
+	attachUserRoles(t, env.pool, hiddenUser, targetRole)
+
+	operatorID := insertPhase2User(t, env.pool, "role_filter_operator", "", "角色筛选操作员", &deptVisible, 1, false)
+	operatorRole := insertPhase2Role(t, env.pool, "角色筛选操作角色", "role_filter_operator_role", 1, 3)
+	attachRolePermissions(t, env.pool, operatorRole, queryPermissionID)
+	attachUserRoles(t, env.pool, operatorID, operatorRole)
+	operatorToken := issueToken(t, env.tokens, operatorID, "role_filter_operator", "角色筛选操作员", time.Now().UTC())
+
+	fetchVisible := func(token, query string) (int64, map[string]struct{}) {
+		t.Helper()
+		response := env.request(
+			t,
+			http.MethodGet,
+			"/api/v1/system/users/?pageSize=100&"+query,
+			token,
+			nil,
+		)
+		page := decodeEnvelopeData[map[string]any](t, response)
+		list := page["list"].([]any)
+		total := int64(page["total"].(float64))
+		if total != int64(len(list)) {
+			t.Fatalf("total = %d, list length = %d", total, len(list))
+		}
+		usernames := make(map[string]struct{}, len(list))
+		for _, raw := range list {
+			usernames[raw.(map[string]any)["username"].(string)] = struct{}{}
+		}
+		return total, usernames
+	}
+	assertNames := func(got map[string]struct{}, want ...string) {
+		t.Helper()
+		wantSet := make(map[string]struct{}, len(want))
+		for _, name := range want {
+			wantSet[name] = struct{}{}
+		}
+		if !reflect.DeepEqual(got, wantSet) {
+			t.Fatalf("visible users = %#v, want %#v", got, wantSet)
+		}
+	}
+
+	for _, param := range []string{"roleId", "role_id"} {
+		total, names := fetchVisible(operatorToken, param+"="+formatInt32(targetRole))
+		if total != 2 {
+			t.Fatalf("%s total = %d, want 2", param, total)
+		}
+		assertNames(names, "role_filter_multi", "role_filter_single")
+	}
+
+	total, names := fetchVisible(operatorToken, "roleId=99999999")
+	if total != 0 {
+		t.Fatalf("nonexistent role total = %d, want 0", total)
+	}
+	assertNames(names)
+
+	requireErrorEnvelope(
+		t,
+		env.request(t, http.MethodGet, "/api/v1/system/users/?roleId=abc", operatorToken, nil),
+		http.StatusUnprocessableEntity,
+		422,
+	)
+
+	// SELF 数据范围叠加角色筛选时仅返回操作者本人。
+	selfRole := insertPhase2Role(t, env.pool, "角色筛选本人角色", "role_filter_self_role", 1, 2)
+	attachRolePermissions(t, env.pool, selfRole, queryPermissionID)
+	selfOperatorID := insertPhase2User(t, env.pool, "role_filter_self_operator", "", "本人范围操作员", &deptVisible, 1, false)
+	attachUserRoles(t, env.pool, selfOperatorID, selfRole)
+	selfOtherID := insertPhase2User(t, env.pool, "role_filter_self_other", "", "本人范围其他用户", &deptVisible, 1, false)
+	attachUserRoles(t, env.pool, selfOtherID, selfRole)
+	selfToken := issueToken(t, env.tokens, selfOperatorID, "role_filter_self_operator", "本人范围操作员", time.Now().UTC())
+
+	total, names = fetchVisible(selfToken, "roleId="+formatInt32(selfRole))
+	if total != 1 {
+		t.Fatalf("self scope total = %d, want 1", total)
+	}
+	assertNames(names, "role_filter_self_operator")
+}

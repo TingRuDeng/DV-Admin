@@ -27,6 +27,20 @@
   min-height: 0;
 }
 
+.ff-user-role-tags {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ff-user-role-tags__empty {
+  color: var(--el-text-color-placeholder);
+}
+
 .ff-side-panel {
   padding: 1rem;
 }

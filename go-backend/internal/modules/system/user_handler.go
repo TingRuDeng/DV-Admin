@@ -41,51 +41,66 @@ func parseOptionalQueryInt(r *http.Request, key string) (*int32, error) {
 	return &value, nil
 }
 
-func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
-	page, pageSize, err := parsePagination(r)
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
+func parseUserListParams(r *http.Request) (UserPageParams, error) {
 	query := r.URL.Query()
 	if query.Has("deptId") && query.Has("dept") {
-		writeAPIError(w, validationError("deptId 与 dept 不能同时传入"))
-		return
+		return UserPageParams{}, validationError("deptId 与 dept 不能同时传入")
 	}
 	isActive, err := parseOptionalQueryInt(r, "isActive")
 	if err != nil {
-		writeAPIError(w, err)
-		return
+		return UserPageParams{}, err
 	}
 	if isActive == nil {
 		isActive, err = parseOptionalQueryInt(r, "is_active")
 		if err != nil {
-			writeAPIError(w, err)
-			return
+			return UserPageParams{}, err
 		}
 	}
 	var deptID *int32
 	if query.Has("deptId") {
 		deptID, err = parseOptionalQueryInt(r, "deptId")
 		if err != nil {
-			writeAPIError(w, err)
-			return
+			return UserPageParams{}, err
 		}
 	} else if query.Has("dept") {
 		deptID, err = parseOptionalQueryInt(r, "dept")
 		if err != nil {
-			writeAPIError(w, err)
-			return
+			return UserPageParams{}, err
 		}
 	}
-	result, err := h.service.ListUsers(r.Context(), currentActor(r), UserPageParams{
-		Page:     page,
-		PageSize: pageSize,
+	roleID, err := parseOptionalQueryInt(r, "roleId")
+	if err != nil {
+		return UserPageParams{}, err
+	}
+	if roleID == nil {
+		roleID, err = parseOptionalQueryInt(r, "role_id")
+		if err != nil {
+			return UserPageParams{}, err
+		}
+	}
+	return UserPageParams{
 		Search:   query.Get("search"),
 		IsActive: isActive,
 		DeptID:   deptID,
+		RoleID:   roleID,
 		Ordering: strings.TrimSpace(query.Get("ordering")),
-	})
+	}, nil
+}
+
+func (h *Handler) listUsers(w http.ResponseWriter, r *http.Request) {
+	page, pageSize, err := parsePagination(r)
+	if err != nil {
+		writeAPIError(w, err)
+		return
+	}
+	params, err := parseUserListParams(r)
+	if err != nil {
+		writeAPIError(w, err)
+		return
+	}
+	params.Page = page
+	params.PageSize = pageSize
+	result, err := h.service.ListUsers(r.Context(), currentActor(r), params)
 	if err != nil {
 		writeAPIError(w, err)
 		return

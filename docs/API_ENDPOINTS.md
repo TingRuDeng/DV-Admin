@@ -468,6 +468,7 @@ POST /api/v1/system/users/import                # 导入用户
 POST /api/v1/system/users/export/               # 导出用户
 ```
 
+> 用户列表 `GET /api/v1/system/users/` 支持可选查询参数 `pageNum`、`pageSize`、`search`、`isActive`、`dept`/`deptId` 与 `roleId`（Django 与 Go 均支持，同时兼容 `role_id` 别名）。`roleId` 表示单一角色精确筛选，可与数据范围叠加，不存在的角色返回空列表，非整数参数返回错误。用户导出同样支持可选 `roleId`/`role_id` 筛选（query 或可选 JSON requestBody；同时传入时以 JSON body 为准，query 先校验，任一位置非法整数均返回错误）。
 > 两套后端的共享 `PUT` 密码重置端点都要求请求体提供 `password` 与 `confirm_password`；两次密码必须一致，默认 15-128 个 Unicode 字符，不得使用常见密码，不要求字符类型组合，首尾空格参与密码。敏感字段不得放入 URL query，成功响应不回显明文。Go 额外保留已标记废弃的 `POST /api/v1/system/users/{id}/password/reset/` 兼容入口，并按 `DEFAULT_PASSWORD` 重置，该配置也必须满足新策略；共享前端不使用该兼容入口。
 > 用户输出中的 `mobile/email` 默认保留字段但返回脱敏值；拥有 `system:users:field:plain` 或 `is_superuser` 时返回原文。
 > 后台用户创建/更新请求中显式写入非空 `mobile/email` 时，需要 `system:users:field:write` 或 `is_superuser`。

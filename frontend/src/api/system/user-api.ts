@@ -122,10 +122,11 @@ const UserAPI = {
   },
 
   /** 导出当前权限范围内的用户 */
-  export() {
+  export(params?: { roleId?: number }) {
     return request<unknown, EncodedFile>({
       url: `${USER_BASE_URL}/export/`,
       method: "post",
+      ...(params?.roleId != null ? { params: { roleId: params.roleId } } : {}),
     });
   },
 
@@ -187,6 +188,9 @@ export interface UserPageQuery extends PageQuery {
 
   /** 部门ID（部门树节点 ID 为数字） */
   deptId?: string | number;
+
+  /** 角色ID */
+  roleId?: number;
 
   /** 开始时间 */
 }

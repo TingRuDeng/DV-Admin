@@ -146,6 +146,124 @@ class UserImportExportTestCase(TestCase):
         self.assertEqual(second.status_code, status.HTTP_200_OK)
         self.assertEqual(first.data["data"], second.data["data"])
 
+    def test_export_role_filter_aliases_and_data_scope(self):
+        context = create_dept_scoped_user_context(("system:users:export",))
+        target_role = Roles.objects.create(name="导出筛选角色", code="export_role", status=1)
+        context["visible_user"].roles.add(target_role)
+        context["hidden_user"].roles.add(target_role)
+        other_visible = Users.objects.create_user(
+            username="export_other_visible",
+            password="admin123",
+            dept=context["visible_dept"],
+            is_active=1,
+        )
+        self.client.force_authenticate(user=context["operator"])
+
+        def exported_usernames(response):
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            result = response.data["data"]
+            rows = list(
+                csv.reader(
+                    io.StringIO(base64.b64decode(result["content"]).decode("utf-8-sig"))
+                )
+            )
+            return {row[0] for row in rows[1:]}
+
+        for key in ("roleId", "role_id"):
+            response = self.client.post(
+                f"/api/v1/system/users/export/?{key}={target_role.id}"
+            )
+            self.assertEqual(
+                exported_usernames(response),
+                {context["visible_user"].username},
+            )
+        body_response = self.client.post(
+            "/api/v1/system/users/export/",
+            {"roleId": target_role.id},
+            format="json",
+        )
+        self.assertEqual(
+            exported_usernames(body_response),
+            {context["visible_user"].username},
+        )
+        self.assertNotIn(other_visible.username, exported_usernames(body_response))
+        invalid_response = self.client.post(
+            "/api/v1/system/users/export/?roleId=abc",
+        )
+        self.assertEqual(invalid_response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_export_role_id_body_overrides_query_and_validates_strictly(self):
+        context = create_dept_scoped_user_context(("system:users:export",))
+        query_role = Roles.objects.create(name="导出Query角色", code="export_query_role", status=1)
+        body_role = Roles.objects.create(name="导出Body角色", code="export_body_role", status=1)
+        query_role_user = Users.objects.create_user(
+            username="export_query_role_user",
+            password="admin123",
+            dept=context["visible_dept"],
+            is_active=1,
+        )
+        query_role_user.roles.add(query_role)
+        body_role_user = Users.objects.create_user(
+            username="export_body_role_user",
+            password="admin123",
+            dept=context["visible_dept"],
+            is_active=1,
+        )
+        body_role_user.roles.add(body_role)
+        self.client.force_authenticate(user=context["operator"])
+
+        def exported_usernames(response):
+            self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
+            result = response.data["data"]
+            rows = list(
+                csv.reader(
+                    io.StringIO(base64.b64decode(result["content"]).decode("utf-8-sig"))
+                )
+            )
+            return {row[0] for row in rows[1:]}
+
+        body_wins = self.client.post(
+            f"/api/v1/system/users/export/?roleId={query_role.id}",
+            {"roleId": body_role.id},
+            format="json",
+        )
+        self.assertEqual(exported_usernames(body_wins), {body_role_user.username})
+
+        snake_body_wins = self.client.post(
+            f"/api/v1/system/users/export/?roleId={query_role.id}",
+            {"role_id": body_role.id},
+            format="json",
+        )
+        self.assertEqual(exported_usernames(snake_body_wins), {body_role_user.username})
+
+        invalid_query_valid_body = self.client.post(
+            "/api/v1/system/users/export/?roleId=abc",
+            {"roleId": body_role.id},
+            format="json",
+        )
+        self.assertEqual(
+            invalid_query_valid_body.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+
+        null_body_preserves_query = self.client.post(
+            f"/api/v1/system/users/export/?roleId={query_role.id}",
+            {"roleId": None},
+            format="json",
+        )
+        self.assertEqual(
+            exported_usernames(null_body_preserves_query),
+            {query_role_user.username},
+        )
+
+        for invalid_body in ({"roleId": True}, {"roleId": "1.5"}, {"roleId": 1.5}, {"roleId": ""}):
+            response = self.client.post(
+                "/api/v1/system/users/export/",
+                invalid_body,
+                format="json",
+            )
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
     def test_import_creates_valid_user_with_roles(self):
         grant_permission(self.user, "system:users:import")
         grant_permission(self.user, "system:users:field:write")

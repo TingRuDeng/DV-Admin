@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import json
 from pathlib import Path
 
 from django.conf import settings
@@ -11,7 +12,11 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.generics import GenericAPIView, ListAPIView
 from rest_framework.response import Response
 
-from drf_admin.apps.system.filters.users import UsersFilter
+from drf_admin.apps.system.filters.users import (
+    UsersFilter,
+    parse_strict_role_id_text,
+    validate_role_id_query_params,
+)
 from drf_admin.apps.system.models import Permissions, Roles, Users
 from drf_admin.apps.system.serializers.batch_delete import BatchDeleteResultSerializer
 from drf_admin.apps.system.serializers.users import (
@@ -106,6 +111,10 @@ class UsersViewSet(AdminViewSet):
     def get_queryset(self):
         queryset = super().get_queryset()
         return apply_user_data_scope(queryset, self.request.user)
+
+    def list(self, request, *args, **kwargs):
+        validate_role_id_query_params(request.query_params)
+        return super().list(request, *args, **kwargs)
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -327,9 +336,49 @@ class UserExportAPIView(AutoPermissionAPIView):
         return super().initial(request, *args, **kwargs)
 
     def post(self, request):
-        result = export_users(request.user)
+        result = export_users(request.user, role_id=self._parse_role_id(request))
         set_audit_context(request, export_fields=list(result.keys()))
         return Response(data=result)
+
+    @staticmethod
+    def _parse_json_role_id(raw):
+        """JSON body 中的角色 ID 仅接受整数类型。"""
+        if isinstance(raw, bool) or not isinstance(raw, int):
+            raise ValidationError("roleId 必须为整数")
+        return raw
+
+    @staticmethod
+    def _parse_role_id(request):
+        """导出优先使用 JSON body 的 roleId/role_id，其次保留 query 值。"""
+        role_id = None
+        for key in ("roleId", "role_id"):
+            if key in request.query_params:
+                role_id = parse_strict_role_id_text(request.query_params.get(key))
+                break
+        content_type = (getattr(request, "content_type", "") or "").lower()
+        if "application/json" not in content_type:
+            return role_id
+        raw_body = request.body
+        if not raw_body or not raw_body.strip():
+            return role_id
+        try:
+            payload = json.loads(raw_body.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValidationError("请求体格式错误") from exc
+        if payload is None:
+            return role_id
+        if not isinstance(payload, dict):
+            raise ValidationError("请求体格式错误")
+        body_role_id = None
+        has_body_role_id = False
+        for key in ("roleId", "role_id"):
+            if key not in payload or payload[key] is None:
+                continue
+            parsed = UserExportAPIView._parse_json_role_id(payload[key])
+            if not has_body_role_id:
+                body_role_id = parsed
+                has_body_role_id = True
+        return body_role_id if has_body_role_id else role_id
 
 
 class UserImportAPIView(AutoPermissionAPIView):
