@@ -15,13 +15,29 @@ def validate_route_coverage(root: Path) -> list[str]:
     """校验关键端点契约同时覆盖 Django URLConf 与 Go openapi.yaml。"""
     issues: list[str] = []
     contracts = load_endpoint_contracts(root)
+    capability_contracts = load_capability_contracts(root)
     django_routes = load_django_routes(root)
     go_operations = load_go_routes(root)
 
     for contract in contracts:
         issues.extend(validate_django_contract_route(contract, django_routes))
         issues.extend(validate_go_contract_route(contract, go_operations))
-    issues.extend(validate_go_openapi_bidirectional(contracts, go_operations))
+    capability_keys = {contract.key for contract in capability_contracts}
+    issues.extend(
+        validate_go_openapi_bidirectional(contracts, go_operations, capability_keys)
+    )
+    for contract in capability_contracts:
+        operation = go_operations.get((contract.method, contract.path))
+        if operation is None:
+            issues.append(
+                f"{contract.key}: Go openapi.yaml 未覆盖能力端点 "
+                f"{contract.method} {contract.path!r}"
+            )
+        elif operation.get("contract_key") != contract.key:
+            issues.append(
+                f"{contract.key}: Go openapi.yaml x-contract-key="
+                f"{operation.get('contract_key')!r} 不一致"
+            )
     return issues
 
 
@@ -72,10 +88,12 @@ def validate_go_contract_route(
 def validate_go_openapi_bidirectional(
     contracts: tuple[EndpointContract, ...],
     operations: dict[tuple[str, str], dict[str, object]],
+    allowed_contract_keys: set[str] | frozenset[str] = frozenset(),
 ) -> list[str]:
     """断言 Go openapi.yaml 与关键端点目录双向一致且操作元数据完整唯一。"""
     issues: list[str] = []
     contract_keys = {contract.key for contract in contracts}
+    known_contract_keys = contract_keys | set(allowed_contract_keys)
     seen_operation_ids: dict[str, tuple[str, str]] = {}
     seen_contract_keys: dict[str, tuple[str, str]] = {}
     for (method, path), operation in sorted(operations.items()):
@@ -96,7 +114,7 @@ def validate_go_openapi_bidirectional(
 
         contract_key = str(operation.get("contract_key") or "").strip()
         if contract_key:
-            if contract_key not in contract_keys:
+            if contract_key not in known_contract_keys:
                 issues.append(
                     f"go-backend/openapi.yaml: {method} {path} 引用未知 "
                     f"x-contract-key {contract_key!r}"
@@ -372,6 +390,20 @@ def load_endpoint_contracts(root: Path) -> tuple[EndpointContract, ...]:
 
     assert_endpoint_contract_catalog()
     return iter_critical_endpoint_contracts()
+
+
+def load_capability_contracts(root: Path):
+    """从仓库根目录加载单后端 API 能力边界契约。"""
+    root_text = str(root)
+    if root_text not in sys.path:
+        sys.path.insert(0, root_text)
+    from scripts.api_capability_contracts import (
+        assert_api_capability_contract_catalog,
+        iter_api_capability_contracts,
+    )
+
+    assert_api_capability_contract_catalog()
+    return iter_api_capability_contracts()
 
 
 def read_text(path: Path) -> str:

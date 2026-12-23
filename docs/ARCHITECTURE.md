@@ -22,9 +22,12 @@ ai_summary:
     - "tests/fixtures/oidc_policy_golden.json"
     - "go-backend/internal/modules/oauth/oidc_policy.go"
     - "go-backend/cmd/server/main.go"
+    - "go-backend/internal/modules/system/notice_stream.go"
     - "go-backend/internal/db/db.go"
     - "go-backend/internal/db/migrations/00001_init.sql"
     - "go-backend/internal/platform/http/envelope.go"
+    - "frontend/src/composables/notice/useNoticeStream.ts"
+    - "deploy/nginx/nginx.conf.template"
     - "scripts/api_contracts.py"
     - "scripts/api_route_coverage_validation.py"
   verify_with:
@@ -589,8 +592,16 @@ CHANNEL_LAYERS = {
 
 // 功能：
 // - 在线用户统计
-// - 系统通知推送
+// - 系统通知推送已由 Go SSE 流承担，通知组件不再订阅 STOMP
 ```
+
+### 通知实时流（Go SSE）
+
+- Go 在 `internal/modules/system/notice_stream.go` 提供 `GET /api/v1/system/notices/stream`，以 `text/event-stream` 推送 `notice.published`、`notice.revoked` 与 `stream.closed/auth_invalid`；Django 不注册该路由，前端对 `404/405/501` 静默停用实时流。
+- 认证只接受 `Authorization: Bearer <accessToken>`，禁止 query token；心跳复核令牌，登出、改密、禁用或令牌失效后发送 `stream.closed` 并断开。每用户每实例最多 5 条连接，连接事件缓冲满时主动断开慢客户端。
+- 发布/撤回仅在事务提交成功且状态真实变化后触发 `NoticeEventSink`；本地 hub 先分发，再经 Redis 频道 `dvadmin:notice-events:v1` 发布最小消息 `{source,kind,noticeId}`。跨实例消费时同 `source` 跳过，按 `noticeId` 回查 PostgreSQL 并按 `target_type=1/2` 过滤目标用户；Redis 发布失败只记录告警，不阻塞本地分发。
+- 事件载荷保持最小化：发布只含 `id/title/type/publishTime`，撤回只含 `id`，不包含正文、目标用户或发布人信息。Nginx 在 `location /api/` 之前提供精确 SSE location，关闭 `proxy_buffering`/`proxy_cache` 并放宽读取超时。
+- 前端 `useNoticeStream` 通过 `fetch` + `ReadableStream` 解析 SSE；`401`/`auth_invalid` 在令牌已刷新时最多重建一次，网络错误或 `429` 指数退避最多重试 3 次，重连成功或重试耗尽后刷新通知快照。
 
 ---
 

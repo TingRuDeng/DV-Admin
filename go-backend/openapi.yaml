@@ -2447,6 +2447,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Envelope"
+  /api/v1/system/notices/stream:
+    get:
+      tags:
+        - "notices"
+      summary: "streamNoticeEvents"
+      operationId: "streamNoticeEvents"
+      security:
+        -
+          BearerAuth: []
+      x-permission-code: ""
+      x-contract-key: "notices_stream"
+      responses:
+        200:
+          description: "SSE 通知事件流"
+          content:
+            text/event-stream:
+              schema:
+                type: "string"
+        401:
+          description: "未登录或访问令牌无效"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
+        429:
+          description: "当前用户活跃通知流连接数达到上限"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Envelope"
   /api/v1/system/notices/page:
     get:
       tags:

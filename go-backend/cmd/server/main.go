@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -253,6 +254,25 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		RefreshTokenTTL:   time.Duration(cfg.RefreshTokenExpireDays) * 24 * time.Hour,
 		MaxUploadSize:     cfg.MaxUploadSize,
 	})
+	noticeStreamHub := system.NewNoticeStreamHub()
+	noticeEventSink := system.NewNoticeEventSink(noticeStreamHub, redisClient, systemService, logger)
+	systemService.SetNoticeEventSink(noticeEventSink)
+	noticeSubscriptionCtx, cancelNoticeSubscription := context.WithCancel(context.Background())
+	var noticeSubscriptionWG sync.WaitGroup
+	noticeSubscriptionWG.Add(1)
+	go func() {
+		defer noticeSubscriptionWG.Done()
+		noticeEventSink.Subscribe(noticeSubscriptionCtx)
+	}()
+	var shutdownNoticeStreamOnce sync.Once
+	shutdownNoticeStream := func() {
+		shutdownNoticeStreamOnce.Do(func() {
+			cancelNoticeSubscription()
+			noticeStreamHub.Close()
+			noticeSubscriptionWG.Wait()
+		})
+	}
+	defer shutdownNoticeStream()
 	auditSink := system.NewOperationLogSink(pool)
 	auditMiddleware := audit.Middleware(auditSink, audit.Options{
 		Logger:          logger,
@@ -281,7 +301,8 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 			WithOIDC(oidcService),
 		System: system.NewHandler(systemService, authenticator).
 			WithAudit(auditMiddleware).
-			WithClientError(system.NewRedisClientErrorLimiter(redisClient), logger),
+			WithClientError(system.NewRedisClientErrorLimiter(redisClient), logger).
+			WithNoticeStream(noticeStreamHub, 0),
 		Information: information.NewHandler(informationService, authenticator).WithAudit(auditMiddleware),
 		Files:       files.NewHandler(filesService, authenticator).WithAudit(auditMiddleware),
 	})
@@ -295,6 +316,7 @@ func runServe(ctx context.Context, cfg *config.Config) error {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+	server.RegisterOnShutdown(shutdownNoticeStream)
 	signalCtx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	errCh := make(chan error, 1)

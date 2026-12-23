@@ -23,11 +23,13 @@ ai_summary:
     - "go-backend/internal/modules/oauth/handler.go"
     - "go-backend/internal/modules/oauth/oidc_policy.go"
     - "go-backend/internal/modules/system/handler.go"
+    - "go-backend/internal/modules/system/notice_stream.go"
     - "go-backend/internal/modules/system/log_handler.go"
     - "go-backend/internal/modules/system/log_handler.go"
     - "go-backend/internal/platform/http/health.go"
     - "go-backend/internal/platform/http/envelope.go"
     - "frontend/src/api/auth-api.ts"
+    - "frontend/src/composables/notice/useNoticeStream.ts"
     - "frontend/src/utils/request.ts"
     - "scripts/api_contracts.py"
     - "scripts/api_endpoint_contracts.py"
@@ -554,6 +556,7 @@ PUT    /api/v1/system/notices/{id}/revoke    # 撤回通知
 GET    /api/v1/system/notices/my-page/       # 我的通知
 GET    /api/v1/system/notices/{id}/detail    # 查看可见通知并标记已读
 PUT    /api/v1/system/notices/read-all       # 当前用户可见通知全部已读
+GET    /api/v1/system/notices/stream         # 仅 Go：SSE 实时通知流
 ```
 
 > 后台通知创建/更新请求中显式写入非空 `targetUserIds` 时，需要 `system:notices:target:write` 或 `is_superuser`。
@@ -604,6 +607,18 @@ GET    /api/v1/system/notices/my-page/       # 我的通知，支持 pageNum/pag
 
 > 两套后端都只返回当前用户可见的已发布通知（全体通知 + 指定到该用户的通知），分页结构统一为 `list/total`。查看详情会写入 `NoticeReads`，`read-all` 只标记当前用户可见的已发布通知；`isRead` 返回和过滤真实持久化状态。
 > `my-page`、`{id}/detail`、`read-all` 三个个人通知接口仅需登录态，不要求 `system:notices:query`；服务端按本人可见的已发布范围过滤。后台管理接口（`/page`、`/{id}/form` 及创建/编辑/删除/发布/撤回）仍要求对应的 `system:notices:*` 权限。
+
+**通知实时流（仅 Go）：**
+```
+GET    /api/v1/system/notices/stream         # SSE 实时通知流
+```
+
+> 该端点仅在 Go 后端注册，使用 `auth.RequireAuth`，不套审计中间件；只接受 `Authorization: Bearer <accessToken>` 请求头，`?token=` 查询参数不能替代认证并返回 `401`。Django 无此路由（`404`），前端对 `404/405/501` 静默停止流，不提示、不重连。
+> 响应为 `200 text/event-stream; charset=utf-8`，带 `Cache-Control: no-cache, no-transform` 与 `X-Accel-Buffering: no`；Nginx 为精确 SSE location 关闭代理缓冲与缓存并放宽读取超时。连接建立后先发送 `: connected`，之后按需发送心跳注释 `: ping`。
+> 事件格式固定为 `notice.published`（`data` 仅含 `id/title/type/publishTime`）、`notice.revoked`（`data` 仅含 `id`）与认证终止 `stream.closed`（`data` 为 `{"reason":"auth_invalid"}`）。不推送正文、目标用户或发布人等敏感字段。
+> 仅当发布/撤回真正改变状态且事务提交成功后才发送事件；重复发布/撤回的幂等请求与回滚事务都不推送。每用户每实例最多 5 条连接，第 6 条返回 `429`；每连接缓冲 16 个事件，慢客户端缓冲满后主动断开。
+> 心跳周期会复核访问令牌；登出、改密、禁用或令牌过期/撤销后发送 `stream.closed` 并断开。多实例通过 Redis 频道 `dvadmin:notice-events:v1` 分发最小消息 `{"source","kind","noticeId"}`：本实例先本地分发再发布 Redis，同 `source` 跳过，跨实例按 `noticeId` 回查 PostgreSQL 并只向全体通知或定向目标用户分发；Redis 发布失败只记录告警，不阻塞本地送达。
+> 前端 `frontend/src/composables/notice/useNoticeStream.ts` 使用 `fetch` + `ReadableStream` 解析 SSE；`401` 或 `stream.closed/auth_invalid` 时若 `AuthStorage` 中令牌已更新则最多重建一次，否则终止；网络错误、意外断流或 `429` 按指数退避最多重试 3 次，成功后刷新通知快照，耗尽后刷新一次快照并停止。
 
 ---
 

@@ -76,6 +76,28 @@ class NginxRenderTests(unittest.TestCase):
         self.assertIn("try_files $uri $uri/ /index.html;", result.stdout)
         self.assertIn("location /ws/ {", result.stdout)
 
+    def test_notice_sse_location_precedes_api_and_disables_buffering(self):
+        result = render("10.0.0.0/8")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rendered = result.stdout
+        sse_marker = "location = /api/v1/system/notices/stream {"
+        api_marker = "location /api/ {"
+        self.assertIn(sse_marker, rendered)
+        self.assertLess(rendered.index(sse_marker), rendered.index(api_marker))
+        sse_block = rendered.split(sse_marker, 1)[1].split("}", 1)[0]
+        self.assertIn("proxy_pass http://api:8000;", sse_block)
+        self.assertIn("proxy_http_version 1.1;", sse_block)
+        self.assertIn("proxy_buffering off;", sse_block)
+        self.assertIn("proxy_cache off;", sse_block)
+        self.assertIn("proxy_read_timeout 86400;", sse_block)
+        self.assertIn("proxy_send_timeout 86400;", sse_block)
+        self.assertIn("add_header X-Accel-Buffering no;", sse_block)
+        self.assertIn("proxy_set_header Host $http_host;", sse_block)
+        self.assertIn("proxy_set_header X-Real-IP $remote_addr;", sse_block)
+        self.assertIn("proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;", sse_block)
+        self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", sse_block)
+
     def test_entry_html_no_cache_and_missing_hashed_assets_return_404(self):
         result = render("10.0.0.0/8")
 

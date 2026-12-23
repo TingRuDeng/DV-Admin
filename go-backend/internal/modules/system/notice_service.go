@@ -546,7 +546,7 @@ func (s *Service) PublishNotice(
 	actor *auth.Principal,
 	noticeID int32,
 ) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := s.beginNoticeTxFn(ctx)
 	if err != nil {
 		return err
 	}
@@ -558,13 +558,20 @@ func (s *Service) PublishNotice(
 	if row.PublishStatus == 1 {
 		return tx.Commit(ctx)
 	}
-	if _, err := sqlcgen.New(tx).PublishNotice(ctx, sqlcgen.PublishNoticeParams{
+	published, err := sqlcgen.New(tx).PublishNotice(ctx, sqlcgen.PublishNoticeParams{
 		ID:          row.ID,
 		PublishTime: pgtype.Timestamptz{Time: localNow(), Valid: true},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if s.noticeEventSink != nil {
+		s.noticeEventSink.PublishNoticePublished(ctx, published)
+	}
+	return nil
 }
 
 func (s *Service) RevokeNotice(
@@ -572,7 +579,7 @@ func (s *Service) RevokeNotice(
 	actor *auth.Principal,
 	noticeID int32,
 ) error {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
+	tx, err := s.beginNoticeTxFn(ctx)
 	if err != nil {
 		return err
 	}
@@ -584,13 +591,20 @@ func (s *Service) RevokeNotice(
 	if row.PublishStatus != 1 {
 		return tx.Commit(ctx)
 	}
-	if _, err := sqlcgen.New(tx).RevokeNotice(ctx, sqlcgen.RevokeNoticeParams{
+	revoked, err := sqlcgen.New(tx).RevokeNotice(ctx, sqlcgen.RevokeNoticeParams{
 		ID:         row.ID,
 		RevokeTime: pgtype.Timestamptz{Time: localNow(), Valid: true},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	if s.noticeEventSink != nil {
+		s.noticeEventSink.PublishNoticeRevoked(ctx, revoked)
+	}
+	return nil
 }
 
 func (s *Service) GetNoticeDetail(
