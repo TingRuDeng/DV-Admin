@@ -188,7 +188,7 @@ describe("useNoticeStream", () => {
     expect(onRevoked).not.toHaveBeenCalled();
   });
 
-  it.each([404, 405, 501])("状态码 %i 时静默停止且不重试", async (status) => {
+  it.each([404, 405, 406, 501])("状态码 %i 时静默停止且不重试", async (status) => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValue(fakeResponse(status));
     const onRetryExhausted = vi.fn();

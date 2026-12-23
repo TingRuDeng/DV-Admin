@@ -986,10 +986,21 @@ function waitForApiResponse(page: Page, path: string, method: string): Promise<R
   );
 }
 
+const unsupportedNoticeStreamStatuses = new Set([404, 405, 406, 501]);
+const noticeStreamPath = "/dev-api/api/v1/system/notices/stream";
+
+function isExpectedDjangoNoticeStreamProbe(response: Response): boolean {
+  if (backendName !== "Django") return false;
+  if (response.request().method() !== "GET") return false;
+  if (!unsupportedNoticeStreamStatuses.has(response.status())) return false;
+  return new URL(response.url()).pathname === noticeStreamPath;
+}
+
 function collectFailedApiResponses(page: Page): string[] {
   const failures: string[] = [];
   page.on("response", (response) => {
     if (response.url().includes("/dev-api/api/v1/") && response.status() >= 400) {
+      if (isExpectedDjangoNoticeStreamProbe(response)) return;
       failures.push(`${response.status()} ${response.request().method()} ${response.url()}`);
     }
   });

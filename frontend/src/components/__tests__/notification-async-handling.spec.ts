@@ -341,9 +341,11 @@ describe("Notification 异步错误与在途竞态处理", () => {
     expect(stateOf(wrapper).noticeList).toEqual([]);
   });
 
-  it("SSE 端点 404 时静默停止且只请求一次", async () => {
+  it.each([404, 406])("SSE 端点 %i 时静默停止且只请求一次，不影响未读列表", async (status) => {
+    const notice = makeNotice("notice-a", "通知 A");
+    vi.mocked(NoticeAPI.getMyNoticePage).mockResolvedValue(pageOf([notice]));
     vi.useFakeTimers();
-    fetchMock.mockResolvedValue(fakeResponse(404));
+    fetchMock.mockResolvedValue(fakeResponse(status));
     const wrapper = mountNotification();
     await flushMicrotasks();
     await vi.advanceTimersByTimeAsync(100_000);
@@ -351,7 +353,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
     expect(notificationMock).not.toHaveBeenCalled();
-    expect(stateOf(wrapper).noticeList).toEqual([]);
+    expect(stateOf(wrapper).noticeList).toEqual([notice]);
     expect(unhandledRejections).toEqual([]);
   });
 

@@ -613,7 +613,7 @@ GET    /api/v1/system/notices/my-page/       # 我的通知，支持 pageNum/pag
 GET    /api/v1/system/notices/stream         # SSE 实时通知流
 ```
 
-> 该端点仅在 Go 后端注册，使用 `auth.RequireAuth`，不套审计中间件；只接受 `Authorization: Bearer <accessToken>` 请求头，`?token=` 查询参数不能替代认证并返回 `401`。Django 无此路由（`404`），前端对 `404/405/501` 静默停止流，不提示、不重连。
+> 该端点仅在 Go 后端注册，使用 `auth.RequireAuth`，不套审计中间件；只接受 `Authorization: Bearer <accessToken>` 请求头，`?token=` 查询参数不能替代认证并返回 `401`。Django 无此路由（`404`），且 DRF 详情路由在 `Accept: text/event-stream` 内容协商下可能返回 `406`；前端对 `404/405/406/501` 静默停止流，不提示、不重连。
 > 响应为 `200 text/event-stream; charset=utf-8`，带 `Cache-Control: no-cache, no-transform` 与 `X-Accel-Buffering: no`；Nginx 为精确 SSE location 关闭代理缓冲与缓存并放宽读取超时。连接建立后先发送 `: connected`，之后按需发送心跳注释 `: ping`。
 > 事件格式固定为 `notice.published`（`data` 仅含 `id/title/type/publishTime`）、`notice.revoked`（`data` 仅含 `id`）与认证终止 `stream.closed`（`data` 为 `{"reason":"auth_invalid"}`）。不推送正文、目标用户或发布人等敏感字段。
 > 仅当发布/撤回真正改变状态且事务提交成功后才发送事件；重复发布/撤回的幂等请求与回滚事务都不推送。每用户每实例最多 5 条连接，第 6 条返回 `429`；每连接缓冲 16 个事件，慢客户端缓冲满后主动断开。

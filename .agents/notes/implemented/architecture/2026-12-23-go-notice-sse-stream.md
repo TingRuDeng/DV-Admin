@@ -36,7 +36,7 @@ Go 后端新增仅 Go 注册的 `GET /api/v1/system/notices/stream` SSE 端点�
 ### 前端接入与降级
 
 - `frontend/src/composables/notice/useNoticeStream.ts` 使用 `fetch` 携带 Bearer 头与 `Accept: text/event-stream`，通过 `ReadableStream` 增量解析 SSE，处理分块拆行、CRLF/CR/LF、多行 `data` 并忽略注释行。
-- `404/405/501` 视为后端不支持实时流，静默停止且不提示、不重连；`401` 或 `stream.closed/auth_invalid` 时比较建连令牌与 `AuthStorage.getAccessToken()`，令牌已更新则最多重建一次，否则终止。
+- `404/405/406/501` 视为后端不支持实时流（Django DRF 详情路由内容协商可能返回 `406`），静默停止且不提示、不重连；`401` 或 `stream.closed/auth_invalid` 时比较建连令牌与 `AuthStorage.getAccessToken()`，令牌已更新则最多重建一次，否则终止。
 - 网络错误、意外断流和 `429` 采用指数退避，最多重试 3 次；重连成功调用快照刷新回调，重试耗尽再刷新一次快照并停止。
 - 通知组件按 ID 去重插入并只弹窗一次，撤回按 ID 移除；挂载快照与实时推送并发时按 ID 合并并保留推送新增，同时用 `listVersion` 防止已读操作被旧快照覆盖。组件卸载时停止流并注销实例，`cleanupWebSocket()` 可中断连接。
 
@@ -75,7 +75,7 @@ Go 后端新增仅 Go 注册的 `GET /api/v1/system/notices/stream` SSE 端点�
 
 最强论据：前端无需区分后端，切换 Django 时也能实时收到通知。
 
-否决理由：Django 当前生产部署是 WSGI，新增长连接需要独立 ASGI/worker 验收、连接治理和跨进程分发方案，超出本次 Go 通知能力范围。前端把 `404/405/501` 作为明确的不支持信号静默降级，先保证双后端切换不报错，待 Django 具备生产 ASGI 条件后再评估对齐。
+否决理由：Django 当前生产部署是 WSGI，新增长连接需要独立 ASGI/worker 验收、连接治理和跨进程分发方案，超出本次 Go 通知能力范围。前端把 `404/405/406/501` 作为明确的不支持信号静默降级，先保证双后端切换不报错，待 Django 具备生产 ASGI 条件后再评估对齐。
 
 ## Consequences
 

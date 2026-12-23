@@ -255,7 +255,13 @@ export function useNoticeStream(options: NoticeStreamOptions = {}): NoticeStream
         controller.abort();
         return;
       }
-      if (response.status === 404 || response.status === 405 || response.status === 501) {
+      if (
+        response.status === 404 ||
+        response.status === 405 ||
+        response.status === 406 ||
+        response.status === 501
+      ) {
+        cancelResponseBody(response);
         unavailable = true;
         terminate();
         return;
