@@ -17,9 +17,22 @@ class ApiCapabilityContract:
     django_absent_source: str
     django_forbidden_snippets: frozenset[str]
 
-# 操作日志已在 Django 与 Go 双实现，不再属于单后端独占能力，目录暂为空。
-# 该机制保留用于登记未来可能出现的单后端独占 API 能力。
-API_CAPABILITY_CONTRACTS: tuple[ApiCapabilityContract, ...] = ()
+# 操作日志已在 Django 与 Go 双实现，不再属于单后端独占能力。
+API_CAPABILITY_CONTRACTS: tuple[ApiCapabilityContract, ...] = (
+    ApiCapabilityContract(
+        key="notices_stream",
+        method="GET",
+        path="/api/v1/system/notices/stream",
+        owner_backend="Go",
+        reason="Go 提供基于 Bearer 头鉴权的 SSE 通知实时流，Django 走前端静默降级。",
+        go_source="go-backend/internal/modules/system/notice_handler.go",
+        go_snippets=frozenset(
+            {"/api/v1/system/notices/stream", "streamNoticeEvents", "notices_stream"}
+        ),
+        django_absent_source="backend/drf_admin/apps/system/urls.py",
+        django_forbidden_snippets=frozenset({"notices/stream", "streamNoticeEvents"}),
+    ),
+)
 
 
 def iter_api_capability_contracts() -> tuple[ApiCapabilityContract, ...]:

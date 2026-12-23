@@ -1,36 +1,18 @@
-import type { IMessage } from "@stomp/stompjs";
-import type { Ref } from "vue";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import NoticeAPI, { type NoticeDetailVO, type NoticePageVO } from "@/api/system/notice-api";
 import Notification from "@/components/Notification/index.vue";
+import { cleanupWebSocket, getWebSocketInstance } from "@/plugins/websocket";
+import { AuthStorage } from "@/utils/auth";
 
 const mocks = vi.hoisted(() => ({
   routerPush: vi.fn(),
-  subscribe: vi.fn(),
-  unsubscribe: vi.fn(),
-  isConnected: null as Ref<boolean> | null,
 }));
 
 vi.mock("@/router", () => ({
   default: { push: mocks.routerPush },
 }));
-
-vi.mock("@/composables/websocket/useStomp", async () => {
-  const { ref } = await import("vue");
-  const isConnected = ref(false);
-  mocks.isConnected = isConnected;
-  return {
-    useStomp: () => ({
-      isConnected,
-      subscribe: mocks.subscribe,
-      unsubscribe: mocks.unsubscribe,
-      connect: vi.fn(),
-      disconnect: vi.fn(),
-    }),
-  };
-});
 
 const ElDialogStub = defineComponent({
   name: "ElDialog",
@@ -79,8 +61,17 @@ interface NotificationVm {
   noticeDetail: NoticeDetailVO | null;
 }
 
+interface MockSseStream {
+  response: Response;
+  enqueue: (text: string) => void;
+  close: () => void;
+}
+
 const wrappers: VueWrapper[] = [];
 let unhandledRejections: unknown[] = [];
+let fetchMock: ReturnType<typeof vi.fn>;
+let streams: MockSseStream[] = [];
+let notificationMock: ReturnType<typeof vi.fn>;
 
 function recordUnhandledRejection(reason: unknown) {
   unhandledRejections.push(reason);
@@ -104,6 +95,65 @@ function pageOf(list: NoticePageVO[]) {
   return { list, total: list.length };
 }
 
+function fakeResponse(status: number): Response {
+  return {
+    status,
+    ok: status >= 200 && status < 300,
+    body: null,
+  } as Response;
+}
+
+function createSseResponse(signal?: AbortSignal | null): MockSseStream {
+  const encoder = new TextEncoder();
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  let closed = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(streamController) {
+      controller = streamController;
+    },
+  });
+  const failAborted = () => {
+    if (closed) return;
+    closed = true;
+    try {
+      controller.error(new DOMException("Aborted", "AbortError"));
+    } catch {
+      // 流已关闭时忽略重复中断。
+    }
+  };
+  if (signal) {
+    if (signal.aborted) {
+      failAborted();
+    } else {
+      signal.addEventListener("abort", failAborted, { once: true });
+    }
+  }
+  return {
+    response: {
+      status: 200,
+      ok: true,
+      body: stream,
+    } as Response,
+    enqueue(text: string) {
+      if (closed) return;
+      controller.enqueue(encoder.encode(text));
+    },
+    close() {
+      if (closed) return;
+      closed = true;
+      controller.close();
+    },
+  };
+}
+
+function createDefaultFetchMock() {
+  return vi.fn((_url: RequestInfo | URL, init?: RequestInit) => {
+    const stream = createSseResponse(init?.signal);
+    streams.push(stream);
+    return Promise.resolve(stream.response);
+  });
+}
+
 function mountNotification() {
   const wrapper = mount(Notification, {
     global: {
@@ -117,6 +167,22 @@ function mountNotification() {
 
 function stateOf(wrapper: VueWrapper): NotificationVm {
   return wrapper.vm as unknown as NotificationVm;
+}
+
+async function flushAsync() {
+  await flushPromises();
+  await nextTick();
+}
+
+async function flushMicrotasks() {
+  for (let index = 0; index < 10; index += 1) {
+    await Promise.resolve();
+  }
+  await nextTick();
+}
+
+function sendSseEvent(stream: MockSseStream, event: string, data: Record<string, unknown>) {
+  stream.enqueue(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
 async function clickNotice(wrapper: VueWrapper, title: string) {
@@ -135,50 +201,40 @@ async function clickReadAll(wrapper: VueWrapper) {
   await target.trigger("click");
 }
 
-function setStompConnected(connected: boolean) {
-  if (!mocks.isConnected) {
-    throw new Error("stomp connection ref not initialized");
-  }
-  mocks.isConnected.value = connected;
-}
-
-function receiveNotification(payload: Record<string, unknown>) {
-  const subscribeCall = mocks.subscribe.mock.calls.find(
-    ([destination]) => destination === "/user/queue/message"
-  );
-  const onMessage = subscribeCall?.[1] as ((message: IMessage) => void) | undefined;
-  if (!onMessage) {
-    throw new Error("notification subscription callback not registered");
-  }
-  onMessage({ body: JSON.stringify(payload) } as IMessage);
-}
-
 describe("Notification 异步错误与在途竞态处理", () => {
   beforeEach(() => {
     unhandledRejections = [];
+    streams = [];
     process.on("unhandledRejection", recordUnhandledRejection);
-    setStompConnected(false);
     mocks.routerPush.mockReset();
-    mocks.subscribe.mockReset();
-    mocks.unsubscribe.mockReset();
     vi.stubGlobal("useI18n", () => ({ t: (key: string) => key }));
-    vi.stubGlobal("ElNotification", vi.fn());
+    notificationMock = vi.fn();
+    vi.stubGlobal("ElNotification", notificationMock);
+    vi.stubEnv("VITE_APP_BASE_API", "");
+    vi.stubEnv("VITE_APP_API_VERSION", "v1");
     vi.spyOn(NoticeAPI, "getMyNoticePage").mockResolvedValue(pageOf([]));
     vi.spyOn(NoticeAPI, "getDetail").mockResolvedValue({});
     vi.spyOn(NoticeAPI, "readAll").mockResolvedValue(undefined as never);
+    AuthStorage.setTokens("stream-token", "refresh-token", true);
+    fetchMock = createDefaultFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
   });
 
   afterEach(() => {
     process.off("unhandledRejection", recordUnhandledRejection);
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+    cleanupWebSocket();
+    AuthStorage.clearAuth();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("挂载拉取失败时静默收口且列表保持为空", async () => {
     vi.mocked(NoticeAPI.getMyNoticePage).mockRejectedValue(new Error("通知查询失败"));
     const wrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
 
     expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
     expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledWith({
@@ -187,6 +243,231 @@ describe("Notification 异步错误与在途竞态处理", () => {
       isRead: 0,
     });
     expect(stateOf(wrapper).noticeList).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain("/api/v1/system/notices/stream");
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({
+      method: "GET",
+      headers: {
+        Authorization: "Bearer stream-token",
+        Accept: "text/event-stream",
+      },
+    });
+    expect(unhandledRejections).toEqual([]);
+  });
+
+  it("收到发布事件后按 ID 去重入列并仅弹窗一次，撤回事件移除通知", async () => {
+    const wrapper = mountNotification();
+    await flushAsync();
+    expect(streams).toHaveLength(1);
+
+    sendSseEvent(streams[0], "notice.published", {
+      id: 501,
+      title: "实时通知",
+      type: 1,
+      publishTime: "2026-12-23 10:00:00",
+    });
+    await flushAsync();
+
+    expect(stateOf(wrapper).noticeList).toEqual([
+      {
+        id: "501",
+        title: "实时通知",
+        type: 1,
+        publishTime: "2026-12-23 10:00:00",
+      },
+    ]);
+    expect(notificationMock).toHaveBeenCalledTimes(1);
+    expect(notificationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "实时通知",
+        type: "success",
+      })
+    );
+
+    sendSseEvent(streams[0], "notice.published", {
+      id: "501",
+      title: "重复通知",
+      type: 1,
+      publishTime: "2026-12-23 10:00:00",
+    });
+    await flushAsync();
+    expect(stateOf(wrapper).noticeList).toHaveLength(1);
+    expect(notificationMock).toHaveBeenCalledTimes(1);
+
+    sendSseEvent(streams[0], "notice.revoked", { id: 501 });
+    await flushAsync();
+    expect(stateOf(wrapper).noticeList).toEqual([]);
+  });
+
+  it("初始快照与实时发布并发时按 ID 合并并保留推送新增", async () => {
+    const snapshot = deferred<PageResult<NoticePageVO[]>>();
+    vi.mocked(NoticeAPI.getMyNoticePage).mockReturnValueOnce(snapshot.promise);
+    const wrapper = mountNotification();
+    await flushAsync();
+    expect(streams).toHaveLength(1);
+
+    sendSseEvent(streams[0], "notice.published", {
+      id: "pushed-a",
+      title: "实时通知 A",
+      type: 1,
+      publishTime: "2026-12-23 10:00:00",
+    });
+    await flushAsync();
+    expect(stateOf(wrapper).noticeList.map((notice) => notice.id)).toEqual(["pushed-a"]);
+
+    snapshot.resolve(
+      pageOf([makeNotice("snapshot-a", "快照通知 A"), makeNotice("pushed-a", "实时通知 A")])
+    );
+    await flushAsync();
+
+    expect(stateOf(wrapper).noticeList.map((notice) => notice.id)).toEqual([
+      "pushed-a",
+      "snapshot-a",
+    ]);
+    expect(notificationMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("初始快照在途时收到撤回，迟到快照不会把已撤回通知写回", async () => {
+    const snapshot = deferred<PageResult<NoticePageVO[]>>();
+    vi.mocked(NoticeAPI.getMyNoticePage).mockReturnValueOnce(snapshot.promise);
+    const wrapper = mountNotification();
+    await flushAsync();
+
+    sendSseEvent(streams[0], "notice.revoked", { id: "revoked-a" });
+    await flushAsync();
+    snapshot.resolve(pageOf([makeNotice("revoked-a", "已撤回通知")]));
+    await flushAsync();
+
+    expect(stateOf(wrapper).noticeList).toEqual([]);
+  });
+
+  it.each([404, 406])("SSE 端点 %i 时静默停止且只请求一次，不影响未读列表", async (status) => {
+    const notice = makeNotice("notice-a", "通知 A");
+    vi.mocked(NoticeAPI.getMyNoticePage).mockResolvedValue(pageOf([notice]));
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValue(fakeResponse(status));
+    const wrapper = mountNotification();
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(100_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
+    expect(notificationMock).not.toHaveBeenCalled();
+    expect(stateOf(wrapper).noticeList).toEqual([notice]);
+    expect(unhandledRejections).toEqual([]);
+  });
+
+  it("SSE 401 且令牌未更新时不重连", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValue(fakeResponse(401));
+    mountNotification();
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(100_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
+  });
+
+  it("SSE 401 且令牌已刷新时仅重建一次连接", async () => {
+    vi.useFakeTimers();
+    let callCount = 0;
+    fetchMock.mockImplementation((_url: RequestInfo | URL, init?: RequestInit) => {
+      callCount += 1;
+      if (callCount === 1) {
+        AuthStorage.setTokens("stream-token-new", "refresh-token", true);
+        return Promise.resolve(fakeResponse(401));
+      }
+      if (callCount === 2) {
+        AuthStorage.setTokens("stream-token-newer", "refresh-token", true);
+        return Promise.resolve(fakeResponse(401));
+      }
+      const stream = createSseResponse(init?.signal);
+      streams.push(stream);
+      return Promise.resolve(stream.response);
+    });
+    mountNotification();
+    await flushMicrotasks();
+    await vi.advanceTimersByTimeAsync(100_000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      headers: { Authorization: "Bearer stream-token-new" },
+    });
+    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
+  });
+
+  it("收到 stream.closed auth_invalid 时在令牌更新后仅重建一次连接", async () => {
+    mountNotification();
+    await flushAsync();
+    expect(streams).toHaveLength(1);
+
+    AuthStorage.setTokens("stream-token-new", "refresh-token", true);
+    sendSseEvent(streams[0], "stream.closed", { reason: "auth_invalid" });
+    await flushAsync();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(streams).toHaveLength(2);
+
+    AuthStorage.setTokens("stream-token-newer", "refresh-token", true);
+    sendSseEvent(streams[1], "stream.closed", { reason: "auth_invalid" });
+    await flushAsync();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("网络错误按指数退避最多重试 3 次，重连成功后刷新快照", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValueOnce(new Error("network down"));
+    mountNotification();
+    await flushMicrotasks();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await flushMicrotasks();
+    expect(streams).toHaveLength(1);
+    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(2);
+  });
+
+  it("网络错误重试 3 次耗尽后停止并刷新一次快照", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValue(new Error("network down"));
+    mountNotification();
+    await flushMicrotasks();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    await flushMicrotasks();
+
+    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(unhandledRejections).toEqual([]);
+  });
+
+  it("卸载与 cleanupWebSocket 均中断 SSE 流并注销实例", async () => {
+    const wrapper = mountNotification();
+    await flushAsync();
+    expect(streams).toHaveLength(1);
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
+    expect(getWebSocketInstance("noticeStream")).toBeDefined();
+
+    wrapper.unmount();
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    expect(getWebSocketInstance("noticeStream")).toBeUndefined();
+
+    mountNotification();
+    await flushAsync();
+    expect(streams).toHaveLength(2);
+    expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(false);
+
+    cleanupWebSocket();
+    expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
     expect(unhandledRejections).toEqual([]);
   });
 
@@ -195,10 +476,10 @@ describe("Notification 异步错误与在途竞态处理", () => {
     vi.mocked(NoticeAPI.getMyNoticePage).mockResolvedValue(pageOf([notice]));
     vi.mocked(NoticeAPI.getDetail).mockRejectedValue(new Error("详情查询失败"));
     const wrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
 
     await clickNotice(wrapper, "通知 A");
-    await flushPromises();
+    await flushAsync();
 
     expect(NoticeAPI.getDetail).toHaveBeenCalledTimes(1);
     expect(NoticeAPI.getDetail).toHaveBeenCalledWith("notice-a");
@@ -219,7 +500,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
       id === "notice-a" ? detailA.promise : detailB.promise
     );
     const wrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
 
     await clickNotice(wrapper, "通知 A");
     await clickNotice(wrapper, "通知 B");
@@ -232,7 +513,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
       content: "B 内容",
     };
     detailB.resolve(payloadB);
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(wrapper).noticeDialogVisible).toBe(true);
     expect(stateOf(wrapper).noticeDetail).toEqual(payloadB);
@@ -244,7 +525,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
       content: "A 内容",
     };
     detailA.resolve(payloadA);
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(wrapper).noticeDialogVisible).toBe(true);
     expect(stateOf(wrapper).noticeDetail).toEqual(payloadB);
@@ -259,17 +540,17 @@ describe("Notification 异步错误与在途竞态处理", () => {
       .mockRejectedValueOnce(new Error("全部已读失败"))
       .mockResolvedValueOnce(undefined as never);
     const wrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
 
     await clickReadAll(wrapper);
-    await flushPromises();
+    await flushAsync();
 
     expect(NoticeAPI.readAll).toHaveBeenCalledTimes(1);
     expect(stateOf(wrapper).noticeList).toEqual(notices);
     expect(unhandledRejections).toEqual([]);
 
     await clickReadAll(wrapper);
-    await flushPromises();
+    await flushAsync();
 
     expect(NoticeAPI.readAll).toHaveBeenCalledTimes(2);
     expect(stateOf(wrapper).noticeList).toEqual([]);
@@ -281,28 +562,27 @@ describe("Notification 异步错误与在途竞态处理", () => {
     vi.mocked(NoticeAPI.getMyNoticePage).mockReturnValueOnce(stalePage.promise);
     vi.mocked(NoticeAPI.readAll).mockResolvedValueOnce(undefined as never);
     const wrapper = mountNotification();
+    await flushAsync();
+    expect(streams).toHaveLength(1);
 
-    setStompConnected(true);
-    await nextTick();
-    const pushedNotice = makeNotice("pushed-a", "推送通知 A");
-    receiveNotification({
-      id: pushedNotice.id,
-      title: pushedNotice.title,
-      type: pushedNotice.type,
-      publishTime: pushedNotice.publishTime,
+    sendSseEvent(streams[0], "notice.published", {
+      id: "pushed-a",
+      title: "推送通知 A",
+      type: 1,
+      publishTime: "2026-12-23 10:00:00",
     });
-    await nextTick();
-    expect(stateOf(wrapper).noticeList).toEqual([pushedNotice]);
+    await flushAsync();
+    expect(stateOf(wrapper).noticeList.map((notice) => notice.id)).toEqual(["pushed-a"]);
 
     await clickReadAll(wrapper);
-    await flushPromises();
+    await flushAsync();
     expect(NoticeAPI.readAll).toHaveBeenCalledTimes(1);
     expect(stateOf(wrapper).noticeList).toEqual([]);
 
     stalePage.resolve(
       pageOf([makeNotice("stale-a", "旧未读通知 A"), makeNotice("stale-b", "旧未读通知 B")])
     );
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(wrapper).noticeList).toEqual([]);
     expect(unhandledRejections).toEqual([]);
@@ -315,7 +595,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
     resolveWrapper.unmount();
 
     lateResolve.resolve(pageOf([makeNotice("late-a", "迟到通知 A")]));
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(resolveWrapper).noticeList).toEqual([]);
 
@@ -325,7 +605,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
     rejectWrapper.unmount();
 
     lateReject.reject(new Error("卸载后查询失败"));
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(rejectWrapper).noticeList).toEqual([]);
     expect(unhandledRejections).toEqual([]);
@@ -337,12 +617,12 @@ describe("Notification 异步错误与在途竞态处理", () => {
     const detailResolve = deferred<NoticeDetailVO>();
     vi.mocked(NoticeAPI.getDetail).mockReturnValueOnce(detailResolve.promise);
     const resolveWrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
     await clickNotice(resolveWrapper, "通知 A");
     resolveWrapper.unmount();
 
     detailResolve.resolve({ id: "notice-a", title: "迟到详情", content: "迟到内容" });
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(resolveWrapper).noticeDialogVisible).toBe(false);
     expect(stateOf(resolveWrapper).noticeDetail).toBeNull();
@@ -351,12 +631,12 @@ describe("Notification 异步错误与在途竞态处理", () => {
     const detailReject = deferred<NoticeDetailVO>();
     vi.mocked(NoticeAPI.getDetail).mockReturnValueOnce(detailReject.promise);
     const rejectWrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
     await clickNotice(rejectWrapper, "通知 A");
     rejectWrapper.unmount();
 
     detailReject.reject(new Error("卸载后详情失败"));
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(rejectWrapper).noticeDialogVisible).toBe(false);
     expect(stateOf(rejectWrapper).noticeDetail).toBeNull();
@@ -370,24 +650,24 @@ describe("Notification 异步错误与在途竞态处理", () => {
     const readAllResolve = deferred<Awaited<ReturnType<typeof NoticeAPI.readAll>>>();
     vi.mocked(NoticeAPI.readAll).mockReturnValueOnce(readAllResolve.promise);
     const resolveWrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
     await clickReadAll(resolveWrapper);
     resolveWrapper.unmount();
 
     readAllResolve.resolve(undefined as never);
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(resolveWrapper).noticeList).toEqual(notices);
 
     const readAllReject = deferred<Awaited<ReturnType<typeof NoticeAPI.readAll>>>();
     vi.mocked(NoticeAPI.readAll).mockReturnValueOnce(readAllReject.promise);
     const rejectWrapper = mountNotification();
-    await flushPromises();
+    await flushAsync();
     await clickReadAll(rejectWrapper);
     rejectWrapper.unmount();
 
     readAllReject.reject(new Error("卸载后全部已读失败"));
-    await flushPromises();
+    await flushAsync();
 
     expect(stateOf(rejectWrapper).noticeList).toEqual(notices);
     expect(unhandledRejections).toEqual([]);

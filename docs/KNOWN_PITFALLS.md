@@ -281,7 +281,7 @@ WHITE_LIST = [
 
 **相关代码：**
 - Django：`drf_admin/apps/system/services/data_scope.py`、`views/users.py`、`views/logs.py`
-- Go：`app/services/system/data_scope.py`、`user_services/`、`log_service.py`
+- Go：`go-backend/internal/modules/system/data_scope.go`、`user_service.go`、`log_service.go`
 
 ---
 
@@ -789,7 +789,7 @@ go run ./cmd/server serve
 
 **要求：**
 - Django 后端：Python >= 3.11
-- Go 后端：Python >= 3.10
+- Go 后端：Go >= 1.24，不依赖 Python 运行时
 
 **解决方案：**
 使用 pyenv 管理多个 Python 版本：
@@ -826,9 +826,9 @@ pyenv local 3.11.0
 3. 使用分片上传
 
 **配置（已验证）：**
-```python
+```bash
 # Go: go-backend/internal/config/config.go
-max_upload_size: int = Field(default=10 * 1024 * 1024, alias="MAX_UPLOAD_SIZE")  # 10MB
+MAX_UPLOAD_SIZE=10485760  # 默认 10*1024*1024；非正整数会导致启动失败
 ```
 
 ```typescript
@@ -852,21 +852,16 @@ Django 测试框架会自动使用测试数据库，确保：
 
 ---
 
-### 陷阱 18：异步测试未正确处理
+### 陷阱 18：Go 并发与异步测试未正确处理
 
 **问题描述：**
-Go 异步测试报错。
+Go 并发测试出现数据竞争、goroutine 泄漏或依赖固定睡眠导致偶发失败。
 
 **解决方案：**
-```python
-# 使用 pytest-asyncio
-import pytest
-
-@pytest.mark.asyncio
-async def test_async_function():
-    result = await some_async_function()
-    assert result is not None
-```
+- 使用 `go test -race -count=1 ./...` 检测数据竞争；异步 goroutine 必须绑定 `context.Context`，并在测试清理时取消并等待退出
+- 通过 channel、`sync.WaitGroup` 或带超时的条件等待同步结果，禁止裸 `time.Sleep` 和无限等待
+- `go-redis` Pub/Sub 的 `Subscribe` 自带重连，不要另建无界重连循环；关闭时取消 context 并等待 goroutine 结束
+- 真实 PostgreSQL 16/Redis 集成测试使用 `integration` build tag 隔离，单元测试不依赖外部服务
 
 ---
 
@@ -916,7 +911,7 @@ async def test_async_function():
 - 前端通过 `resolveStaticAssetUrl` 使用 `VITE_APP_STATIC_URL` 解析相对路径，绝对 URL 保持不变
 - 双后端真实 Playwright smoke 会校验上传后的头像 `naturalWidth > 0`，不仅检查接口成功或 `src` 文本
 - Django 的 `static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)` 仅在 `DEBUG=True` 时注册媒体路由；生产环境不能依赖把 `/media/` 代理给 Django 来提供文件
-- Go 在 `app/main.py` 中通过 `StaticFiles` 挂载 `/media`，目录来自 `settings.upload_dir`（`UPLOAD_DIR`）；可以代理给 Go，也可以由 Nginx 读取同一上传目录
+- Go 在 `go-backend/cmd/server/app.go` 中挂载 `/media/*`，目录来自 `MEDIA_ROOT`；可以代理给 Go，也可以由 Nginx 读取同一上传目录
 
 **解决方案：**
 1. 执行前端构建：`pnpm run build`
@@ -962,7 +957,7 @@ location /media/ {
 ```
 
 这里的 `backend:8769` 必须指向选中的 Go 服务；若改用 `alias`，则共享该服务
-实际的 `UPLOAD_DIR`，不能直接套用 Django 的 `MEDIA_ROOT` 路径。以上示例沿用现有公开
+实际的 `MEDIA_ROOT`，并确保与 Nginx 读取目录指向同一持久化卷。以上示例沿用现有公开
 媒体 URL 行为，不提供私有文件下载鉴权。
 
 验证时使用生产设置（Django 为 `DEBUG=False`）：上传文件后从前端域名访问返回的媒体 URL，
@@ -981,7 +976,8 @@ location /media/ {
 ### JWT 签发时间精度必须与撤销时间兼容
 
 - 旧实现 python-jose 会将 datetime 类型的 `iat` 截断为整秒，而用户令牌撤销时间包含微秒，可能误拒绝同秒撤销后重新登录签发的令牌。
-- Go 已迁移至 PyJWT，但仍以浮点 `timestamp()` 写入 `iat`，保留真实签发顺序；不能通过截断撤销时间放行同秒旧令牌。
+- Django 当前使用 PyJWT，仍以浮点 `timestamp()` 写入 `iat`，保留真实签发顺序；不能通过截断撤销时间放行同秒旧令牌。
+- Go 使用 `golang-jwt/jwt/v5`，签发 `iat`/`session_iat` 为 Unix 秒，解析数值时间声明时通过浮点秒保留纳秒精度（`timeFromUnixFloat`）；不能通过截断撤销时间放行同秒旧令牌。
 - 修改密码必须先成功撤销旧令牌，再更新密码；验证既要确认旧令牌返回 401，也要确认新密码重新登录后可以访问受保护接口。
 
 ---

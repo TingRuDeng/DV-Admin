@@ -26,6 +26,13 @@ type Service struct {
 	fieldPermissions *FieldPermissionChecker
 	scopes           *ScopeResolver
 	config           ServiceConfig
+	noticeEventSink  NoticeEventPublisher
+	beginNoticeTxFn  func(context.Context) (pgx.Tx, error)
+}
+
+type NoticeEventPublisher interface {
+	PublishNoticePublished(ctx context.Context, notice sqlcgen.SystemNotice)
+	PublishNoticeRevoked(ctx context.Context, notice sqlcgen.SystemNotice)
 }
 
 func NewService(
@@ -46,7 +53,7 @@ func NewService(
 	if config.MaxUploadSize <= 0 {
 		config.MaxUploadSize = 10 * 1024 * 1024
 	}
-	return &Service{
+	service := &Service{
 		pool:             pool,
 		queries:          sqlcgen.New(pool),
 		stateStore:       stateStore,
@@ -55,6 +62,23 @@ func NewService(
 		scopes:           NewScopeResolver(pool),
 		config:           config,
 	}
+	service.beginNoticeTxFn = func(ctx context.Context) (pgx.Tx, error) {
+		return pool.BeginTx(ctx, pgx.TxOptions{})
+	}
+	return service
+}
+
+func (s *Service) SetNoticeEventSink(sink NoticeEventPublisher) {
+	s.noticeEventSink = sink
+}
+
+func (s *Service) WithNoticeEventSink(sink NoticeEventPublisher) *Service {
+	s.SetNoticeEventSink(sink)
+	return s
+}
+
+func (s *Service) GetNoticeByID(ctx context.Context, noticeID int32) (sqlcgen.SystemNotice, error) {
+	return s.queries.GetNoticeByID(ctx, noticeID)
 }
 
 // HasPermission 实现平台 PermissionEvaluator，并通过版本化缓存读取权限。

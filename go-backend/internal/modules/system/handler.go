@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/audit"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
@@ -23,6 +24,8 @@ type Handler struct {
 	auditMiddleware    func(http.Handler) http.Handler
 	clientErrorLimiter ClientErrorLimiter
 	clientErrorLogger  *slog.Logger
+	noticeHub          *NoticeStreamHub
+	noticeHeartbeat    time.Duration
 }
 
 func NewHandler(service *Service, authenticator auth.TokenAuthenticator) *Handler {
@@ -32,7 +35,19 @@ func NewHandler(service *Service, authenticator auth.TokenAuthenticator) *Handle
 		permissions:        auth.PermissionMiddleware{Evaluator: service},
 		clientErrorLimiter: NewMemoryClientErrorLimiter(),
 		clientErrorLogger:  slog.Default(),
+		noticeHub:          NewNoticeStreamHub(),
+		noticeHeartbeat:    defaultNoticeStreamHeartbeat,
 	}
+}
+
+func (h *Handler) WithNoticeStream(hub *NoticeStreamHub, heartbeat time.Duration) *Handler {
+	if hub != nil {
+		h.noticeHub = hub
+	}
+	if heartbeat > 0 {
+		h.noticeHeartbeat = heartbeat
+	}
+	return h
 }
 
 // WithAudit 挂载写请求审计中间件，保持 RequireAuth -> audit -> RequirePerm 顺序。

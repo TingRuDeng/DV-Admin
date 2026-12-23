@@ -19,6 +19,10 @@ export function getWebSocketInstance(key: string) {
   return websocketInstances.get(key);
 }
 
+export function unregisterWebSocketInstance(key: string) {
+  websocketInstances.delete(key);
+}
+
 export function setupWebSocket() {
   logger.info("开始初始化WebSocket服务...");
   if (isInitialized) {

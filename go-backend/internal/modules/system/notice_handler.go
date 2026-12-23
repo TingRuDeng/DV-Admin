@@ -26,6 +26,7 @@ func (h *Handler) personalMiddlewares() []func(http.Handler) http.Handler {
 }
 
 func (h *Handler) registerNoticeRoutes(routes *httpapi.RouteRegistry) {
+	routes.Get("/api/v1/system/notices/stream", "streamNoticeEvents", "notices_stream", true, "", h.streamNoticeEvents, auth.RequireAuth(h.authenticator))
 	routes.Get("/api/v1/system/notices/page", "listNotices", "notices_page", true, "system:notices:query", h.listNotices, h.middlewares("system:notices:query")...)
 	routes.Get("/api/v1/system/notices/{id}/form", "getNoticeForm", "notices_form", true, "system:notices:query", h.getNoticeForm, h.middlewares("system:notices:query")...)
 	routes.Post("/api/v1/system/notices", "createNotice", "notices_create", true, "system:notices:add", h.createNotice, h.middlewares("system:notices:add")...)

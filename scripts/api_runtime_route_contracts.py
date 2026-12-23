@@ -146,6 +146,13 @@ SUPPLEMENTAL_ROUTES = (
     ),
     RouteRegistration(
         "GET",
+        "/api/v1/system/notices/stream",
+        GO,
+        "backend_only",
+        "Go-only SSE notification stream",
+    ),
+    RouteRegistration(
+        "GET",
         "/api/v1/system/departments/options",
         GO,
         "backend_only",

@@ -441,11 +441,12 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 
 ### ✅ Go 默认密码配置收口
 
-**描述：** Go 后端曾在 `Settings.default_password` 中保留代码默认值，且样例环境文件使用弱默认密码。
+**描述：** Go 后端不再在代码中保留 `DEFAULT_PASSWORD` 默认值，生产配置必须显式提供符合密码策略的默认密码。
 
 **解决方案：**
-- `go-backend/internal/config/config.go` 移除 `DEFAULT_PASSWORD` 代码默认值，改为必须显式配置
-- `deploy/env/go.compose.env` 使用非弱占位值 `ChangeMe!2026`
+- `go-backend/internal/config/config.go` 中 `DEFAULT_PASSWORD` 无代码默认值，必须显式配置
+- 生产配置校验要求密码满足 15–128 位策略，并拒绝常见密码与模板占位值；缺失或不合法时启动失败
+- `deploy/env/go.compose.env` 仅提供本地 Compose 非弱占位值 `DEFAULT_PASSWORD=compose-dev-local-passphrase`，并配置 `PASSWORD_MIN_LENGTH=15`、`PASSWORD_MAX_LENGTH=128`
 - `go-backend/internal/modules/system/handler.go` 接口说明改为强调显式配置
 - 新增配置回归测试，防止未配置 `DEFAULT_PASSWORD` 时继续静默回退
 
@@ -630,10 +631,10 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 |------|------|
 | 🔴 高优先级 | 0 |
 | 🟡 中优先级 | 4 |
-| 🟢 低优先级 | 7 |
-| ✅ 已解决 | 14 |
-| **当前未解决** | **11** |
-| **累计记录** | **25** |
+| 🟢 低优先级 | 6 |
+| ✅ 已解决 | 17 |
+| **当前未解决** | **10** |
+| **累计记录** | **27** |
 
 ---
 
@@ -641,10 +642,10 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 
 本文档应定期审查（建议每月一次），更新债务状态和优先级。
 
-**上次审查日期：** 2026-06-30
-**下次审查日期：** 2026-07-30
+**上次审查日期：** 2026-12-23
+**下次审查日期：** 2027-01-23
 
 ---
 
-**最后更新：** 2026-09-25
+**最后更新：** 2026-12-23
 **维护者：** DV-Admin Team

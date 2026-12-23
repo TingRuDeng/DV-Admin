@@ -28,6 +28,13 @@ type criticalEndpoint struct {
 	Permissions  []string `json:"permissions"`
 }
 
+type capabilityEndpoint struct {
+	Key    string `json:"key"`
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	Owner  string `json:"owner_backend"`
+}
+
 type openAPIOperation struct {
 	OperationID     string                 `yaml:"operationId"`
 	Security        []map[string][]string  `yaml:"security"`
@@ -93,7 +100,9 @@ func TestOpenAPIAndRouteRegistryMatchCriticalEndpoints(t *testing.T) {
 	if len(criticals) != 54 {
 		t.Fatalf("关键端点数量 = %d, want 54", len(criticals))
 	}
-	validateCriticalContractsBidirectional(t, criticals, doc, openAPIOps)
+	capabilities := loadCapabilityEndpoints(t, root)
+	validateCriticalContractsBidirectional(t, criticals, doc, openAPIOps, capabilities)
+	validateCapabilityContracts(t, capabilities, openAPIOps)
 
 	expectedRuntime := loadExpectedGoRuntimeRoutes(t, root)
 	actualNormalized := make(map[string]struct{}, len(actualRoutes))
@@ -278,9 +287,14 @@ func validateCriticalContractsBidirectional(
 	criticals []criticalEndpoint,
 	doc openAPIDocument,
 	operations map[string]openAPIOperation,
+	capabilities []capabilityEndpoint,
 ) {
 	t.Helper()
 	criticalKeys := make(map[string]struct{}, len(criticals))
+	capabilityKeys := make(map[string]struct{}, len(capabilities))
+	for _, capability := range capabilities {
+		capabilityKeys[capability.Key] = struct{}{}
+	}
 	for _, contract := range criticals {
 		criticalKeys[contract.Key] = struct{}{}
 		pathItem, pathExists := doc.Paths[contract.Path]
@@ -317,8 +331,62 @@ func validateCriticalContractsBidirectional(
 			continue
 		}
 		if _, exists := criticalKeys[*operation.ContractKey]; !exists {
-			t.Fatalf("%s 引用了不存在于 scripts/api_endpoint_contracts.py 的契约 key %q", key, *operation.ContractKey)
+			if _, capabilityExists := capabilityKeys[*operation.ContractKey]; !capabilityExists {
+				t.Fatalf(
+					"%s 引用了不存在于 scripts/api_endpoint_contracts.py 或 scripts/api_capability_contracts.py 的契约 key %q",
+					key,
+					*operation.ContractKey,
+				)
+			}
 		}
+	}
+}
+
+func validateCapabilityContracts(
+	t *testing.T,
+	capabilities []capabilityEndpoint,
+	operations map[string]openAPIOperation,
+) {
+	t.Helper()
+	for _, contract := range capabilities {
+		if contract.Owner != "Go" {
+			t.Fatalf("%s owner_backend=%q, want Go", contract.Key, contract.Owner)
+		}
+		key := contract.Method + " " + contract.Path
+		operation, exists := operations[key]
+		if !exists {
+			t.Fatalf("openapi.yaml 缺少 Go 能力端点 %s (%s)", key, contract.Key)
+		}
+		if operation.ContractKey == nil || *operation.ContractKey != contract.Key {
+			t.Fatalf("%s x-contract-key=%v, want %q", key, operation.ContractKey, contract.Key)
+		}
+		if operation.OperationID == "" {
+			t.Fatalf("%s 缺少 operationId", key)
+		}
+	}
+	operation, exists := operations["GET /api/v1/system/notices/stream"]
+	if !exists {
+		t.Fatal("openapi.yaml 缺少通知 SSE 路由")
+	}
+	if operation.OperationID != "streamNoticeEvents" {
+		t.Fatalf("notices_stream operationId=%q, want streamNoticeEvents", operation.OperationID)
+	}
+	if operation.PermissionCode == nil || *operation.PermissionCode != "" {
+		t.Fatalf("notices_stream x-permission-code=%v, want empty", operation.PermissionCode)
+	}
+	if !securityMatches(operation.Security, true) {
+		t.Fatalf("notices_stream security=%v, want BearerAuth", operation.Security)
+	}
+	response, ok := operation.Responses["200"].(map[string]any)
+	if !ok {
+		t.Fatalf("notices_stream 缺少 200 响应定义: %#v", operation.Responses["200"])
+	}
+	content, ok := response["content"].(map[string]any)
+	if !ok {
+		t.Fatalf("notices_stream 200 响应缺少 content: %#v", response)
+	}
+	if _, exists := content["text/event-stream"]; !exists {
+		t.Fatalf("notices_stream 200 响应缺少 text/event-stream: %#v", content)
 	}
 }
 
@@ -347,6 +415,23 @@ print(json.dumps([
 	var endpoints []criticalEndpoint
 	if err := json.Unmarshal(runPythonJSON(t, root, script), &endpoints); err != nil {
 		t.Fatalf("decode critical endpoints: %v", err)
+	}
+	return endpoints
+}
+
+func loadCapabilityEndpoints(t *testing.T, root string) []capabilityEndpoint {
+	t.Helper()
+	const script = `import json, sys
+sys.path.insert(0, '.')
+from scripts.api_capability_contracts import assert_api_capability_contract_catalog, iter_api_capability_contracts
+assert_api_capability_contract_catalog()
+print(json.dumps([
+    {"key": c.key, "method": c.method, "path": c.path, "owner_backend": c.owner_backend}
+    for c in iter_api_capability_contracts()
+]))`
+	var endpoints []capabilityEndpoint
+	if err := json.Unmarshal(runPythonJSON(t, root, script), &endpoints); err != nil {
+		t.Fatalf("decode capability endpoints: %v", err)
 	}
 	return endpoints
 }

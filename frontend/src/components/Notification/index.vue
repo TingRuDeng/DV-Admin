@@ -85,22 +85,18 @@
 </template>
 
 <script setup lang="ts">
-import type { IMessage } from "@stomp/stompjs";
-
 import ProDialog from "@/components/ProDialog/index.vue";
 import SafeHtml from "@/components/SafeHtml/index.vue";
 import NoticeAPI, { NoticePageVO, NoticeDetailVO } from "@/api/system/notice-api";
 import router from "@/router";
-import { useStomp } from "@/composables/websocket/useStomp";
+import {
+  useNoticeStream,
+  type NoticeStreamPublishedPayload,
+  type NoticeStreamRevokedPayload,
+} from "@/composables/notice/useNoticeStream";
+import { registerWebSocketInstance, unregisterWebSocketInstance } from "@/plugins/websocket";
 import AppIcon from "@/components/AppIcon/index.vue";
 import NoticeOptionTag from "@/views/system/notice/components/NoticeOptionTag.vue";
-
-interface NotificationMessagePayload {
-  id: string;
-  title?: string;
-  type?: NoticePageVO["type"];
-  publishTime?: NoticePageVO["publishTime"];
-}
 
 const noticeList = ref<NoticePageVO[]>([]);
 const noticeDialogVisible = ref(false);
@@ -108,6 +104,11 @@ const noticeDetail = ref<NoticeDetailVO | null>(null);
 let isUnmounted = false;
 let readRequestSeq = 0;
 let listVersion = 0;
+let snapshotRequestSeq = 0;
+let pushSequence = 0;
+let revokeSequence = 0;
+const pushedNoticeSequence = new Map<string, number>();
+const revokedNoticeSequence = new Map<string, number>();
 const { t } = useI18n();
 
 const notificationAriaLabel = computed(() =>
@@ -116,91 +117,75 @@ const notificationAriaLabel = computed(() =>
     : t("navbar.notifications")
 );
 
-const { subscribe, unsubscribe, isConnected } = useStomp();
+function handleNoticePublished(payload: NoticeStreamPublishedPayload) {
+  if (isUnmounted) return;
+  if (noticeList.value.some((notice) => notice.id === payload.id)) return;
+  pushSequence += 1;
+  pushedNoticeSequence.set(payload.id, pushSequence);
+  noticeList.value.unshift({
+    id: payload.id,
+    title: payload.title,
+    type: payload.type,
+    publishTime: payload.publishTime,
+  });
+  ElNotification({
+    title: "您收到一条新的通知消息！",
+    message: payload.title ?? "",
+    type: "success",
+    position: "bottom-right",
+  });
+}
 
-watch(
-  () => isConnected.value,
-  (connected) => {
-    if (connected) {
-      subscribe("/user/queue/message", (message: IMessage) => {
-        const data = parseNotificationMessage(message);
-        const id = data.id;
-        if (!noticeList.value.some((notice) => notice.id === id)) {
-          noticeList.value.unshift({
-            id,
-            title: data.title,
-            type: data.type,
-            publishTime: data.publishTime,
-          });
-
-          ElNotification({
-            title: "您收到一条新的通知消息！",
-            message: data.title ?? "",
-            type: "success",
-            position: "bottom-right",
-          });
-        }
-      });
-    }
+function handleNoticeRevoked(payload: NoticeStreamRevokedPayload) {
+  if (isUnmounted) return;
+  const index = noticeList.value.findIndex((notice) => notice.id === payload.id);
+  if (index >= 0) {
+    noticeList.value.splice(index, 1);
   }
-);
-
-function parseNotificationMessage(message: IMessage): NotificationMessagePayload {
-  const data: unknown = JSON.parse(message.body);
-  return toNotificationMessagePayload(data);
-}
-
-function toNotificationMessagePayload(data: unknown): NotificationMessagePayload {
-  if (!isNotificationMessageRecord(data)) {
-    throw new Error("通知消息格式错误");
-  }
-
-  return {
-    id: String(data.id),
-    title: normalizeOptionalString(data.title),
-    type: normalizeNoticeType(data.type),
-    publishTime: normalizePublishTime(data.publishTime),
-  };
-}
-
-function isNotificationMessageRecord(
-  data: unknown
-): data is Record<string, unknown> & { id: string | number } {
-  return isRecord(data) && (typeof data.id === "string" || typeof data.id === "number");
-}
-
-function isRecord(data: unknown): data is Record<string, unknown> {
-  return typeof data === "object" && data !== null;
-}
-
-function normalizeOptionalString(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
-
-function normalizeNoticeType(value: unknown): NoticePageVO["type"] {
-  return typeof value === "number" ? value : undefined;
-}
-
-function normalizePublishTime(value: unknown): NoticePageVO["publishTime"] {
-  if (typeof value === "string" || value instanceof Date) {
-    return value;
-  }
-  return undefined;
+  pushedNoticeSequence.delete(payload.id);
+  revokeSequence += 1;
+  revokedNoticeSequence.set(payload.id, revokeSequence);
 }
 
 /**
  * 获取我的通知公告
  */
 async function featchMyNotice() {
+  const requestSeq = ++snapshotRequestSeq;
   const version = listVersion;
+  const pushMark = pushSequence;
+  const revokeMark = revokeSequence;
   try {
     const data = await NoticeAPI.getMyNoticePage({ pageNum: 1, pageSize: 5, isRead: 0 });
-    if (isUnmounted || version !== listVersion) return;
-    noticeList.value = data.list;
+    if (isUnmounted || requestSeq !== snapshotRequestSeq || version !== listVersion) return;
+    const pushedDuringRequest = noticeList.value.filter(
+      (notice) => (pushedNoticeSequence.get(notice.id) ?? 0) > pushMark
+    );
+    const merged: NoticePageVO[] = [];
+    const seen = new Set<string>();
+    for (const notice of pushedDuringRequest) {
+      if (seen.has(notice.id)) continue;
+      seen.add(notice.id);
+      merged.push(notice);
+    }
+    for (const notice of data.list) {
+      if (seen.has(notice.id)) continue;
+      if ((revokedNoticeSequence.get(notice.id) ?? 0) > revokeMark) continue;
+      seen.add(notice.id);
+      merged.push(notice);
+    }
+    noticeList.value = merged;
   } catch {
     // 请求层已统一提示错误，这里静默收口，避免未处理拒绝并保持当前列表。
   }
 }
+
+const noticeStream = useNoticeStream({
+  onPublished: handleNoticePublished,
+  onRevoked: handleNoticeRevoked,
+  onReconnect: featchMyNotice,
+  onRetryExhausted: featchMyNotice,
+});
 
 // 阅读通知公告
 async function handleReadNotice(id: string) {
@@ -214,6 +199,7 @@ async function handleReadNotice(id: string) {
     const index = noticeList.value.findIndex((notice) => notice.id === id);
     if (index >= 0) {
       noticeList.value.splice(index, 1);
+      pushedNoticeSequence.delete(id);
       listVersion++;
     }
   } catch {
@@ -232,6 +218,8 @@ async function handleMarkAllAsRead() {
     await NoticeAPI.readAll();
     if (isUnmounted) return;
     noticeList.value = [];
+    pushedNoticeSequence.clear();
+    revokedNoticeSequence.clear();
     listVersion++;
   } catch {
     // 请求层已统一提示错误，失败时保留未读列表。
@@ -239,12 +227,15 @@ async function handleMarkAllAsRead() {
 }
 
 onMounted(() => {
+  registerWebSocketInstance("noticeStream", noticeStream);
   featchMyNotice();
+  noticeStream.start();
 });
 
 onBeforeUnmount(() => {
   isUnmounted = true;
-  unsubscribe("/user/queue/message");
+  noticeStream.stop();
+  unregisterWebSocketInstance("noticeStream");
 });
 </script>
 
