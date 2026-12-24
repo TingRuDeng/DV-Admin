@@ -3,23 +3,27 @@
     <component :is="currentLayoutComponent" />
 
     <!-- 设置面板 - 独立于布局组件 -->
-    <Settings v-if="isShowSettings" />
+    <Settings v-if="isShowSettings && hasOpenedSettings" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { useRoute } from "vue-router";
+import { defineAsyncComponent } from "vue";
 import { useLayout } from "@/composables/layout/useLayout";
 import LeftLayout from "@/layouts/modes/left/index.vue";
-import TopLayout from "@/layouts/modes/top/index.vue";
-import MixLayout from "@/layouts/modes/mix/index.vue";
-import DoubleLayout from "@/layouts/modes/double/index.vue";
-import Settings from "./components/Settings/index.vue";
 import { LayoutMode } from "@/enums/settings/layout-enum";
 import { defaultSettings } from "@/settings";
+import { useSettingsStore } from "@/store";
 
 const { currentLayout, isMobile } = useLayout();
 const route = useRoute();
+const settingsStore = useSettingsStore();
+
+const TopLayout = defineAsyncComponent(() => import("@/layouts/modes/top/index.vue"));
+const MixLayout = defineAsyncComponent(() => import("@/layouts/modes/mix/index.vue"));
+const DoubleLayout = defineAsyncComponent(() => import("@/layouts/modes/double/index.vue"));
+const Settings = defineAsyncComponent(() => import("./components/Settings/index.vue"));
 
 /// Select the corresponding component based on the current layout mode
 const currentLayoutComponent = computed(() => {
@@ -44,6 +48,18 @@ const currentLayoutComponent = computed(() => {
 
 /// Whether to show the settings panel
 const isShowSettings = computed(() => defaultSettings.showSettings);
+
+// 首次打开设置抽屉后才挂载 Settings，关闭后保留已加载实例避免重复加载
+const hasOpenedSettings = ref(false);
+watch(
+  () => settingsStore.settingsVisible,
+  (visible) => {
+    if (visible) {
+      hasOpenedSettings.value = true;
+    }
+  },
+  { immediate: true }
+);
 </script>
 
 <style lang="scss" scoped>

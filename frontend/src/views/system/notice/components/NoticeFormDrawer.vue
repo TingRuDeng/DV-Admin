@@ -62,13 +62,14 @@
       </el-select>
     </el-form-item>
     <el-form-item label="通知内容" prop="content">
-      <WangEditor v-model="formData.content" />
+      <WangEditor v-if="dialogState.visible" v-model="formData.content" />
     </el-form-item>
   </ProFormDrawer>
 </template>
 
 <script setup lang="ts">
 import type { ElSelect, FormRules } from "element-plus";
+import { defineAsyncComponent } from "vue";
 import ProFormDrawer from "@/components/ProFormDrawer/index.vue";
 import NoticeAPI, { type NoticeForm } from "@/api/system/notice-api";
 import UserAPI, { type UserOption } from "@/api/system/user-api";
@@ -78,6 +79,8 @@ import { filterUserOptions } from "@/utils/user-search";
 const emit = defineEmits<{
   success: [];
 }>();
+
+const WangEditor = defineAsyncComponent(() => import("@/components/WangEditor/index.vue"));
 
 const noticeFormRef = ref<InstanceType<typeof ProFormDrawer> | null>(null);
 const userSelectRef = ref<InstanceType<typeof ElSelect> | null>(null);
