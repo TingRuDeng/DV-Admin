@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AuthAPI from "@/api/auth-api";
-import { cleanupWebSocket } from "@/plugins/websocket";
+import { cleanupRealtimeConnections } from "@/plugins/realtime";
 import { useTagsViewStore } from "@/store";
 import { usePermissionStoreHook } from "@/store/modules/permission-store";
 import { useUserStore } from "@/store/modules/user-store";
@@ -18,8 +18,8 @@ vi.mock("@/api/auth-api", () => ({
   },
 }));
 
-vi.mock("@/plugins/websocket", () => ({
-  cleanupWebSocket: vi.fn(),
+vi.mock("@/plugins/realtime", () => ({
+  cleanupRealtimeConnections: vi.fn(),
 }));
 
 const loginResult = {
@@ -106,7 +106,7 @@ describe("useUserStore", () => {
     expect(userStore.userInfo.perms).toEqual([]);
   });
 
-  it("clears credentials and websocket state when resetting all state", async () => {
+  it("clears credentials and realtime stream state when resetting all state", async () => {
     const clearAuthSpy = vi.spyOn(AuthStorage, "clearAuth");
     const userStore = useUserStore();
     userStore.userInfo = {
@@ -118,7 +118,7 @@ describe("useUserStore", () => {
     await userStore.resetAllState();
 
     expect(clearAuthSpy).toHaveBeenCalled();
-    expect(cleanupWebSocket).toHaveBeenCalled();
+    expect(cleanupRealtimeConnections).toHaveBeenCalled();
     expect(userStore.userInfo).toEqual({
       roles: [],
       perms: [],
@@ -148,7 +148,7 @@ describe("useUserStore", () => {
     expect(AuthStorage.getRefreshToken()).toBe("new-refresh-token");
     expect(resetRouterSpy).toHaveBeenCalled();
     expect(delAllViewsSpy).toHaveBeenCalled();
-    expect(cleanupWebSocket).toHaveBeenCalled();
+    expect(cleanupRealtimeConnections).toHaveBeenCalled();
     expect(userStore.userInfo).toEqual({
       roles: [],
       perms: [],
@@ -223,7 +223,7 @@ describe("useUserStore", () => {
     const userStore = useUserStore();
     await expect(userStore.logout()).rejects.toBe(unavailable);
     expect(clearAuthSpy).toHaveBeenCalled();
-    expect(cleanupWebSocket).toHaveBeenCalled();
+    expect(cleanupRealtimeConnections).toHaveBeenCalled();
     expect(userStore.userInfo).toEqual({ roles: [], perms: [] });
   });
 });

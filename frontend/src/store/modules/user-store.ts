@@ -5,7 +5,7 @@ import AuthAPI, { type LoginFormData, type OidcLoginData, type UserInfo } from "
 import { AuthStorage } from "@/utils/auth";
 import { usePermissionStoreHook } from "@/store/modules/permission-store";
 import { useTagsViewStore } from "@/store";
-import { cleanupWebSocket } from "@/plugins/websocket";
+import { cleanupRealtimeConnections } from "@/plugins/realtime";
 import { resetPendingRouteInit } from "@/plugins/permission";
 import { createLogger } from "@/utils/logger";
 import { resolveStaticAssetUrl } from "@/utils/static-asset-url";
@@ -130,8 +130,8 @@ export const useUserStore = defineStore("user", () => {
     // 清除标签视图
     useTagsViewStore().delAllViews();
 
-    // 3. 清理 WebSocket 连接
-    cleanupWebSocket();
+    // 3. 清理实时流连接
+    cleanupRealtimeConnections();
 
     return Promise.resolve();
   }

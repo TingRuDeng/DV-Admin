@@ -21,8 +21,8 @@ vi.mock("@/api/system/dept-api", () => ({
   },
 }));
 
-vi.mock("@/plugins/websocket", () => ({
-  cleanupWebSocket: vi.fn(),
+vi.mock("@/plugins/realtime", () => ({
+  cleanupRealtimeConnections: vi.fn(),
 }));
 
 const ProTableStub = defineComponent({

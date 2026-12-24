@@ -94,7 +94,7 @@ import {
   type NoticeStreamPublishedPayload,
   type NoticeStreamRevokedPayload,
 } from "@/composables/notice/useNoticeStream";
-import { registerWebSocketInstance, unregisterWebSocketInstance } from "@/plugins/websocket";
+import { registerRealtimeConnection, unregisterRealtimeConnection } from "@/plugins/realtime";
 import AppIcon from "@/components/AppIcon/index.vue";
 import NoticeOptionTag from "@/views/system/notice/components/NoticeOptionTag.vue";
 
@@ -227,7 +227,7 @@ async function handleMarkAllAsRead() {
 }
 
 onMounted(() => {
-  registerWebSocketInstance("noticeStream", noticeStream);
+  registerRealtimeConnection("noticeStream", noticeStream);
   featchMyNotice();
   noticeStream.start();
 });
@@ -235,7 +235,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   isUnmounted = true;
   noticeStream.stop();
-  unregisterWebSocketInstance("noticeStream");
+  unregisterRealtimeConnection("noticeStream");
 });
 </script>
 

@@ -42,7 +42,7 @@ ai_summary:
 - 默认公开媒体 URL 未改为授权下载；不要把密钥、项目根目录、配置或私密附件放入公开媒体目录。
 - 普通附件当前只做扩展名、大小、路径归属和文件系统权限校验；不提供深度格式解析、病毒扫描、内容重编码或私有化下载，不能把该上传入口描述为全面文件安全扫描。
 - Go 镜像使用固定摘要的 `golang:1.24-bookworm` builder 与 `gcr.io/distroless/static-debian12:nonroot` 运行层，两阶段 `CGO_ENABLED=0` 静态构建；运行层不含 shell、源码或 Go 工具链，固定 `USER 10001:10001`。
-- Django 生产镜像仍以 WSGI 运行；`backend/drf_admin/routing.py` 和 `asgi.py` 已提供 Channels ASGI 契约，但线上切换到 ASGI worker、WebSocket 路由和连接保持仍需部署维护窗口单独验收。
+- Django 生产镜像以 WSGI/Gunicorn 运行。
 
 ## 部署入口
 

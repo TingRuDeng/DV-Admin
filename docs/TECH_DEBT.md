@@ -67,8 +67,7 @@ ai_summary:
 
 ## 当前技术债务
 
-生产构建边界：Django 使用 Python/uv 固定摘要与 frozen 非 editable 安装，Go 使用固定摘要的 `golang:1.24-bookworm` builder 与 distroless static 运行层静态构建；实际产物门禁独立于源码测试。Django Channels ASGI 入口已补齐静态契约，但生产镜像仍运行 WSGI，ASGI worker/WebSocket 线上验收保持开放。
-Django 当前镜像为 WSGI，Channels/WebSocket 的 ASGI 部署需要独立验证。生产媒体卷已统一 `/data/media`，旧媒体复制/权限校验仍须部署维护者执行，不自动迁移；公开媒体 URL 风险保留。
+生产构建边界：Django 使用 Python/uv 固定摘要与 frozen 非 editable 安装，Go 使用固定摘要的 `golang:1.24-bookworm` builder 与 distroless static 运行层静态构建；实际产物门禁独立于源码测试。Django 生产镜像使用 WSGI/Gunicorn 入口。生产媒体卷已统一 `/data/media`，旧媒体复制/权限校验仍须部署维护者执行，不自动迁移；公开媒体 URL 风险保留。
 
 头像已补齐真实格式、完整解码及资源预算；Go 与 Django 默认头像已通过 `go:embed` 保持逐字节一致。普通附件仍仅扩展名/大小/所有权校验，深度格式检查、病毒扫描、媒体私有化未完成；合法图片的元数据和附加内容不被重编码清除，不能宣称全面上传安全治理已完成。
 
@@ -152,7 +151,7 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 **级别：** 🟢 低
 
 **描述：**
-前端核心请求、存储、路由、标签页、设置和 WebSocket 类型边界已经分阶段收口。首批系统 API 类型字段已通过 `scripts/api_frontend_field_contracts.py` 挂靠后端字段契约，关键前端响应端点已由根契约校验器反向检查覆盖完整性，但演示页面和部分历史组件仍需持续治理。
+前端核心请求、存储、路由、标签页、设置和 API 类型边界已经分阶段收口。首批系统 API 类型字段已通过 `scripts/api_frontend_field_contracts.py` 挂靠后端字段契约，关键前端响应端点已由根契约校验器反向检查覆盖完整性，但演示页面和部分历史组件仍需持续治理。
 
 **具体问题：**
 - 前端 API 类型目前只覆盖用户、角色、菜单、部门、字典、字典项、通知和操作日志等高价值对象
@@ -185,7 +184,7 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 **当前状态：**
 - Go 后端：已有 `go vet`、`golangci-lint` v2、`go test -race` 与真实 PostgreSQL 16 + Redis 集成测试门禁；覆盖率未作为独立阻断门槛
 - Django 后端：已有系统模块、响应/request id/health 契约测试、关键读端点与用户写端点运行时契约抽样、RBAC 权限边界直接契约测试，但整体覆盖率仍偏低
-- 前端：已补 store/router、WebSocket、API 契约、可访问性和性能 smoke，以及核心管理业务 Mock E2E；另有一份无 API Mock 的 Playwright 流程在 CI 中分别连接 Django/Go，覆盖登录、资料、头像、通知、角色授权/撤权、用户创建/编辑/密码重置/禁用/删除、菜单与子权限写入，以及通用文件上传、所有权校验和删除闭环。日志清理等跨业务真实栈 E2E 仍不充分
+- 前端：已补 store/router、通知 SSE、API 契约、可访问性和性能 smoke，以及核心管理业务 Mock E2E；另有一份无 API Mock 的 Playwright 流程在 CI 中分别连接 Django/Go，覆盖登录、资料、头像、通知、角色授权/撤权、用户创建/编辑/密码重置/禁用/删除、菜单与子权限写入，以及通用文件上传、所有权校验和删除闭环。日志清理等跨业务真实栈 E2E 仍不充分
 - 2026-09-07 字典选项契约后续修复：`getDictItems` 改用共享 `dictCode/pageNum/pageSize` 分页取齐后返回数组，缓存键升级到 v2，旧错误缓存不再复用。新增 API/缓存/真实标签组件回归，以及两端浏览器标签文本、颜色和 `pageerror` 守卫。执行证据见 `tasks/fix-dict-option-contract-2026-09-07.md`；这不代表其他端点的字段/能力漂移已清零。
 
 **影响范围：**
@@ -524,7 +523,6 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 **解决方案：**
 - Django：使用 `LocMemCache` 作为后备
 - Go：实现内存缓存服务
-- WebSocket：使用 `InMemoryChannelLayer`
 
 **2026-09-07 安全边界修正：** Go 生产撤销状态读写和刷新消费失败返回 503；刷新保留原会话时间并检查用户级撤销。两端生产就绪探针检查数据库和 Redis 并真实返回 503，Nginx 不再固定返回健康。实现及验证在 `tasks/audit-remediation-2026-09-07.md` 跟踪，不能将进程内存模式当作多实例撤销存储。
 
@@ -568,25 +566,13 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 
 ---
 
-### ✅ WebSocket 连接管理器基础抽离
-
-**描述：** WebSocket 连接、订阅、重连和断开逻辑集中在 Vue composable 中，难以直接测试。
-
-**解决方案：**
-- 新增 `frontend/src/composables/websocket/stomp-connection-manager.ts`
-- `useStomp` 保留 Vue ref API，内部委托连接管理器
-- 新增 fake client 单测覆盖重复连接、授权缺失、手动断开和订阅清理
-
----
-
 ### ✅ 前端共享组件与测试治理收口
 
-**描述：** 标签页、TableSelect、WebSocket STOMP manager 和主题样式测试存在边界缺口或文件职责过宽。
+**描述：** 标签页、TableSelect 和主题样式测试存在边界缺口或文件职责过宽。
 
 **解决方案：**
 - 修复 `tags-view-store` 关闭左右标签时目标不存在导致 Promise 不 resolve 的边界
 - 拆分 `TableSelect` 类型、搜索表单、数据表和底部动作组件，并补充类型治理与行为测试
-- 拆出 WebSocket STOMP 连接 helper、类型、client factory 和订阅注册表
 - 将原主题样式大测试按职责拆分为多个小测试和共享工具
 - 复核 `components/CURD` 兼容层，移除旧全局组件声明并补充禁止回流守卫
 

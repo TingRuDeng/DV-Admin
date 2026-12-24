@@ -209,18 +209,11 @@ def _default_pwd_errors(
     return []
 
 
-def validate_production_backends(
-    caches: dict[str, Any], channel_layers: dict[str, Any]
-) -> None:
-    """生产环境禁止本地内存缓存和内存 Channel Layer 静默生效。"""
+def validate_production_backends(caches: dict[str, Any]) -> None:
+    """生产环境禁止本地内存缓存静默生效。"""
     local_cache = "django.core.cache.backends.locmem.LocMemCache"
     if any(config.get("BACKEND") == local_cache for config in caches.values()):
         raise ImproperlyConfigured("生产环境缓存不能回落到 LocMemCache")
-    if (
-        channel_layers["default"].get("BACKEND")
-        == "channels.layers.InMemoryChannelLayer"
-    ):
-        raise ImproperlyConfigured("生产环境 Channel Layer 不能回落到 InMemoryChannelLayer")
 
 
 def resolve_db_conn_max_age(
@@ -262,31 +255,6 @@ def build_caches(redis_host: str, redis_port: int | None, redis_auth: str) -> di
     return {
         alias: _build_redis_cache(redis_host, redis_port, redis_auth, db_index)
         for alias, db_index in CACHE_ALIASES.items()
-    }
-
-
-def build_channel_layers(
-    redis_host: str, redis_port: int | None, redis_auth: str, secret_key: str
-) -> dict[str, Any]:
-    """根据 Redis 配置构建 Channels 层，缺少配置时使用内存层。"""
-    if not redis_host or not redis_port:
-        return {
-            "default": {
-                "BACKEND": "channels.layers.InMemoryChannelLayer",
-                "CONFIG": {"capacity": 1500, "expiry": 10},
-            }
-        }
-
-    return {
-        "default": {
-            "BACKEND": "channels_redis.core.RedisChannelLayer",
-            "CONFIG": {
-                "hosts": [f"redis://{redis_auth}{redis_host}:{redis_port}/4"],
-                "symmetric_encryption_keys": [secret_key],
-                "capacity": 1500,
-                "expiry": 10,
-            },
-        }
     }
 
 

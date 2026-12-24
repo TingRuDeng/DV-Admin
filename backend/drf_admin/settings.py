@@ -18,7 +18,6 @@ import environ
 from drf_admin.settings_helpers import (
     build_base_api,
     build_caches,
-    build_channel_layers,
     build_logging_config,
     build_redis_auth_segment,
     build_rest_framework_config,
@@ -120,8 +119,6 @@ INSTALLED_APPS = [
     "django_filters",
     # swagger
     "drf_yasg",
-    # WebSocket
-    "channels",
     # django_user_agents
     "django_user_agents",
     # 注册apps
@@ -214,6 +211,8 @@ REDIS_STR = build_redis_auth_segment(REDIS_PWD)
 
 # 如果能获取到Redis配置，则使用Redis缓存；否则使用本地缓存
 CACHES = build_caches(REDIS_HOST, REDIS_PORT, REDIS_STR)
+if IS_PRODUCTION:
+    validate_production_backends(CACHES)
 # 设置Django session使用redis作为后端存储
 SESSION_ENGINE = "django.contrib.sessions.backends.cache"
 SESSION_CACHE_ALIAS = "session"
@@ -290,15 +289,6 @@ SWAGGER_SETTINGS = {
         "api_key": {"type": "apiKey", "in": "header", "name": "Authorization"}
     },
 }
-
-# channels配置(配置ASGI, 用于实现WebSocket)
-ASGI_APPLICATION = "drf_admin.routing.application"
-
-# django-channels配置 - 直接读取配置文件中的Redis配置
-# 如果能获取到Redis配置，则使用Redis作为Channel Layer后端；否则使用内存后端
-CHANNEL_LAYERS = build_channel_layers(REDIS_HOST, REDIS_PORT, REDIS_STR, SECRET_KEY)
-if IS_PRODUCTION:
-    validate_production_backends(CACHES, CHANNEL_LAYERS)
 
 # simpleui配置项
 SIMPLEUI_HOME_INFO = False  # 设置admin站点不显示simpleui的git页

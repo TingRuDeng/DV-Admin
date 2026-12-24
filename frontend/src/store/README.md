@@ -104,7 +104,7 @@ usePermissionStoreHook().resetRouter()
 ```
 
 **注意事项：**
-- 支持 WebSocket 实时同步
+- 提供随登出/会话重置断开的实时流连接注册表
 
 ---
 
