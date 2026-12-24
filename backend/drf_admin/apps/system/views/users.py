@@ -439,7 +439,7 @@ class UserImportAPIView(AutoPermissionAPIView):
 
 class ResetPasswordAPIView(mixins.UpdateModelMixin, AutoPermissionAPIView, GenericAPIView):
     """
-    patch:
+    put:
     用户--重置密码
 
     用户重置密码, status: 200(成功), return: None
@@ -449,7 +449,7 @@ class ResetPasswordAPIView(mixins.UpdateModelMixin, AutoPermissionAPIView, Gener
 
     @staticmethod
     def get_method_permission_mapping():
-        return {"put": "password:reset", "patch": "password:reset"}
+        return {"put": "password:reset"}
 
     def get_queryset(self):
         return apply_user_data_scope(super().get_queryset(), self.request.user)
@@ -473,54 +473,6 @@ class ResetPasswordAPIView(mixins.UpdateModelMixin, AutoPermissionAPIView, Gener
 
     def put(self, request, *args, **kwargs):
         return self.partial_update(request, *args, **kwargs)
-
-    def patch(self, request, *args, **kwargs):
-        return self.partial_update(request, *args, **kwargs)
-
-
-# class UserFormAPIView(RetrieveAPIView):
-#     """
-#     retrieve:
-#     用户--获取单个用户表单数据
-#
-#     获取单个用户的详细信息，用于表单展示，status: 200(成功), return: 单个用户详细信息
-#     """
-#     queryset = Users.objects.all()
-#     serializer_class = UsersSerializer
-#     pagination_class = None  # 禁用分页
-#
-#     def retrieve(self, request, *args, **kwargs):
-#         try:
-#             instance = self.get_object()
-#             serializer = self.get_serializer(instance)
-#             return Response(serializer.data)
-#         except Users.DoesNotExist:
-#             raise ValidationError('无效的用户ID')
-
-
-# class UpdateUserProfileAPIView(APIView):
-#     """
-#     put:
-#     用户--更新个人信息
-#
-#     用户更新自己的个人信息（包括姓名、手机、邮箱和密码），status: 200(成功), return: 成功信息
-#     """
-#
-#     def put(self, request):
-#         # 获取当前登录用户
-#         user = request.user
-#
-#         # 验证请求数据
-#         serializer = UpdateUserProfileSerializer(instance=user, data=request.data)
-#         serializer.is_valid(raise_exception=True)
-#
-#         # 保存更新后的信息
-#         serializer.save()
-#
-#         return Response({'detail': '个人信息更新成功'})
-#
-#     def get_serializer_class(self):
-#         return UpdateUserProfileSerializer
 
 
 class PermissionsAPIView(AutoPermissionAPIView):

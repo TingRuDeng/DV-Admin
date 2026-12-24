@@ -9,7 +9,7 @@ Status: implemented
 - 角色 `data_scope` 有 5 级语义（全部、本人、本部门、本部门及下级、自定义部门），用户、日志、通知管理的查询都必须套用同一套范围过滤。
 - 角色与权限的授予在事务内经过 `GrantBoundary` 行锁校验，委派管理员只能授出自己权限的子集，写入时先锁操作者再锁目标。
 - 用户敏感字段按字段级权限脱敏，读取与写入分别受 `system:users:field:plain`、`system:users:field:write` 控制。
-- 新密码策略为 15–128 个字符，带常见密码拒绝列表；存储使用 `pbkdf2_sha256`（600,000 轮），验密同时兼容 `bcrypt` 与 OIDC 开通账号的 `"!"` 禁用前缀。
+- 新密码策略为 15–128 个字符，带常见密码拒绝列表；存储使用 `pbkdf2_sha256`（600,000 轮），验密接受 `pbkdf2_sha256` 与 OIDC 开通账号的 `"!"` 禁用前缀，不接受 `bcrypt`。
 - 生产配置启动即校验，弱密钥、缺失依赖或危险默认值必须 fail-closed。
 - OIDC 走授权码 + PKCE（S256），校验 JWKS、`state`、`nonce` 与签名算法白名单。
 - 登录限流与令牌撤销依赖 Redis 原子操作；登录限流不可用时返回 503，生产令牌撤销不允许内存后备。
@@ -39,7 +39,7 @@ DV-Admin 当前采用 `frontend/` 加 `Django + Go` 两套替代后端的长期�
 
 Go 的开发、测试、生产统一使用 PostgreSQL 16，对齐 `deploy/compose.production.yml` 的 `postgres:16-alpine`。Go 不维护 SQLite/MySQL 方言，也不为本地便利引入第二套数据库行为。表结构沿用干净的 `system_*`、`oauth_*` 与三张多对多表，保留 `created_at`/`updated_at`，不背 Django `AbstractUser` 与 `token_blacklist` 的遗留列。
 
-密码处理与 Django 兼容：新密码写入使用 `pbkdf2_sha256`、600,000 轮、22 字符盐；验密同时接受 `pbkdf2_sha256`、`bcrypt`（`$2a$`/`$2b$`/`$2y$`）与以 `"!"` 开头的禁用密码。新密码在写入前统一执行 15–128 字符长度校验与常见密码拒绝列表。
+密码处理与 Django 兼容：新密码写入使用 `pbkdf2_sha256`、600,000 轮、22 字符盐；验密接受 `pbkdf2_sha256` 与以 `"!"` 开头的禁用密码，不接受 bcrypt 哈希。新密码在写入前统一执行 15–128 字符长度校验与常见密码拒绝列表。
 
 ### 4. Go 技术栈与实用型模块化单体
 
@@ -60,9 +60,11 @@ Go 后端技术栈：
 
 ### 5. 单份权威 OpenAPI 契约与双向路由清单
 
-`go-backend/openapi.yaml` 是 Go 侧唯一权威 OpenAPI 3.0.3 契约文件。非生产环境可按需独立挂载 Docs UI，生产默认关闭。契约变更先改 `openapi.yaml`，再改处理器与测试，处理器不成为事实上的唯一契约来源。
+`go-backend/openapi.yaml` 是 Go 侧唯一权威 OpenAPI 3.0.3 契约文件。仓库不提供内嵌 Swagger/ReDoc 页面；契约变更先改 `openapi.yaml`，再改处理器与测试，处理器不成为事实上的唯一契约来源。
 
 双向清单测试位于 `go-backend/cmd/server/openapi_routes_test.go`，基于 `gopkg.in/yaml.v3`、`httpapi.RouteRegistry` 与 `chi.Walk`：真实 chi 路由、注册元数据、`openapi.yaml`、54 个关键端点契约与 `scripts/api_runtime_route_contracts.py` 互相核对，未注册、删除、重复或方法漂移都会失败。
+
+当前路由与前端视图清单不包含 Swagger/ReDoc、内嵌平台文档页或旧兼容入口（如 `/api/v1/oauth/home/`、部门/菜单/角色旧查询别名、用户 PATCH 与默认密码 POST 重置）；Django 与 Go 均只暴露共享契约与登记在案的兼容路由。
 
 ### 6. 跨后端安全拉齐与 Golden JSON 防漂移
 
@@ -112,7 +114,7 @@ go-backend/
 - 敏感字段脱敏、审计日志、文件解码预算都在平台层统一实现，业务模块只声明字段与预算，不各自复制一份规则。
 - 默认头像以 `//go:embed default_avatar.png` 内嵌，启动时 `EnsureDefaultAvatar` 原子写入 `MEDIA_ROOT/avatar/default.png`；目标已存在时不覆盖，写入或权限失败时拒绝启动。
 - 生产镜像基于 `gcr.io/distroless/static-debian12:nonroot`，以 `10001:10001` 运行静态二进制，不包含 shell、Go 工具链与源码，镜像 `HEALTHCHECK` 调用 `/app/server healthcheck`。
-- 生产环境不挂载 Docs UI，不暴露调试端点；`/health` 只报告进程与必要依赖状态，不泄露配置细节。
+- 生产环境不暴露调试端点；`/health` 只报告进程与必要依赖状态，不泄露配置细节。
 
 ## 跨后端契约与安全语义
 

@@ -26,17 +26,10 @@ class ChangePasswordSerializer(serializers.Serializer):
         validators=[validate_password],
     )
     confirm_password = serializers.CharField(write_only=True, help_text="确认新密码", required=True, trim_whitespace=False)
-    current_password = serializers.CharField(write_only=True, required=False, trim_whitespace=False)
-    password = serializers.CharField(
-        write_only=True,
-        required=False,
-        trim_whitespace=False,
-        validators=[validate_password],
-    )
 
     def validate(self, attrs):
-        old_password = attrs.get("old_password") or attrs.get("current_password")
-        new_password = attrs.get("new_password") or attrs.get("password")
+        old_password = attrs.get("old_password")
+        new_password = attrs.get("new_password")
         if not old_password:
             raise serializers.ValidationError("原密码不能为空")
         if not new_password:

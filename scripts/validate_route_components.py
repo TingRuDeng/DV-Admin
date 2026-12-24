@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import json
 import re
 import sys
@@ -9,7 +8,6 @@ from pathlib import Path
 
 
 LAYOUT_COMPONENTS = {"Layout", "LAYOUT"}
-MENU_SPEC_COMPONENT_INDEX = 4
 ROLE_PERMISSION_MODEL = "system.roles"
 PERMISSION_MODEL = "system.permissions"
 
@@ -30,17 +28,6 @@ def collect_view_components(repo_root: Path) -> set[str]:
         view_file.relative_to(views_root).with_suffix("").as_posix()
         for view_file in views_root.rglob("*.vue")
     }
-
-
-def read_python_assignment(path: Path, assignment_name: str):
-    """读取 Python 文件中的字面量赋值，避免用字符串拼接猜测结构。"""
-    module = ast.parse(path.read_text(encoding="utf-8"))
-    for node in module.body:
-        if not isinstance(node, ast.Assign):
-            continue
-        if any(isinstance(target, ast.Name) and target.id == assignment_name for target in node.targets):
-            return ast.literal_eval(node.value)
-    raise ValueError(f"{path} 缺少 {assignment_name}")
 
 
 def collect_go_seed_routes(repo_root: Path) -> list[RouteComponentRef]:

@@ -30,7 +30,7 @@ func assertJSONKeys(t *testing.T, data map[string]any, expected ...string) {
 	}
 }
 
-func TestRoleDataScopeDeptAssociationValidationAndMenuCompat(t *testing.T) {
+func TestRoleDataScopeDeptAssociationAndMenuAssign(t *testing.T) {
 	env := newPhase2Environment(t)
 	deptID := insertPhase2Dept(t, env.pool, "角色自定义部门", nil)
 	menuPermissionID := queryScalarInt32(
@@ -81,22 +81,21 @@ func TestRoleDataScopeDeptAssociationValidationAndMenuCompat(t *testing.T) {
 	})
 	requireErrorEnvelope(t, dupResp, http.StatusBadRequest, 400)
 
-	// 分配 MENU 类型权限后角色菜单兼容接口返回 {id,name,type}
+	// 分配 MENU 类型权限后可通过 menu-ids 查询
 	assignResp := env.request(t, http.MethodPut, fmt.Sprintf("/api/v1/system/roles/%d/menus/", roleID), env.adminToken, map[string]any{
 		"menuIds": []int32{menuPermissionID},
 	})
 	decodeEnvelopeData[[]int32](t, assignResp)
-	roleMenus := decodeEnvelopeData[[]map[string]any](t, env.request(
+	assignedMenuIDs := decodeEnvelopeData[[]int32](t, env.request(
 		t,
 		http.MethodGet,
-		fmt.Sprintf("/api/v1/system/roles/%d/menus/", roleID),
+		fmt.Sprintf("/api/v1/system/roles/%d/menu-ids/", roleID),
 		env.adminToken,
 		nil,
 	))
-	if len(roleMenus) != 1 || roleMenus[0]["name"] != "角色菜单权限" || roleMenus[0]["type"] != "MENU" {
-		t.Fatalf("unexpected role menus: %#v", roleMenus)
+	if len(assignedMenuIDs) != 1 || assignedMenuIDs[0] != menuPermissionID {
+		t.Fatalf("unexpected role menu ids: %#v", assignedMenuIDs)
 	}
-	assertJSONKeys(t, roleMenus[0], "id", "name", "type")
 
 	// 菜单契约：数字布尔兼容、params 数组与完整字段
 	menuResp := env.request(t, http.MethodPost, "/api/v1/system/menus/", env.adminToken, map[string]any{
@@ -216,10 +215,6 @@ func TestUserCreatePermissionsDefaultRoleSelfProtectionAndPermissionsEndpoint(t 
 	}
 
 	// 非超管不能禁用/删除自己，也不能删除超管
-	selfDisable := env.request(t, http.MethodPatch, fmt.Sprintf("/api/v1/system/users/%d/", operatorID), operatorToken, map[string]any{
-		"isActive": 0,
-	})
-	requireErrorEnvelope(t, selfDisable, http.StatusBadRequest, 400)
 	selfDisablePut := env.request(t, http.MethodPut, fmt.Sprintf("/api/v1/system/users/%d/", operatorID), operatorToken, map[string]any{
 		"isActive": 0,
 	})
@@ -238,16 +233,6 @@ func TestUserCreatePermissionsDefaultRoleSelfProtectionAndPermissionsEndpoint(t 
 		"roles": []int32{rootCodeRole},
 	})
 	requireErrorEnvelope(t, rootGrant, http.StatusForbidden, 403)
-
-	// PATCH 局部启禁用成功
-	patchResp := env.request(t, http.MethodPatch, fmt.Sprintf("/api/v1/system/users/%d/", rawID), env.adminToken, map[string]any{
-		"isActive": 0,
-	})
-	patchData := decodeEnvelopeData[map[string]any](t, patchResp)
-	if patchData["isActive"].(float64) != 0 {
-		t.Fatalf("patch isActive failed: %#v", patchData)
-	}
-	requireErrorEnvelope(t, env.request(t, http.MethodPatch, fmt.Sprintf("/api/v1/system/users/%d/", rawID), env.adminToken, map[string]any{}), http.StatusUnprocessableEntity, 422)
 
 	// 用户权限 ID 列表：普通用户仅启用角色权限并集，超管返回全部权限
 	activeRole := insertPhase2Role(t, env.pool, "权限列表启用角色", "permission_list_active", 1, 2)

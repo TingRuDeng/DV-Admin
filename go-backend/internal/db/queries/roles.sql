@@ -185,14 +185,6 @@ WHERE EXISTS (
 ORDER BY u.id
 FOR UPDATE;
 
--- name: ListRoleMenuItems :many
-SELECT p.id, p.name, p.type
-FROM system_permissions p
-INNER JOIN system_roles_to_system_permissions rp ON rp.permissions_id = p.id
-WHERE rp.roles_id = $1
-  AND p.type IN ('CATALOG', 'MENU')
-ORDER BY p.sort, p.id;
-
 -- name: ListRoleOptions :many
 SELECT id, name
 FROM system_roles

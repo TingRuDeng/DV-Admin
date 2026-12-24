@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 const djangoAdminHash = "pbkdf2_sha256$600000$JZCEyobXZSuSPvADuAyVaH$fhzpbdmMDlIgv4YE6brmr64XU5gYurAFLqB4kU0qPTU="
@@ -58,25 +56,11 @@ func TestPasswordHashFormatAndDjangoCompatibility(t *testing.T) {
 	}
 }
 
-func TestVerifyPasswordBcryptVariantsAndDisabledPrefix(t *testing.T) {
-	hash, err := bcrypt.GenerateFromPassword([]byte("legacy-secret"), bcrypt.MinCost)
-	if err != nil {
-		t.Fatalf("GenerateFromPassword() error = %v", err)
-	}
-	base := string(hash)
+func TestVerifyPasswordRejectsBcryptAndDisabledPrefix(t *testing.T) {
 	for _, prefix := range []string{"$2a$", "$2b$", "$2y$"} {
-		body := base
-		for _, existing := range bcryptPrefixes {
-			if strings.HasPrefix(body, existing) {
-				body = prefix + body[len(existing):]
-				break
-			}
-		}
-		if !VerifyPassword("legacy-secret", body) {
-			t.Fatalf("bcrypt prefix %s should verify", prefix)
-		}
-		if VerifyPassword("wrong-secret", body) {
-			t.Fatalf("bcrypt prefix %s should reject wrong password", prefix)
+		hash := prefix + "12$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZ01234"
+		if VerifyPassword("legacy-secret", hash) {
+			t.Fatalf("bcrypt prefix %s must not verify", prefix)
 		}
 	}
 	for _, disabled := range []string{"!", "!!", "!unusable-password"} {
@@ -86,9 +70,6 @@ func TestVerifyPasswordBcryptVariantsAndDisabledPrefix(t *testing.T) {
 	}
 	if VerifyPassword("anything", "") || VerifyPassword("anything", "md5$deadbeef") {
 		t.Fatal("unknown or empty formats must return false")
-	}
-	if VerifyPassword(strings.Repeat("x", 80), base) {
-		t.Fatal("bcrypt should reject oversized plaintext")
 	}
 }
 

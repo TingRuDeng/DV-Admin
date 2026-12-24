@@ -11,19 +11,14 @@ import (
 func TestSystemPhase2SmokeCRUD(t *testing.T) {
 	env := newPhase2Environment(t)
 
-	// 部门树与选项
+	// 部门树
 	deptTree := env.request(t, http.MethodGet, "/api/v1/system/departments/", env.adminToken, nil)
 	tree := decodeEnvelopeData[[]map[string]any](t, deptTree)
 	if len(tree) == 0 {
 		t.Fatal("department tree should not be empty")
 	}
-	deptOptions := env.request(t, http.MethodGet, "/api/v1/system/departments/options/", env.adminToken, nil)
-	options := decodeEnvelopeData[[]map[string]any](t, deptOptions)
-	if len(options) == 0 || options[0]["value"] == nil {
-		t.Fatalf("unexpected department options: %#v", options)
-	}
 
-	// 菜单树、选项与权限标识
+	// 菜单树与选项
 	menus := env.request(t, http.MethodGet, "/api/v1/system/menus/", env.adminToken, nil)
 	menuTree := decodeEnvelopeData[[]map[string]any](t, menus)
 	if len(menuTree) == 0 {
@@ -33,8 +28,6 @@ func TestSystemPhase2SmokeCRUD(t *testing.T) {
 	if len(decodeEnvelopeData[[]map[string]any](t, menuOptions)) == 0 {
 		t.Fatal("menu options should not be empty")
 	}
-	perms := env.request(t, http.MethodGet, "/api/v1/system/menus/perms", env.adminToken, nil)
-	_ = decodeEnvelopeData[[]string](t, perms)
 
 	// 角色分页、创建、详情、菜单分配
 	rolePage := env.request(t, http.MethodGet, "/api/v1/system/roles/", env.adminToken, nil)
@@ -63,12 +56,6 @@ func TestSystemPhase2SmokeCRUD(t *testing.T) {
 	if ids := decodeEnvelopeData[[]int32](t, menuIDsResp); len(ids) != 1 || ids[0] != permissionID {
 		t.Fatalf("unexpected role menu ids: %#v", ids)
 	}
-	roleMenusResp := env.request(t, http.MethodGet, fmt.Sprintf("/api/v1/system/roles/%d/menus/", roleID), env.adminToken, nil)
-	roleMenus := decodeEnvelopeData[[]map[string]any](t, roleMenusResp)
-	if len(roleMenus) != 0 {
-		t.Fatalf("BUTTON permission should not appear in role menus: %#v", roleMenus)
-	}
-
 	// 用户分页、创建、详情、更新、选项
 	userPage := env.request(t, http.MethodGet, "/api/v1/system/users/", env.adminToken, nil)
 	usersData := decodeEnvelopeData[map[string]any](t, userPage)

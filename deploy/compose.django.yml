@@ -5,7 +5,6 @@ x-build: &build
 x-environment: &environment
   ENVIRONMENT: pro
   DEBUG: "false"
-  ENABLE_SWAGGER: "false"
   MEDIA_ROOT: /data/media
   SECRET_KEY: ${SECRET_KEY:?set SECRET_KEY}
   DEFAULT_PWD: ${DEFAULT_PWD:?set a compliant DEFAULT_PWD}

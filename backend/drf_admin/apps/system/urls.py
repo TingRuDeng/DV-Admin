@@ -44,7 +44,6 @@ urlpatterns = [
         'put': 'update_by_id',
         'delete': 'delete_by_ids',
     })),  # 更新或删除通知公告
-    # path('dept/options/', departments.DepartmentsTreeViewSet.as_view()),  # 部门树状列表
     path('roles/<int:pk>/menu-ids/', roles.RoleMenuIdsAPIView.as_view()),  # 角色菜单ID列表
 
     # 操作日志（与 Go 对齐；显式路径需先于 logs/<ids> 注册）

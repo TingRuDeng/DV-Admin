@@ -110,9 +110,10 @@ ai_summary:
 - 所有可选查询参数
 - 所有错误码
 
-**获取完整 API 文档：**
-- Django: 仅在 `ENABLE_SWAGGER=true` 时访问 `/api/swagger/` 或 `/api/redoc/`
-- Go: 非生产环境访问 `/api/swagger/`、`/api/redoc/` 或 `/api/openapi.json`；生产环境按 `settings.is_production` 关闭这三个入口
+**契约与文档来源：**
+- Go: `go-backend/openapi.yaml` 是唯一权威 OpenAPI 3.0.3 契约，由 `go-backend/cmd/server/openapi_routes_test.go` 与根目录契约脚本校验。
+- Django: 以 URLConf、DRF 视图和序列化器为准，不提供内嵌 Swagger/ReDoc 页面。
+- 本文档是核心接口概要，不替代代码路由与 `openapi.yaml`。
 
 ---
 
@@ -185,7 +186,7 @@ ai_summary:
 - `scripts/api_route_coverage_validation.py` 校验关键端点契约能对应到 Django URLConf/AdminRouter 和 Go `go-backend/openapi.yaml` 的具体 `method + path` 路由；Go 测试再用 `chi.Walk`/`RouteRegistry` 与关键端点目录做双向断言。
 - `scripts/api_runtime_route_contracts.py` 在关键契约外显式登记所有共享、单后端和兼容业务路由。Django 的 `test_runtime_route_inventory.py` 递归枚举 URLConf，Go 的 `cmd/server/openapi_routes_test.go` 通过 `chi.Walk` 枚举真实路由并合并 `RouteRegistry`，对比 `method + 规范化路径`，新增、移除或改方法都会失败。
 - 规范化统一参数占位符和尾斜杠，不等同于字段/行为兼容承诺。只排除明确的健康、API 文档、开发静态媒体入口及隐式 HEAD/OPTIONS；独立 HEAD/OPTIONS、未知路由类型或新嵌套模块不会静默跳过。根校验器仅检查登记自洽与两端测试入口存在，不同时导入 Django/Go。
-- 原有单后端和兼容入口被登记不代表推荐新调用，也不代表补齐功能差异；例如 Django 的旧个人信息别名、DRF PATCH，Go 的嵌套字典项和 OAuth 表单登录仍是兼容边界。
+- 原有单后端和兼容入口被登记不代表推荐新调用，也不代表补齐功能差异；例如 Django 的 DRF PATCH 与 Go 的嵌套字典项、OAuth 表单登录仍是兼容边界。
 - `backend/drf_admin/utils/test_response_contract.py` 覆盖 Django 响应中间件的成功、错误和幂等包裹。
 - `go-backend/cmd/server/openapi_routes_test.go` 覆盖 Go `RouteRegistry`、`chi.Walk`、`openapi.yaml` 和 54 个关键端点双向断言。
 - `backend/drf_admin/utils/test_api_capability_contracts.py` 覆盖操作日志不再登记为单后端独占能力。
@@ -322,9 +323,9 @@ POST /api/v1/oauth/refresh-token/
 ```
 
 **请求方式：**
-- Django：支持查询参数 `?refreshToken=token`，也兼容请求体 `refreshToken/refresh`。
-- Go：从请求体读取 `refreshToken`（`RefreshTokenRequest`，无查询参数）。
-- 前端 `auth-api.ts` 统一以请求体 `{ refreshToken }` 调用，与两套后端均兼容。
+- Django 与 Go 均只从 JSON 请求体读取刷新令牌，不接受查询参数。
+- Django 兼容请求体键 `refreshToken`、`refresh` 与 `refresh_token`；Go 使用 `refreshToken`（`RefreshTokenRequest`）。
+- 前端 `auth-api.ts` 统一以请求体 `{ refreshToken }` 调用。
 
 **响应：**
 ```json
@@ -340,7 +341,7 @@ POST /api/v1/oauth/refresh-token/
 }
 ```
 
-**注意：** Django 后端已统一使用 `/refresh-token/` 接口，与 Go 保持一致。
+**注意：** 两套后端统一使用 `/refresh-token/` 接口；刷新令牌不得放入 URL，避免进入访问日志。
 
 两套后端都执行 Refresh Token 轮换：刷新成功后返回新的 `refreshToken`，旧令牌立即失效且再次使用返回 `40002`。前端只允许原请求在刷新成功后重试一次；若重试仍返回 `40001`，立即结束刷新链并跳转登录页。
 
@@ -409,32 +410,6 @@ GET /api/v1/oauth/captcha/
 
 ---
 
-### 首页数据
-
-**⚠️ 仅 Django：**
-```
-GET /api/v1/oauth/home/
-```
-
-需要 `system:users:query` 权限；`users` 按当前用户的数据范围统计，和用户列表一致。
-
-**Go 后端无此端点。**
-
-**响应：**
-```json
-{
-  "code": 20000,
-  "msg": "成功",
-  "errors": null,
-  "data": {
-    "visits": 100,
-    "users": 50
-  }
-}
-```
-
----
-
 ## 系统管理模块 (System)
 
 ### 用户管理
@@ -471,7 +446,7 @@ POST /api/v1/system/users/export/               # 导出用户
 ```
 
 > 用户列表 `GET /api/v1/system/users/` 支持可选查询参数 `pageNum`、`pageSize`、`search`、`isActive`、`dept`/`deptId` 与 `roleId`（Django 与 Go 均支持，同时兼容 `role_id` 别名）。`roleId` 表示单一角色精确筛选，可与数据范围叠加，不存在的角色返回空列表，非整数参数返回错误。用户导出同样支持可选 `roleId`/`role_id` 筛选（query 或可选 JSON requestBody；同时传入时以 JSON body 为准，query 先校验，任一位置非法整数均返回错误）。
-> 两套后端的共享 `PUT` 密码重置端点都要求请求体提供 `password` 与 `confirm_password`；两次密码必须一致，默认 15-128 个 Unicode 字符，不得使用常见密码，不要求字符类型组合，首尾空格参与密码。敏感字段不得放入 URL query，成功响应不回显明文。Go 额外保留已标记废弃的 `POST /api/v1/system/users/{id}/password/reset/` 兼容入口，并按 `DEFAULT_PASSWORD` 重置，该配置也必须满足新策略；共享前端不使用该兼容入口。
+> 两套后端的共享 `PUT` 密码重置端点都要求请求体提供 `password` 与 `confirm_password`；两次密码必须一致，默认 15-128 个 Unicode 字符，不得使用常见密码，不要求字符类型组合，首尾空格参与密码。敏感字段不得放入 URL query，成功响应不回显明文。
 > 用户输出中的 `mobile/email` 默认保留字段但返回脱敏值；拥有 `system:users:field:plain` 或 `is_superuser` 时返回原文。
 > 后台用户创建/更新请求中显式写入非空 `mobile/email` 时，需要 `system:users:field:write` 或 `is_superuser`。
 > 用户列表、详情、下拉选项、权限查询、状态更新、密码重置和删除均受角色数据范围约束；范围外 ID 按不存在处理。列表默认按 `-is_active, id` 排序：正常账号在前、禁用账号在后，同状态按 ID 升序，分页在默认排序下稳定无重复或遗漏；显式传 `ordering=id` / `ordering=-id` 时按该参数排序。批量删除初次请求会先预检全部 ID，任一 ID 不存在或不可见时整批拒绝且不删除目标；预检通过后，当前用户等保护对象或单条执行异常会作为失败项返回，不阻塞其他目标。`batch-delete/retry/` 对全量可见操作者返回 `ALREADY_DELETED`，对受限操作者统一返回 `NOT_FOUND`，两种缺失结果都不返回对象名称。
@@ -681,7 +656,7 @@ PUT  /api/v1/information/password       # 修改密码
 POST /api/v1/information/change-avatar/ # 上传头像，multipart 字段为 file
 ```
 
-修改密码请求字段统一为 `oldPassword/newPassword/confirmPassword`，头像响应统一包含 `avatar/url`，头像文件上限为 2 MiB。Django 暂时保留 `change-information/`、`change-password/` 以及旧密码字段作为兼容入口，但共享前端不再依赖这些旧接口。
+修改密码请求字段统一为 `oldPassword/newPassword/confirmPassword`，仅使用规范路径 `/api/v1/information/password`；头像响应统一包含 `avatar/url`，头像上传 multipart 字段为 `file`，头像文件上限为 2 MiB。
 
 密码规则响应为 `{ "minLength": 15, "maxLength": 128 }`（包在标准 `data` 内），读取实际配置，不是前端硬编码。`PASSWORD_MIN_LENGTH/PASSWORD_MAX_LENGTH` 只允许在 15-128 范围内收紧；两端新密码还需通过固定版本 SecLists 常见密码清单。已有密码登录不追溯新规则，允许原有空格。Go 参数校验失败返回 HTTP 422、`code=422`，只含字段/错误类型/说明，不含输入密码；Django 密码校验沿用 HTTP 400、`code=40000`。
 
@@ -719,16 +694,9 @@ GET /health/live   # 存活检查
 
 ## API 文档
 
-**Django & Go：**
-```
-GET /api/swagger/       # Swagger UI
-GET /api/redoc/         # ReDoc
-GET /api/openapi.json   # OpenAPI JSON（Go 非生产环境）
-```
-
-**暴露策略：**
-- Django API 文档入口由 `ENABLE_SWAGGER` 控制，默认不暴露。
-- Go 在生产环境关闭 `/api/swagger/`、`/api/redoc/` 和 `/api/openapi.json`。
+- Go 侧以 `go-backend/openapi.yaml` 作为唯一权威 OpenAPI 3.0.3 契约。
+- Django 侧以 URLConf、DRF 视图和序列化器为准。
+- 两套后端都不提供内嵌 Swagger/ReDoc 页面。
 
 ---
 

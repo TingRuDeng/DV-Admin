@@ -6,7 +6,6 @@ from pathlib import Path
 
 from scripts.api_endpoint_contract_types import EndpointContract
 
-DJANGO_ROUTER_RESOURCES = {"users", "roles", "menus", "departments"}
 GO_OPENAPI_PATH = "go-backend/openapi.yaml"
 GO_OPENAPI_METHODS = {"get", "post", "put", "patch", "delete"}
 

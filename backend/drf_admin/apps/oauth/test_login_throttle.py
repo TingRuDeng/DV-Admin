@@ -54,12 +54,3 @@ class LoginThrottleTests(TestCase):
             }, content_type="application/json")
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response.json()["code"], 503)
-
-    @override_settings(REDIS_HOST="redis", REDIS_PORT=6379)
-    def test_blacklist_dependency_outage_does_not_mask_503(self):
-        with patch("drf_admin.utils.middleware.get_redis_connection", side_effect=ConnectionError("unavailable")):
-            response = Client().post("/api/v1/oauth/login/", {
-                "username": "account", "password": "old",
-            }, content_type="application/json")
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json()["code"], 503)

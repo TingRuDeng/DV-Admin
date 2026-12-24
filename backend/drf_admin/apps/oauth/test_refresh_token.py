@@ -3,12 +3,10 @@
 OAuth 刷新 Token 接口测试
 """
 
-from django.conf import settings
 from django.core.cache import cache
 from django.test import TestCase
 from rest_framework import status
 from rest_framework.test import APIClient
-from scripts.api_endpoint_contracts import CRITICAL_ENDPOINT_CONTRACTS
 
 from drf_admin.apps.oauth.test_helpers import create_oauth_user
 
@@ -31,36 +29,14 @@ class OAuthRefreshTokenAPITestCase(TestCase):
         self.refresh_token = response.data["data"].get("refreshToken")
         self.assertTrue(self.refresh_token)
 
-    def test_refresh_token_with_query_param(self):
-        """测试使用 query parameter 刷新 Token"""
+    def test_refresh_token_with_query_param_is_rejected(self):
+        """刷新令牌只接受 JSON 请求体，query 参数不得被读取。"""
         response = self.client.post(
             f"/api/v1/oauth/refresh-token/?refreshToken={self.refresh_token}"
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data["code"], 20000)
-        data = response.data["data"]
-        refresh_contract = next(
-            contract
-            for contract in CRITICAL_ENDPOINT_CONTRACTS
-            if contract.key == "auth_refresh"
-        )
-        self.assertTrue(set(refresh_contract.response_fields) <= set(data))
-        self.assertEqual(
-            set(data),
-            {"accessToken", "refreshToken", "tokenType", "expiresIn", "refreshExpiresIn"},
-        )
-        self.assertEqual(data["tokenType"], "bearer")
-        self.assertIsInstance(data["expiresIn"], int)
-        self.assertIsInstance(data["refreshExpiresIn"], int)
-        self.assertEqual(
-            data["expiresIn"],
-            int(settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds()),
-        )
-        self.assertEqual(
-            data["refreshExpiresIn"],
-            int(settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
-        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["code"], 40000)
 
     def test_refresh_token_with_body(self):
         """测试使用 body 刷新 Token"""
@@ -95,7 +71,9 @@ class OAuthRefreshTokenAPITestCase(TestCase):
     def test_refresh_token_invalid(self):
         """测试无效的 refresh token"""
         response = self.client.post(
-            "/api/v1/oauth/refresh-token/?refreshToken=invalid_token"
+            "/api/v1/oauth/refresh-token/",
+            {"refreshToken": "invalid_token"},
+            format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)

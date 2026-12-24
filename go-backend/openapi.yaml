@@ -495,60 +495,6 @@ paths:
                 ids: {}
               required:
                 - "ids"
-  /api/v1/system/departments/options:
-    get:
-      tags:
-        - "departments"
-      summary: "listDepartmentOptionsNoSlash"
-      operationId: "listDepartmentOptionsNoSlash"
-      security:
-        -
-          BearerAuth: []
-      x-permission-code: "system:departments:query"
-      x-contract-key: ""
-      responses:
-        200:
-          description: "统一响应信封"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  -
-                    $ref: "#/components/schemas/Envelope"
-                  -
-                    type: "object"
-                    properties:
-                      data:
-                        type: "object"
-                        nullable: true
-                        additionalProperties: true
-  /api/v1/system/departments/options/:
-    get:
-      tags:
-        - "departments"
-      summary: "listDepartmentOptions"
-      operationId: "listDepartmentOptions"
-      security:
-        -
-          BearerAuth: []
-      x-permission-code: "system:departments:query"
-      x-contract-key: ""
-      responses:
-        200:
-          description: "统一响应信封"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  -
-                    $ref: "#/components/schemas/Envelope"
-                  -
-                    type: "object"
-                    properties:
-                      data:
-                        type: "object"
-                        nullable: true
-                        additionalProperties: true
   /api/v1/system/departments/{id}/:
     get:
       tags:
@@ -730,60 +676,6 @@ paths:
         - "menus"
       summary: "listMenuOptions"
       operationId: "listMenuOptions"
-      security:
-        -
-          BearerAuth: []
-      x-permission-code: "system:permissions:query"
-      x-contract-key: ""
-      responses:
-        200:
-          description: "统一响应信封"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  -
-                    $ref: "#/components/schemas/Envelope"
-                  -
-                    type: "object"
-                    properties:
-                      data:
-                        type: "object"
-                        nullable: true
-                        additionalProperties: true
-  /api/v1/system/menus/perms:
-    get:
-      tags:
-        - "menus"
-      summary: "listMenuPerms"
-      operationId: "listMenuPerms"
-      security:
-        -
-          BearerAuth: []
-      x-permission-code: "system:permissions:query"
-      x-contract-key: ""
-      responses:
-        200:
-          description: "统一响应信封"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  -
-                    $ref: "#/components/schemas/Envelope"
-                  -
-                    type: "object"
-                    properties:
-                      data:
-                        type: "object"
-                        nullable: true
-                        additionalProperties: true
-  /api/v1/system/menus/perms/:
-    get:
-      tags:
-        - "menus"
-      summary: "listMenuPermsAlias"
-      operationId: "listMenuPermsAlias"
       security:
         -
           BearerAuth: []
@@ -1302,39 +1194,6 @@ paths:
                 menuIds: {}
               required:
                 - "menuIds"
-    get:
-      tags:
-        - "roles"
-      summary: "getRoleMenus"
-      operationId: "getRoleMenus"
-      security:
-        -
-          BearerAuth: []
-      x-permission-code: "system:roles:query"
-      x-contract-key: ""
-      parameters:
-        -
-          name: "id"
-          in: "path"
-          required: true
-          schema:
-            type: "integer"
-      responses:
-        200:
-          description: "统一响应信封"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  -
-                    $ref: "#/components/schemas/Envelope"
-                  -
-                    type: "object"
-                    properties:
-                      data:
-                        type: "object"
-                        nullable: true
-                        additionalProperties: true
   /api/v1/system/users/:
     get:
       tags:
@@ -1802,39 +1661,6 @@ paths:
                           username: {}
                           name: {}
                         additionalProperties: true
-    patch:
-      tags:
-        - "users"
-      summary: "partialUpdateUser"
-      operationId: "partialUpdateUser"
-      security:
-        -
-          BearerAuth: []
-      x-permission-code: "system:users:edit"
-      x-contract-key: ""
-      parameters:
-        -
-          name: "id"
-          in: "path"
-          required: true
-          schema:
-            type: "integer"
-      responses:
-        200:
-          description: "统一响应信封"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  -
-                    $ref: "#/components/schemas/Envelope"
-                  -
-                    type: "object"
-                    properties:
-                      data:
-                        type: "object"
-                        nullable: true
-                        additionalProperties: true
     delete:
       tags:
         - "users"
@@ -1914,39 +1740,6 @@ paths:
               required:
                 - "password"
                 - "confirm_password"
-    post:
-      tags:
-        - "users"
-      summary: "resetUserPasswordToDefault"
-      operationId: "resetUserPasswordToDefault"
-      security:
-        -
-          BearerAuth: []
-      x-permission-code: "system:users:password:reset"
-      x-contract-key: ""
-      parameters:
-        -
-          name: "id"
-          in: "path"
-          required: true
-          schema:
-            type: "integer"
-      responses:
-        200:
-          description: "统一响应信封"
-          content:
-            application/json:
-              schema:
-                allOf:
-                  -
-                    $ref: "#/components/schemas/Envelope"
-                  -
-                    type: "object"
-                    properties:
-                      data:
-                        type: "object"
-                        nullable: true
-                        additionalProperties: true
   /api/v1/system/users/{id}/permissions/:
     get:
       tags:

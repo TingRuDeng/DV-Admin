@@ -61,23 +61,6 @@ class UserLoginView(TokenObtainPairView):
         enforce_login_limit("success", username, client_ip)
         if response.status_code == 200:
             data = build_token_payload(response.data["access"], response.data["refresh"])
-            # 检查Redis配置是否存在
-            if (
-                hasattr(settings, "REDIS_HOST")
-                and hasattr(settings, "REDIS_PORT")
-                and settings.REDIS_HOST
-                and settings.REDIS_PORT
-            ):
-                try:
-                    conn = get_redis_connection("user_info")
-                    conn.incr("visits")
-                except Exception as e:
-                    logger.error(f"Redis connection error: {str(e)}")
-            else:
-                # 使用Django缓存代替Redis特定功能
-                cache_key = "visits"
-                current_count = cache.get(cache_key, 0)
-                cache.set(cache_key, current_count + 1)
             return Response(data)
         else:
             if response.data.get("non_field_errors"):
@@ -194,14 +177,9 @@ class RefreshTokenAPIView(APIView):
     permission_classes = []
 
     def post(self, request):
-        # 支持两种参数格式：
-        # 1. query parameter: refreshToken (会被 CamelCaseMiddleWare 转换为 refresh_token)
-        # 2. body: {"refresh": "xxx"} 或 {"refreshToken": "xxx"}
-        
+        # 仅从请求体读取，避免刷新令牌出现在 URL 与访问日志中。
         refresh_token = (
-            request.query_params.get("refresh_token")  # CamelCaseMiddleWare 转换后
-            or request.query_params.get("refreshToken")  # 原始参数
-            or request.data.get("refresh")
+            request.data.get("refresh")
             or request.data.get("refreshToken")
             or request.data.get("refresh_token")  # CamelCaseMiddleWare 转换后
         )

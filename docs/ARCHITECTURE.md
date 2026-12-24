@@ -254,10 +254,9 @@ backend/drf_admin/
 **核心中间件（按顺序）：**
 1. `CorsMiddleware` - CORS 跨域处理
 2. `RequestIdMiddleware` - 注入 `X-Request-ID` 链路标识
-3. `IpBlackListMiddleware` - IP 黑名单
-4. `OperationLogMiddleware` - 操作日志
-5. `ResponseMiddleware` - 响应格式化
-6. `CamelCaseMiddleWare` - 驼峰/蛇形命名转换
+3. `OperationLogMiddleware` - 操作日志
+4. `ResponseMiddleware` - 响应格式化
+5. `CamelCaseMiddleWare` - 驼峰/蛇形命名转换
 
 **可观测性约定：**
 - Django request id 来源优先级：复用请求头 `X-Request-ID`，缺失时生成新值。
@@ -384,9 +383,9 @@ Django 与 Go 当前保留历史响应字段差异：Django 输出 `{code,msg,er
 **新密码策略：**
 - 默认 15-128 个 Unicode 字符，保留首尾空格，支持中文和长口令，不要求字母/数字/符号组合。两端可通过 `PASSWORD_MIN_LENGTH/PASSWORD_MAX_LENGTH` 收紧范围，必须满足 `15 <= min <= max <= 128`。
 - 两套后端各自实现同一套密码策略规则，并打包逐字节一致的 SecLists 常见密码清单（`backend/drf_admin/utils/data/` 与 `go-backend/internal/platform/auth/data/`），固定来源提交 `689d972e93b071bb77c7a1b681a0081039b0f1fc`，保留 MIT 许可证、来源与 SHA-256。清单缺失或损坏时不允许新密码写入；标准化只用于拒绝清单匹配，不改变实际密码。
-- 新建、导入、个人改密、管理员重置和兼容入口均执行服务端校验。`DEFAULT_PWD/DEFAULT_PASSWORD` 仍来自部署配置，不合规时拒绝写入；不自动替换真实配置，不批量修改旧密码。
+- 新建、导入、个人改密和管理员重置均执行服务端校验。`DEFAULT_PWD/DEFAULT_PASSWORD` 仍来自部署配置，不合规时拒绝写入；不自动替换真实配置，不批量修改旧密码。
 - 登录后可读取 `GET /api/v1/information/password-policy` 的 `minLength/maxLength`，前端按 Unicode 码点计数，策略加载失败时不打开密码修改/重置流程；服务端负责最终常见密码判定。
-- Django 与 Go 新哈希均使用 PBKDF2-SHA256、600,000 轮，且兼容旧 bcrypt/PBKDF2 验证（Go 实现见 `go-backend/internal/platform/auth/password.go`）；Django 当前生产哈希默认同为 600,000 轮。登录不追溯新强度要求，密码不做自动去空格。
+- Django 与 Go 新哈希均使用 PBKDF2-SHA256、600,000 轮；Go 仅验证 `pbkdf2_sha256` 与以 `"!"` 开头的禁用密码，不接受 bcrypt 哈希（实现见 `go-backend/internal/platform/auth/password.go`）；Django 当前生产哈希默认同为 600,000 轮。登录不追溯新强度要求，密码不做自动去空格。
 - 参数错误响应不得包含密码输入值，重置完成不回显明文。共享初始密码的分发与旧弱密码仍是风险，不等价于激活流程或 MFA。
 
 **OIDC 单点登录：**

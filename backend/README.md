@@ -1,20 +1,11 @@
 ## 简介
 基于RBAC模型权限控制的中小型应用的基础开发平台，前后端分离。`backend/` 是项目的 Django 后端实现，对应的替代实现见 `go-backend/`。两者面向同一套前端和业务域，日常开发/部署通常二选一。
 
-JWT认证,支持 Swagger API 文档
+JWT认证
 
 通用文件接口与 Go 后端保持共享契约：`POST /api/v1/files/` 上传文件，
 `DELETE /api/v1/files/?filePath=...` 删除当前用户目录中的文件。上传使用
 `MAX_UPLOAD_SIZE` 限制大小，并返回后续删除所需的相对 `path`。
-
-### Swagger API 文档
-
-启动服务后，可通过以下地址访问 API 文档：
-
-- Swagger UI: http://127.0.0.1:8769/api/v1/swagger/
-- ReDoc: http://127.0.0.1:8769/api/v1/redoc/
-
-> 注意：需要在 `.env.dev` 中设置 `ENABLE_SWAGGER=True` 启用 Swagger（默认关闭）
 
 -----
 

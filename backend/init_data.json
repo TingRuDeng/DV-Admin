@@ -128,52 +128,6 @@
   },
   {
     "model": "system.permissions",
-    "pk": 26,
-    "fields": {
-      "create_time": "2025-09-23T09:54:48.717Z",
-      "update_time": "2025-09-29T06:20:44.016Z",
-      "name": "平台文档",
-      "type": "CATALOG",
-      "route_name": null,
-      "route_path": "/doc",
-      "component": "Layout",
-      "sort": 98,
-      "visible": 1,
-      "icon": "file-text",
-      "redirect": "",
-      "perm": null,
-      "keepAlive": null,
-      "alwaysShow": null,
-      "params": [],
-      "parent": null,
-      "desc": null
-    }
-  },
-  {
-    "model": "system.permissions",
-    "pk": 30,
-    "fields": {
-      "create_time": "2025-09-23T09:54:48.718Z",
-      "update_time": "2025-09-29T06:31:38.611Z",
-      "name": "平台文档(外链)",
-      "type": "EXTLINK",
-      "route_name": null,
-      "route_path": "https://baidu.com",
-      "component": "",
-      "sort": 2,
-      "visible": 1,
-      "icon": "link",
-      "redirect": "",
-      "perm": null,
-      "keepAlive": null,
-      "alwaysShow": null,
-      "params": [],
-      "parent": 26,
-      "desc": null
-    }
-  },
-  {
-    "model": "system.permissions",
     "pk": 31,
     "fields": {
       "create_time": "2025-09-23T10:25:45.453Z",
@@ -261,29 +215,6 @@
       "alwaysShow": null,
       "params": [],
       "parent": null,
-      "desc": null
-    }
-  },
-  {
-    "model": "system.permissions",
-    "pk": 41,
-    "fields": {
-      "create_time": "2025-09-23T09:54:48.715Z",
-      "update_time": "2025-09-27T13:42:16.174Z",
-      "name": "swagger",
-      "type": "MENU",
-      "route_name": "tool-swagger",
-      "route_path": "swagger",
-      "component": "tool/swagger/index",
-      "sort": 1,
-      "visible": 1,
-      "icon": "file-text",
-      "redirect": "",
-      "perm": null,
-      "keepAlive": null,
-      "alwaysShow": null,
-      "params": [],
-      "parent": 40,
       "desc": null
     }
   },
@@ -427,29 +358,6 @@
   },
   {
     "model": "system.permissions",
-    "pk": 76,
-    "fields": {
-      "create_time": "2025-09-23T10:25:45.469Z",
-      "update_time": "2025-09-23T10:25:45.472Z",
-      "name": "菜单导出",
-      "type": "BUTTON",
-      "route_name": null,
-      "route_path": "",
-      "component": null,
-      "sort": 4,
-      "visible": 1,
-      "icon": "",
-      "redirect": null,
-      "perm": "system:permissions:export",
-      "keepAlive": null,
-      "alwaysShow": null,
-      "params": [],
-      "parent": 5,
-      "desc": null
-    }
-  },
-  {
-    "model": "system.permissions",
     "pk": 77,
     "fields": {
       "create_time": "2025-09-23T10:25:45.473Z",
@@ -537,29 +445,6 @@
       "alwaysShow": null,
       "params": [],
       "parent": 40,
-      "desc": null
-    }
-  },
-  {
-    "model": "system.permissions",
-    "pk": 102,
-    "fields": {
-      "create_time": "2025-09-23T09:54:48.717Z",
-      "update_time": "2025-10-13T08:56:56.896Z",
-      "name": "平台文档(内嵌)",
-      "type": "EXTLINK",
-      "route_name": null,
-      "route_path": "internal-doc",
-      "component": "doc/internal-doc",
-      "sort": 1,
-      "visible": 1,
-      "icon": "file-text",
-      "redirect": "",
-      "perm": null,
-      "keepAlive": null,
-      "alwaysShow": null,
-      "params": [],
-      "parent": 26,
       "desc": null
     }
   },
@@ -795,29 +680,6 @@
   },
   {
     "model": "system.permissions",
-    "pk": 156,
-    "fields": {
-      "create_time": "2025-09-27T13:36:18.188Z",
-      "update_time": "2025-09-28T02:19:40.237Z",
-      "name": "redoc",
-      "type": "MENU",
-      "route_name": "tool-redoc",
-      "route_path": "redoc",
-      "component": "tool/redoc/index",
-      "sort": 2,
-      "visible": 1,
-      "icon": "file-text",
-      "redirect": null,
-      "perm": null,
-      "keepAlive": null,
-      "alwaysShow": null,
-      "params": [],
-      "parent": 40,
-      "desc": null
-    }
-  },
-  {
-    "model": "system.permissions",
     "pk": 191,
     "fields": {
       "create_time": "2025-09-23T10:25:45.460Z",
@@ -882,33 +744,27 @@
         1,
         2,
         31,
-        41,
         70,
         73,
-        102,
         145,
         153,
         3,
-        30,
         32,
         71,
         74,
         77,
-        156,
         4,
         33,
         72,
         75,
         78,
         97,
-        76,
         88,
         150,
         106,
         107,
         146,
         148,
-        26,
         40,
         184,
         185,
@@ -941,11 +797,7 @@
       "sort": 2,
       "is_default": 1,
       "desc": "平台最低权限集合",
-      "permissions": [
-        102,
-        30,
-        26
-      ]
+      "permissions": []
     }
   },
   {

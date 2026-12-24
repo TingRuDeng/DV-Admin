@@ -44,7 +44,6 @@ REQUIRED_FILES = (
 )
 
 RUNTIME_CONTRACT_TEST_PATTERNS = (
-    "backend/drf_admin/utils/test_runtime_api_contracts.py",
     "backend/drf_admin/utils/runtime_api_contracts/test_*.py",
 )
 

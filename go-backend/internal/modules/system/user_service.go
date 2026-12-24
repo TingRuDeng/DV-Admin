@@ -36,10 +36,6 @@ type UserUpdateInput struct {
 	Avatar   *string
 }
 
-type UserPartialUpdateInput struct {
-	IsActive int32
-}
-
 type UserResetPasswordInput struct {
 	Password *string
 }
@@ -365,60 +361,6 @@ func (s *Service) UpdateUser(
 	return result, nil
 }
 
-func (s *Service) PartialUpdateUser(
-	ctx context.Context,
-	actor *auth.Principal,
-	userID int32,
-	input UserPartialUpdateInput,
-) (UserOut, error) {
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{})
-	if err != nil {
-		return UserOut{}, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	queries := sqlcgen.New(tx)
-	boundary, err := s.loadBoundary(ctx, tx, actor, "system:users:edit")
-	if err != nil {
-		return UserOut{}, err
-	}
-	effective := effectiveActor(actor, boundary)
-	target, err := s.getScopedUser(ctx, tx, effective, userID, true)
-	if err != nil {
-		return UserOut{}, err
-	}
-	actorIsNonSuperuser := actor != nil && !actor.IsSuperuser
-	if actorIsNonSuperuser && input.IsActive == 0 && target.ID == actor.ID {
-		return UserOut{}, validationError("不能禁用自己的账号")
-	}
-	if err := boundary.CheckUserUpdate(ctx, target, nil, false, nil, false); err != nil {
-		return UserOut{}, err
-	}
-	updated, err := queries.UpdateSystemUser(ctx, sqlcgen.UpdateSystemUserParams{
-		ID:                 target.ID,
-		Name:               target.Name,
-		NamePinyin:         target.NamePinyin,
-		NamePinyinInitials: target.NamePinyinInitials,
-		Email:              target.Email,
-		Mobile:             target.Mobile,
-		Avatar:             target.Avatar,
-		Gender:             target.Gender,
-		IsActive:           input.IsActive,
-		DeptID:             target.DeptID,
-	})
-	if err != nil {
-		return UserOut{}, err
-	}
-	result, err := s.serializeUser(ctx, tx, effective, updated, nil)
-	if err != nil {
-		return UserOut{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return UserOut{}, err
-	}
-	s.bumpUserVersions(ctx, []int32{target.ID})
-	return result, nil
-}
-
 func (s *Service) DeleteUser(
 	ctx context.Context,
 	actor *auth.Principal,
@@ -710,10 +652,10 @@ func (s *Service) ResetUserPassword(
 	if err := boundary.CheckUserTarget(ctx, target); err != nil {
 		return err
 	}
-	password := s.config.DefaultPassword
-	if input.Password != nil {
-		password = *input.Password
+	if input.Password == nil {
+		return validationError("新密码不能为空")
 	}
+	password := *input.Password
 	if err := auth.ValidateNewPassword(
 		password,
 		s.config.PasswordMinLength,

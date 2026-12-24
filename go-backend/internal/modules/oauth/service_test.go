@@ -9,7 +9,6 @@ import (
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
 	httpapi "github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/http"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const testOAuthSecret = "go-test-oauth-secret-key-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -282,11 +281,11 @@ func (l *fakeLimiter) lastCall() limitCall {
 
 func testPasswordHash(t *testing.T, password string) string {
 	t.Helper()
-	hashed, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	hashed, err := auth.HashPassword(password)
 	if err != nil {
-		t.Fatalf("bcrypt.GenerateFromPassword() error = %v", err)
+		t.Fatalf("HashPassword() error = %v", err)
 	}
-	return string(hashed)
+	return hashed
 }
 
 func activeUser(t *testing.T, id int32, username string) User {

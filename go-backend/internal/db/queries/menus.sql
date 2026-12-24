@@ -130,13 +130,6 @@ RETURNING
 DELETE FROM system_permissions
 WHERE id = $1;
 
--- name: ListMenuPerms :many
-SELECT perm
-FROM system_permissions
-WHERE perm IS NOT NULL
-  AND perm <> ''
-ORDER BY id;
-
 -- name: LockExistingPermissionIDs :many
 SELECT id
 FROM system_permissions

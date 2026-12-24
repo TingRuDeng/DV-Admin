@@ -295,41 +295,6 @@ func (q *Queries) ListRoleDeptPairsByRoleIDs(ctx context.Context, dollar_1 []int
 	return items, nil
 }
 
-const listRoleMenuItems = `-- name: ListRoleMenuItems :many
-SELECT p.id, p.name, p.type
-FROM system_permissions p
-INNER JOIN system_roles_to_system_permissions rp ON rp.permissions_id = p.id
-WHERE rp.roles_id = $1
-  AND p.type IN ('CATALOG', 'MENU')
-ORDER BY p.sort, p.id
-`
-
-type ListRoleMenuItemsRow struct {
-	ID   int32
-	Name string
-	Type string
-}
-
-func (q *Queries) ListRoleMenuItems(ctx context.Context, rolesID int32) ([]ListRoleMenuItemsRow, error) {
-	rows, err := q.db.Query(ctx, listRoleMenuItems, rolesID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListRoleMenuItemsRow{}
-	for rows.Next() {
-		var i ListRoleMenuItemsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Type); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listRoleOptions = `-- name: ListRoleOptions :many
 SELECT id, name
 FROM system_roles

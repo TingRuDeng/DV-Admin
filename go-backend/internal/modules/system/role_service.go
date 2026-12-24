@@ -402,24 +402,6 @@ func (s *Service) GetRoleMenuIDs(ctx context.Context, roleID int32) ([]int32, er
 	return ids, nil
 }
 
-func (s *Service) GetRoleMenus(ctx context.Context, roleID int32) ([]RoleMenuItem, error) {
-	if _, err := s.queries.GetRoleByID(ctx, roleID); err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, notFoundError("角色不存在")
-		}
-		return nil, err
-	}
-	rows, err := s.queries.ListRoleMenuItems(ctx, roleID)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]RoleMenuItem, 0, len(rows))
-	for _, row := range rows {
-		items = append(items, RoleMenuItem{ID: row.ID, Name: row.Name, Type: row.Type})
-	}
-	return items, nil
-}
-
 func (s *Service) ListRoleOptions(ctx context.Context) ([]RoleOption, error) {
 	rows, err := s.queries.ListRoleOptions(ctx)
 	if err != nil {

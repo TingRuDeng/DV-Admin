@@ -104,25 +104,6 @@ class ChangePasswordAPIView(_CurrentUserAuditMixin, mixins.UpdateModelMixin, Gen
         return self.request.user
 
 
-class ChangeInformationAPIView(_CurrentUserAuditMixin, mixins.UpdateModelMixin, GenericAPIView):
-    """
-    put:
-    个人中心--修改个人信息
-
-    个人中心修改个人信息, status: 200(成功), return: 修改后的个人信息
-    """
-
-    serializer_class = ChangeInformationSerializer
-    permission_classes = [IsAuthenticated]
-
-    def put(self, request, *args, **kwargs):
-        self.set_current_user_audit(request)
-        return self.update(request, *args, **kwargs)
-
-    def get_object(self):
-        return self.request.user
-
-
 class ChangeAvatarAPIView(_CurrentUserAuditMixin, GenericAPIView):
     """
     post:
