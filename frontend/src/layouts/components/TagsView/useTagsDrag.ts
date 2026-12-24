@@ -1,5 +1,5 @@
 import { useDraggable } from "vue-draggable-plus";
-import type { SortableEvent } from "sortablejs";
+import type { SortableEvent } from "vue-draggable-plus";
 import { useAppStore, useTagsViewStore } from "@/store";
 import { DeviceEnum } from "@/enums/settings/device-enum";
 

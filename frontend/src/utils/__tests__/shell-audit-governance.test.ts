@@ -21,12 +21,6 @@ const GLOBAL_PAGE_STYLE_FILES = [
 ];
 
 describe("壳层审计回归约束", () => {
-  it("移除旧 Vite 后仍能加载开发 Mock 插件及其 esbuild 依赖", async () => {
-    const plugin = await import("vite-plugin-mock-dev-server");
-
-    expect(plugin.mockDevServerPlugin).toBeTypeOf("function");
-  });
-
   it("把 TagsView 的视觉样式绑定到组件根节点", () => {
     expect(TAG_ITEM_SOURCE).toMatch(/<el-tag[\s\S]*class="tags-view-item"/);
     expect(TAG_ITEM_SOURCE).not.toContain(":deep(.el-tag)");

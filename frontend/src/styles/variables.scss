@@ -47,68 +47,7 @@
   )
 );
 
-/** 全局SCSS变量 */
-
-:root {
-  --menu-background: var(--ff-color-bg-panel); // 菜单背景色
-  --menu-text: var(
-    --ff-color-text-primary
-  ); // 菜单文字颜色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
-  --menu-active-text: var(
-    --el-menu-active-color
-  ); // 菜单激活文字颜色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
-
-  --menu-hover: var(
-    --ff-hover
-  ); // 菜单悬停背景色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
-  --sidebar-logo-background: transparent; // 侧边栏 Logo 背景色，透出壳层玻璃
-  --sidebar-logo-text-color: var(--ff-color-text-primary); // 侧边栏 Logo 文字颜色
-}
-
-/** 浅色主题-经典蓝侧边栏配色：不透明深蓝实底 */
-html.sidebar-color-blue {
-  --menu-background: #1d356b; // 菜单背景色：去掉玻璃后使用实底深蓝
-  --menu-text: rgba(232, 238, 255, 0.88); // 菜单文字颜色
-  --menu-active-text: var(--el-menu-active-color); // 菜单激活文字颜色
-  --menu-hover: rgba(255, 255, 255, 0.08); // 菜单悬停背景色
-  --sidebar-logo-background: transparent; // 侧边栏 Logo 背景色，透出侧栏底色
-  --sidebar-logo-text-color: #fff; // 侧边栏 Logo 文字颜色
-  --ff-sidebar-glass-tint: #1d356b; // 侧栏浮层（悬停预览 / 移动端抽屉）的蓝调实底
-}
-
-/** 暗黑主题 */
-html.dark {
-  --menu-background: var(--ff-color-bg-panel);
-  --menu-text: var(--ff-color-text-primary);
-  --menu-active-text: var(--el-menu-active-color);
-  --menu-hover: var(--ff-hover);
-  --sidebar-logo-background: transparent;
-  --sidebar-logo-text-color: var(--ff-color-text-primary);
-
-  /** WangEditor Dark */
-  /* Textarea - css vars */
-  --w-e-textarea-bg-color: var(--el-bg-color); /* 深色背景 */
-  --w-e-textarea-color: var(--el-text-color-primary); /* 浅色文字 */
-  --w-e-textarea-border-color: var(--el-border-color); /* 较深的边框颜色 */
-  --w-e-textarea-slight-border-color: var(--el-border-color-lighter); /* 更淡一些的边框颜色 */
-  --w-e-textarea-slight-color: var(--el-text-color-secondary); /* 浅灰色，用于不那么重要的元素 */
-  --w-e-textarea-slight-bg-color: var(--el-bg-color-overlay); /* 稍微亮一点的背景色 */
-  --w-e-textarea-selected-border-color: var(--el-color-info-light-5); /* 选中元素时的高亮边框 */
-  --w-e-textarea-handler-bg-color: var(--el-color-primary); /* 工具按钮或交互元素的背景色 */
-
-  /* Toolbar - css vars */
-  --w-e-toolbar-color: var(--el-text-color-regular); /* 工具栏文字颜色 */
-  --w-e-toolbar-bg-color: var(--el-bg-color); /* 工具栏背景颜色 */
-  --w-e-toolbar-active-color: var(--el-text-color-primary); /* 当前激活项的文字颜色 */
-  --w-e-toolbar-active-bg-color: var(--el-fill-color-light); /* 当前激活项的背景颜色 */
-  --w-e-toolbar-disabled-color: var(--el-text-color-secondary); /* 禁用项的颜色 */
-  --w-e-toolbar-border-color: var(--el-border-color-base); /* 工具栏边框颜色 */
-
-  /*  Modal - css vars */
-  --w-e-modal-button-bg-color: var(--el-bg-color-light-3); /* 弹出框按钮背景色 */
-  --w-e-modal-button-border-color: var(--el-border-color-light); /* 弹出框按钮边框颜色 */
-}
-
+/** 全局SCSS变量（仅编译期变量；运行时主题变量见 theme/_light.scss 与 theme/_dark.scss） */
 $menu-background: var(--menu-background); // 菜单背景色
 $menu-text: var(--menu-text); // 菜单文字颜色
 $menu-active-text: var(--menu-active-text); // 菜单激活文字颜色

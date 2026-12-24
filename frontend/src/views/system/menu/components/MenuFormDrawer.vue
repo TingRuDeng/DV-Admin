@@ -150,7 +150,7 @@ function createDefaultMenuForm(): MenuForm {
 }
 
 async function loadMenuOptions() {
-  const options = await MenuAPI.getOptions(true);
+  const options = await MenuAPI.getOptions();
   menuOptions.value = [{ id: "0", label: "顶级目录", children: options }];
 }
 

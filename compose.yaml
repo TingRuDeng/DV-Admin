@@ -14,7 +14,6 @@ services:
       VITE_APP_BASE_API: /dev-api
       VITE_APP_API_URL: http://127.0.0.1:8769
       VITE_APP_STATIC_URL: http://127.0.0.1:8769/
-      VITE_MOCK_DEV_SERVER: "false"
       VITE_ENABLE_CAPTCHA: "false"
       VITE_APP_API_VERSION: v1
     ports:

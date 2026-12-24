@@ -11,8 +11,6 @@ import { STORAGE_KEYS } from "@/constants";
 export const useAppStore = defineStore("app", () => {
   // 设备类型
   const device = useStorage(STORAGE_KEYS.DEVICE, DeviceEnum.DESKTOP);
-  // 布局大小：固定传给 Element Plus，具体尺寸由排版令牌驱动
-  const size = useStorage(STORAGE_KEYS.SIZE, defaultSettings.size);
   // 语言
   const language = useStorage(STORAGE_KEYS.LANGUAGE, defaultSettings.language);
   // 侧边栏状态
@@ -60,15 +58,6 @@ export const useAppStore = defineStore("app", () => {
   }
 
   /**
-   * 改变布局大小
-   *
-   * @param val 布局大小 default | small | large
-   */
-  function changeSize(val: string) {
-    size.value = val;
-  }
-
-  /**
    * 切换语言
    *
    * @param val
@@ -94,10 +83,8 @@ export const useAppStore = defineStore("app", () => {
     sidebar,
     language,
     locale,
-    size,
     activeTopMenu,
     toggleDevice,
-    changeSize,
     changeLanguage,
     toggleSidebar,
     closeSideBar,

@@ -1,3 +1,30 @@
+:root {
+  --menu-background: var(--ff-color-bg-panel); // 菜单背景色
+  --menu-text: var(
+    --ff-color-text-primary
+  ); // 菜单文字颜色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
+  --menu-active-text: var(
+    --el-menu-active-color
+  ); // 菜单激活文字颜色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
+
+  --menu-hover: var(
+    --ff-hover
+  ); // 菜单悬停背景色 浅色主题-白色侧边栏配色下仅占位，实际颜色由 el-menu-item 组件决定
+  --sidebar-logo-background: transparent; // 侧边栏 Logo 背景色，透出壳层玻璃
+  --sidebar-logo-text-color: var(--ff-color-text-primary); // 侧边栏 Logo 文字颜色
+}
+
+/** 浅色主题-经典蓝侧边栏配色：不透明深蓝实底 */
+html.sidebar-color-blue {
+  --menu-background: #1d356b; // 菜单背景色：去掉玻璃后使用实底深蓝
+  --menu-text: rgba(232, 238, 255, 0.88); // 菜单文字颜色
+  --menu-active-text: var(--el-menu-active-color); // 菜单激活文字颜色
+  --menu-hover: rgba(255, 255, 255, 0.08); // 菜单悬停背景色
+  --sidebar-logo-background: transparent; // 侧边栏 Logo 背景色，透出侧栏底色
+  --sidebar-logo-text-color: #fff; // 侧边栏 Logo 文字颜色
+  --ff-sidebar-glass-tint: #1d356b; // 侧栏浮层（悬停预览 / 移动端抽屉）的蓝调实底
+}
+
 html:not(.dark) {
   color-scheme: light;
 }
