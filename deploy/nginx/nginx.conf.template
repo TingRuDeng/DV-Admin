@@ -1,5 +1,18 @@
 # Nginx 最终配置由 render-nginx-conf.sh 在启动前生成。
 # geo/map 必须位于 http 上下文；本文件被 conf.d 直接 include。
+gzip on;
+gzip_vary on;
+gzip_comp_level 5;
+gzip_min_length 1024;
+gzip_types
+    text/plain
+    text/css
+    application/javascript
+    text/javascript
+    application/json
+    image/svg+xml
+    application/xml;
+
 geo $trusted_proxy {
     default 0;
 __TRUSTED_PROXY_CIDR_LINES__
@@ -60,6 +73,7 @@ server {
         proxy_http_version 1.1;
         proxy_buffering off;
         proxy_cache off;
+        gzip off;
         proxy_read_timeout 86400;
         proxy_send_timeout 86400;
         add_header X-Accel-Buffering no;

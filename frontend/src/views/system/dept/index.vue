@@ -92,39 +92,39 @@
                   v-hasPerm="['system:departments:add']"
                   type="primary"
                   link
-                  :icon="Plus"
                   size="small"
                   class="ff-row-action-icon"
                   title="新增"
                   aria-label="新增"
                   @click.stop="handleOpenDialog(scope.row.id, undefined)"
                 >
+                  <template #icon><AppIcon name="plus" :size="15" /></template>
                   新增
                 </el-button>
                 <el-button
                   v-hasPerm="['system:departments:edit']"
                   type="primary"
                   link
-                  :icon="EditPen"
                   size="small"
                   class="ff-row-action-icon"
                   title="编辑"
                   aria-label="编辑"
                   @click.stop="handleOpenDialog(scope.row.parentId, scope.row.id)"
                 >
+                  <template #icon><AppIcon name="pencil" :size="15" /></template>
                   编辑
                 </el-button>
                 <el-button
                   v-hasPerm="['system:departments:delete']"
                   type="danger"
                   link
-                  :icon="Delete"
                   size="small"
                   class="ff-row-action-icon"
                   title="删除"
                   aria-label="删除"
                   @click.stop="handleDelete(scope.row.id)"
                 >
+                  <template #icon><AppIcon name="trash" :size="15" /></template>
                   删除
                 </el-button>
               </div>
@@ -161,7 +161,6 @@ defineOptions({
   inheritAttrs: false,
 });
 
-import { Delete, EditPen, Plus } from "@element-plus/icons-vue";
 import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";

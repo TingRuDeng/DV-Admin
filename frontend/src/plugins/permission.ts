@@ -24,14 +24,11 @@ async function initializeDynamicRoutes(epoch: number): Promise<boolean> {
   const userStore = useUserStore();
 
   try {
-    if (!userStore.userInfo?.roles?.length) {
-      await userStore.getUserInfo();
-    }
-    if (epoch !== routeInitEpoch) {
-      return false;
-    }
-
-    const dynamicRoutes = await permissionStore.generateRoutes();
+    const userInfoTask = userStore.userInfo?.roles?.length
+      ? Promise.resolve()
+      : userStore.getUserInfo();
+    const routeTask = permissionStore.generateRoutes();
+    const [, dynamicRoutes] = await Promise.all([userInfoTask, routeTask]);
     if (epoch !== routeInitEpoch) {
       return false;
     }

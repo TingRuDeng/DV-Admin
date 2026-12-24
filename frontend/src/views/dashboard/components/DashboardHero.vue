@@ -2,7 +2,14 @@
   <section class="dashboard-hero ff-page-shell__hero--dashboard" aria-labelledby="dashboard-title">
     <div class="dashboard-hero__identity">
       <div class="dashboard-hero__avatar">
-        <img v-if="avatar" :src="avatar" :alt="`${name} 的头像`" />
+        <img
+          v-if="avatar"
+          :src="avatar"
+          :alt="`${name} 的头像`"
+          width="44"
+          height="44"
+          decoding="async"
+        />
         <span v-else class="dashboard-hero__initial" aria-hidden="true">{{ initial }}</span>
       </div>
       <div class="dashboard-hero__meta">
@@ -22,8 +29,8 @@ const props = defineProps<{
   name: string;
   avatar?: string;
   currentTime: string;
+  dateText: string;
 }>();
 
 const initial = computed(() => props.name.trim().charAt(0).toUpperCase() || "A");
-const dateText = useDateFormat(useNow(), "YYYY-MM-DD");
 </script>

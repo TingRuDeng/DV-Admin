@@ -1,14 +1,15 @@
 <template>
   <el-config-provider :locale="locale" :size="ComponentSize.DEFAULT">
-    <!-- 开启水印 -->
-    <el-watermark
-      :font="{ color: fontColor }"
-      :content="showWatermark ? defaultSettings.watermarkContent : ''"
-      :z-index="9999"
-      class="wh-full"
-    >
-      <router-view />
-    </el-watermark>
+    <router-view />
+    <!-- 开启水印：作为独立覆盖层渲染，避免切换开关时重建顶层 router-view -->
+    <div v-if="showWatermark" class="fixed inset-0 pointer-events-none z-[9999]" aria-hidden="true">
+      <el-watermark
+        :font="{ color: fontColor }"
+        :content="defaultSettings.watermarkContent"
+        :z-index="9999"
+        class="wh-full"
+      />
+    </div>
   </el-config-provider>
 </template>
 

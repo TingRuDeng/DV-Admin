@@ -18,7 +18,15 @@
     <main class="ff-login-page__main" aria-labelledby="login-page-title">
       <section class="ff-login-page__slab">
         <header class="ff-login-page__brand">
-          <img class="ff-login-page__logo" :src="logoUrl" alt="" aria-hidden="true" />
+          <img
+            class="ff-login-page__logo"
+            :src="logoUrl"
+            alt=""
+            aria-hidden="true"
+            width="36"
+            height="36"
+            decoding="async"
+          />
           <h1 id="login-page-title" class="ff-login-page__title">{{ defaultSettings.title }}</h1>
         </header>
 

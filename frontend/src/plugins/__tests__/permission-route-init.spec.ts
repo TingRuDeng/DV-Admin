@@ -132,12 +132,13 @@ describe("permission 动态路由初始化单飞", () => {
     await flushPromises();
 
     expect(AuthAPI.getInfo).toHaveBeenCalledTimes(1);
-    expect(AuthAPI.getRoutes).not.toHaveBeenCalled();
+    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
+    expect(addRouteSpy).not.toHaveBeenCalled();
 
     userInfoDeferred.resolve({ roles: ["ROOT"], perms: [] });
     await flushPromises();
 
-    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
+    expect(addRouteSpy).not.toHaveBeenCalled();
     routesDeferred.resolve(backendRoutes);
     await Promise.allSettled(navigations);
     await flushPromises();
@@ -189,17 +190,18 @@ describe("permission 动态路由初始化单飞", () => {
 
   it("重置期间旧 getUserInfo 结果不写回且不注册旧路由，重新登录后可初始化", async () => {
     const oldUserInfoDeferred = createDeferred<UserInfo>();
+    const oldRoutesDeferred = createDeferred<RouteVO[]>();
     vi.mocked(AuthAPI.getInfo).mockImplementationOnce(() => oldUserInfoDeferred.promise);
+    vi.mocked(AuthAPI.getRoutes).mockImplementationOnce(() => oldRoutesDeferred.promise);
     const addRouteSpy = vi.spyOn(router, "addRoute");
 
     const oldNavigation = router.push("/target-a");
     await flushPromises();
     expect(AuthAPI.getInfo).toHaveBeenCalledTimes(1);
-    expect(AuthAPI.getRoutes).not.toHaveBeenCalled();
+    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
 
     await useUserStore().resetAllState();
     oldUserInfoDeferred.resolve({ roles: ["ROOT"], perms: ["old:perm"] });
-    await Promise.allSettled([oldNavigation]);
     await flushPromises();
 
     expect(useUserStore().userInfo).toMatchObject({ roles: [], perms: [] });
@@ -209,7 +211,16 @@ describe("permission 动态路由初始化单飞", () => {
     expect(router.hasRoute("TargetA")).toBe(false);
     expect(router.hasRoute("TargetB")).toBe(false);
     expect(router.hasRoute("TargetC")).toBe(false);
-    expect(AuthAPI.getRoutes).not.toHaveBeenCalled();
+
+    oldRoutesDeferred.resolve(backendRoutes);
+    await Promise.allSettled([oldNavigation]);
+    await flushPromises();
+
+    expect(useUserStore().userInfo).toMatchObject({ roles: [], perms: [] });
+    expect(usePermissionStore().isRouteGenerated).toBe(false);
+    expect(usePermissionStore().routes).toEqual(constantRoutes);
+    expect(addRouteSpy).not.toHaveBeenCalled();
+    expect(router.hasRoute("TargetA")).toBe(false);
     expect(router.currentRoute.value.path).toBe("/login");
 
     setLoggedInTokens("new");
@@ -217,7 +228,7 @@ describe("permission 动态路由初始化单飞", () => {
     await flushPromises();
 
     expect(AuthAPI.getInfo).toHaveBeenCalledTimes(2);
-    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
+    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(2);
     expect(addRouteSpy).toHaveBeenCalledTimes(backendRoutes.length);
     expect(useUserStore().userInfo.roles).toEqual(["ROOT"]);
     expect(usePermissionStore().isRouteGenerated).toBe(true);
@@ -225,7 +236,9 @@ describe("permission 动态路由初始化单飞", () => {
   });
 
   it("重置期间旧 generateRoutes 结果不写回且不注册旧路由，重新登录后可初始化", async () => {
+    const oldUserInfoDeferred = createDeferred<UserInfo>();
     const oldRoutesDeferred = createDeferred<RouteVO[]>();
+    vi.mocked(AuthAPI.getInfo).mockImplementationOnce(() => oldUserInfoDeferred.promise);
     vi.mocked(AuthAPI.getRoutes).mockImplementationOnce(() => oldRoutesDeferred.promise);
     const addRouteSpy = vi.spyOn(router, "addRoute");
 
@@ -236,7 +249,6 @@ describe("permission 动态路由初始化单飞", () => {
 
     await useUserStore().resetAllState();
     oldRoutesDeferred.resolve(backendRoutes);
-    await Promise.allSettled([oldNavigation]);
     await flushPromises();
 
     expect(useUserStore().userInfo).toMatchObject({ roles: [], perms: [] });
@@ -246,6 +258,16 @@ describe("permission 动态路由初始化单飞", () => {
     expect(router.hasRoute("TargetA")).toBe(false);
     expect(router.hasRoute("TargetB")).toBe(false);
     expect(router.hasRoute("TargetC")).toBe(false);
+
+    oldUserInfoDeferred.resolve({ roles: ["ROOT"], perms: ["old:perm"] });
+    await Promise.allSettled([oldNavigation]);
+    await flushPromises();
+
+    expect(useUserStore().userInfo).toMatchObject({ roles: [], perms: [] });
+    expect(usePermissionStore().isRouteGenerated).toBe(false);
+    expect(usePermissionStore().routes).toEqual(constantRoutes);
+    expect(addRouteSpy).not.toHaveBeenCalled();
+    expect(router.hasRoute("TargetA")).toBe(false);
     expect(router.currentRoute.value.path).toBe("/login");
 
     setLoggedInTokens("new");
@@ -258,5 +280,104 @@ describe("permission 动态路由初始化单飞", () => {
     expect(useUserStore().userInfo.roles).toEqual(["ROOT"]);
     expect(usePermissionStore().isRouteGenerated).toBe(true);
     expect(router.currentRoute.value.path).toBe("/target-c");
+  });
+
+  it("用户信息先失败时，晚到的路由结果不污染状态也不注册路由", async () => {
+    const routesDeferred = createDeferred<RouteVO[]>();
+    vi.mocked(AuthAPI.getInfo).mockRejectedValueOnce(new Error("用户信息接口暂时不可用"));
+    vi.mocked(AuthAPI.getRoutes).mockImplementationOnce(() => routesDeferred.promise);
+    const addRouteSpy = vi.spyOn(router, "addRoute");
+
+    const navigation = router.push("/target-a");
+    await flushPromises();
+    await navigation;
+
+    expect(AuthAPI.getInfo).toHaveBeenCalledTimes(1);
+    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
+    expect(useUserStore().isLoggedIn()).toBe(false);
+    expect(useUserStore().userInfo.roles).toEqual([]);
+    expect(usePermissionStore().isRouteGenerated).toBe(false);
+    expect(usePermissionStore().routes).toEqual(constantRoutes);
+    expect(addRouteSpy).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/login");
+
+    routesDeferred.resolve(backendRoutes);
+    await flushPromises();
+
+    expect(useUserStore().userInfo.roles).toEqual([]);
+    expect(usePermissionStore().isRouteGenerated).toBe(false);
+    expect(usePermissionStore().routes).toEqual(constantRoutes);
+    expect(addRouteSpy).not.toHaveBeenCalled();
+    expect(router.hasRoute("TargetA")).toBe(false);
+    expect(router.currentRoute.value.path).toBe("/login");
+  });
+
+  it("路由先失败时，晚到的用户信息不污染状态也不注册路由", async () => {
+    const userInfoDeferred = createDeferred<UserInfo>();
+    vi.mocked(AuthAPI.getInfo).mockImplementationOnce(() => userInfoDeferred.promise);
+    vi.mocked(AuthAPI.getRoutes).mockRejectedValueOnce(new Error("路由接口暂时不可用"));
+    const addRouteSpy = vi.spyOn(router, "addRoute");
+
+    const navigation = router.push("/target-a");
+    await flushPromises();
+    await navigation;
+
+    expect(AuthAPI.getInfo).toHaveBeenCalledTimes(1);
+    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
+    expect(useUserStore().isLoggedIn()).toBe(false);
+    expect(useUserStore().userInfo.roles).toEqual([]);
+    expect(usePermissionStore().isRouteGenerated).toBe(false);
+    expect(usePermissionStore().routes).toEqual(constantRoutes);
+    expect(addRouteSpy).not.toHaveBeenCalled();
+    expect(router.currentRoute.value.path).toBe("/login");
+
+    userInfoDeferred.resolve({ roles: ["ROOT"], perms: ["stale:perm"] });
+    await flushPromises();
+
+    expect(useUserStore().userInfo).toMatchObject({ roles: [], perms: [] });
+    expect(usePermissionStore().isRouteGenerated).toBe(false);
+    expect(usePermissionStore().routes).toEqual(constantRoutes);
+    expect(addRouteSpy).not.toHaveBeenCalled();
+    expect(router.hasRoute("TargetA")).toBe(false);
+    expect(router.currentRoute.value.path).toBe("/login");
+  });
+
+  it("初始化途中 resetAllState 时两个晚到响应均不写回且重新登录后可初始化", async () => {
+    const userInfoDeferred = createDeferred<UserInfo>();
+    const routesDeferred = createDeferred<RouteVO[]>();
+    vi.mocked(AuthAPI.getInfo).mockImplementationOnce(() => userInfoDeferred.promise);
+    vi.mocked(AuthAPI.getRoutes).mockImplementationOnce(() => routesDeferred.promise);
+    const addRouteSpy = vi.spyOn(router, "addRoute");
+
+    const oldNavigation = router.push("/target-a");
+    await flushPromises();
+    expect(AuthAPI.getInfo).toHaveBeenCalledTimes(1);
+    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(1);
+
+    await useUserStore().resetAllState();
+    userInfoDeferred.resolve({ roles: ["ROOT"], perms: ["old:perm"] });
+    routesDeferred.resolve(backendRoutes);
+    await Promise.allSettled([oldNavigation]);
+    await flushPromises();
+
+    expect(useUserStore().userInfo).toMatchObject({ roles: [], perms: [] });
+    expect(usePermissionStore().isRouteGenerated).toBe(false);
+    expect(usePermissionStore().routes).toEqual(constantRoutes);
+    expect(addRouteSpy).not.toHaveBeenCalled();
+    expect(router.hasRoute("TargetA")).toBe(false);
+    expect(router.hasRoute("TargetB")).toBe(false);
+    expect(router.hasRoute("TargetC")).toBe(false);
+    expect(router.currentRoute.value.path).toBe("/login");
+
+    setLoggedInTokens("new");
+    await router.push("/target-b");
+    await flushPromises();
+
+    expect(AuthAPI.getInfo).toHaveBeenCalledTimes(2);
+    expect(AuthAPI.getRoutes).toHaveBeenCalledTimes(2);
+    expect(addRouteSpy).toHaveBeenCalledTimes(backendRoutes.length);
+    expect(useUserStore().userInfo.roles).toEqual(["ROOT"]);
+    expect(usePermissionStore().isRouteGenerated).toBe(true);
+    expect(router.currentRoute.value.path).toBe("/target-b");
   });
 });
