@@ -111,7 +111,6 @@ def test_build_caches_uses_local_cache_when_redis_missing():
     assert caches["default"]["LOCATION"] == "unique-default"
     assert caches["session"]["LOCATION"] == "unique-session"
     assert caches["user_info"]["LOCATION"] == "unique-user_info"
-    assert caches["online_user"]["LOCATION"] == "unique-online_user"
 
 
 def test_build_caches_uses_distinct_redis_databases():
@@ -121,7 +120,6 @@ def test_build_caches_uses_distinct_redis_databases():
     assert caches["default"]["LOCATION"] == "redis://:secret@localhost:6379/0"
     assert caches["session"]["LOCATION"] == "redis://:secret@localhost:6379/1"
     assert caches["user_info"]["LOCATION"] == "redis://:secret@localhost:6379/2"
-    assert caches["online_user"]["LOCATION"] == "redis://:secret@localhost:6379/3"
 
 
 def test_build_logging_config_keeps_rotating_file_handlers(tmp_path: Path):

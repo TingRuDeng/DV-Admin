@@ -269,7 +269,7 @@ func TestResetPasswordRevokesTokensAndRejectsInvalidOrUnavailable(t *testing.T) 
 	oldRefresh := login.RefreshToken
 	requireSuccessEnvelope(t, env.request(t, http.MethodGet, "/api/v1/oauth/info/", oldAccess, nil))
 
-	// 空密码与两次密码不一致均 422，且不回退默认密码或修改旧密码
+	// 空密码与两次密码不一致均 422，且不修改旧密码
 	for _, payload := range []map[string]any{
 		{"password": "", "confirm_password": ""},
 		{"password": "New Reset Password 2026", "confirm_password": "Different Password 2026"},
@@ -298,11 +298,6 @@ func TestResetPasswordRevokesTokensAndRejectsInvalidOrUnavailable(t *testing.T) 
 	// 新密码可登录且新令牌在同一秒内仍可用
 	newLogin := env.loginSuccess(t, "reset_target", newPassword)
 	requireSuccessEnvelope(t, env.request(t, http.MethodGet, "/api/v1/oauth/info/", newLogin.AccessToken, nil))
-
-	// POST 兼容入口使用显式配置默认密码
-	postReset := env.request(t, http.MethodPost, fmt.Sprintf("/api/v1/system/users/%d/password/reset/", targetID), env.adminToken, nil)
-	requireSuccessEnvelope(t, postReset)
-	requireSuccessEnvelope(t, env.login(t, "reset_target", integrationDefault))
 
 	// Redis 撤销失败时拒绝更新密码
 	beforeHash := queryScalarText(t, env.pool, `SELECT password FROM system_users WHERE id = $1`, targetID)

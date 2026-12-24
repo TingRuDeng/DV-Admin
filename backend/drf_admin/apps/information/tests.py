@@ -77,19 +77,6 @@ class PasswordTestCase(TestCase):
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password("a new account passphrase"))
 
-    def test_legacy_change_password_path_and_fields_remain_compatible(self):
-        """旧 Django 路径与字段保留兼容，避免已部署客户端立即失效。"""
-        response = self.client.put("/api/v1/information/change-password/", {
-            "currentPassword": "testpass123",
-            "password": " a legacy compatible passphrase ",
-            "confirmPassword": " a legacy compatible passphrase ",
-        }, format="json")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.user.refresh_from_db()
-        self.assertTrue(self.user.check_password(" a legacy compatible passphrase "))
-
-
 class AvatarTestCase(TestCase):
     """头像修改接口测试"""
 

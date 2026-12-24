@@ -93,17 +93,9 @@ class OAuthInfoAvatarURLTestCase(TestCase):
     @override_settings(REDIS_HOST="redis.invalid", REDIS_PORT=6379)
     def test_redis_connection_error_still_returns_absolute_avatar_url(self):
         """Redis 连接异常时响应仍返回单端口绝对头像 URL。"""
-        middleware_conn = MagicMock()
-        middleware_conn.sismember.return_value = False
-        with (
-            patch(
-                "drf_admin.utils.middleware.get_redis_connection",
-                return_value=middleware_conn,
-            ),
-            patch(
-                "drf_admin.apps.oauth.views.oauth.get_redis_connection",
-                side_effect=Exception("redis unavailable"),
-            ),
+        with patch(
+            "drf_admin.apps.oauth.views.oauth.get_redis_connection",
+            side_effect=Exception("redis unavailable"),
         ):
             avatar = self._get_avatar(HTTP_HOST="qa.example.com:8088", SERVER_PORT="8000")
 
@@ -257,13 +249,11 @@ class OAuthInfoRoleContractTestCase(TestCase):
         self.assertEqual(response.data["data"]["perms"], [])
 
     @override_settings(REDIS_HOST="127.0.0.1", REDIS_PORT=6379)
-    @patch("drf_admin.utils.middleware.get_redis_connection")
     @patch("drf_admin.apps.oauth.views.oauth.get_redis_connection")
     def test_redis_hash_serializes_lists_while_http_keeps_arrays(
-        self, view_redis_connection, middleware_redis_connection
+        self, view_redis_connection
     ):
         """Redis Hash 写入 JSON 字符串，HTTP 响应保持角色与权限数组。"""
-        middleware_redis_connection.return_value.sismember.return_value = False
         view_redis_connection.return_value = MagicMock()
         user = self.create_user("redis_contract_user", is_superuser=True)
         client = authenticated_client(user)

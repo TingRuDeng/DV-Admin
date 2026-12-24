@@ -45,13 +45,11 @@ CACHE_ALIASES = {
     "default": 0,
     "session": 1,
     "user_info": 2,
-    "online_user": 3,
 }
 LOCAL_CACHE_LOCATIONS = {
     "default": "unique-default",
     "session": "unique-session",
     "user_info": "unique-user_info",
-    "online_user": "unique-online_user",
 }
 LOG_FILE_MAX_BYTES = 1024 * 1024 * 50
 LOG_FILE_BACKUP_COUNT = 5

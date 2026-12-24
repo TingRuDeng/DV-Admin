@@ -300,7 +300,7 @@ func TestProfilePasswordAndAvatarLifecycle(t *testing.T) {
 		t,
 		"/api/v1/information/change-avatar/",
 		token,
-		"image",
+		"file",
 		"avatar.gif",
 		"image/gif",
 		gifBytes,

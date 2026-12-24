@@ -194,34 +194,6 @@ func (q *Queries) ListExistingPermissionIDs(ctx context.Context, dollar_1 []int3
 	return items, nil
 }
 
-const listMenuPerms = `-- name: ListMenuPerms :many
-SELECT perm
-FROM system_permissions
-WHERE perm IS NOT NULL
-  AND perm <> ''
-ORDER BY id
-`
-
-func (q *Queries) ListMenuPerms(ctx context.Context) ([]*string, error) {
-	rows, err := q.db.Query(ctx, listMenuPerms)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []*string{}
-	for rows.Next() {
-		var perm *string
-		if err := rows.Scan(&perm); err != nil {
-			return nil, err
-		}
-		items = append(items, perm)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listMenus = `-- name: ListMenus :many
 SELECT
     id,

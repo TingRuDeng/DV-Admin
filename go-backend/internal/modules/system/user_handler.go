@@ -302,37 +302,6 @@ func (h *Handler) updateUser(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteSuccessMessage(w, "更新成功", user)
 }
 
-type userPartialUpdatePayload struct {
-	IsActive      *int32 `json:"isActive"`
-	IsActiveSnake *int32 `json:"is_active"`
-}
-
-func (h *Handler) partialUpdateUser(w http.ResponseWriter, r *http.Request) {
-	id, err := parsePathID(r)
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	var payload userPartialUpdatePayload
-	if err := decodeJSONBody(w, r, &payload); err != nil {
-		writeValidationFailure(w)
-		return
-	}
-	value := firstInt32Value(payload.IsActive, payload.IsActiveSnake)
-	if value == nil {
-		writeValidationFailure(w)
-		return
-	}
-	audit.SetObject(r, "system.users", id, audit.WithChangedFields("isActive"))
-	audit.SetOperation(r, "局部更新用户")
-	user, err := h.service.PartialUpdateUser(r.Context(), currentActor(r), id, UserPartialUpdateInput{IsActive: *value})
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	httpapi.WriteSuccessMessage(w, "更新成功", user)
-}
-
 func (h *Handler) deleteUser(w http.ResponseWriter, r *http.Request) {
 	id, err := parsePathID(r)
 	if err != nil {
@@ -448,21 +417,6 @@ func (h *Handler) resetUserPassword(w http.ResponseWriter, r *http.Request) {
 	if err := h.service.ResetUserPassword(r.Context(), currentActor(r), id, UserResetPasswordInput{
 		Password: payload.Password,
 	}); err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	httpapi.WriteSuccessMessage(w, "密码重置成功", nil)
-}
-
-func (h *Handler) resetUserPasswordToDefault(w http.ResponseWriter, r *http.Request) {
-	id, err := parsePathID(r)
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	audit.SetObject(r, "system.users", id, audit.WithChangedFields("password"))
-	audit.SetOperation(r, "重置用户密码为默认")
-	if err := h.service.ResetUserPassword(r.Context(), currentActor(r), id, UserResetPasswordInput{}); err != nil {
 		writeAPIError(w, err)
 		return
 	}

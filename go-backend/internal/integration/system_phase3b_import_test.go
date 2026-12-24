@@ -17,7 +17,6 @@ import (
 
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/importdjango"
 	"github.com/TingRuDeng/DV-Admin/go-backend/internal/platform/auth"
-	"golang.org/x/crypto/bcrypt"
 )
 
 func importTimestamp(value time.Time) string {
@@ -85,9 +84,9 @@ func completeImportRow(
 
 func fullImportBundleRows(t *testing.T, idpIssuer string) map[string][]importdjango.Row {
 	t.Helper()
-	passwordHash, err := bcrypt.GenerateFromPassword([]byte("Legacy-passphrase-2026"), bcrypt.MinCost)
+	passwordHash, err := auth.HashPassword("Legacy-passphrase-2026")
 	if err != nil {
-		t.Fatalf("generate legacy bcrypt hash: %v", err)
+		t.Fatalf("hash legacy password: %v", err)
 	}
 	ts := importTimestamp(time.Date(2025, 1, 2, 3, 4, 5, 123456000, time.UTC))
 	return map[string][]importdjango.Row{
@@ -333,7 +332,7 @@ func TestPhase3BImportDjangoFullRoundTripIdempotentAndSequences(t *testing.T) {
 		t.Fatalf("out-of-order permission parent_id = %d, want 101", parentID)
 	}
 	storedPassword := queryScalarText(t, pool, `SELECT password FROM system_users WHERE id = 30`)
-	if !strings.HasPrefix(storedPassword, "$2") || !auth.VerifyPassword("Legacy-passphrase-2026", storedPassword) {
+	if !strings.HasPrefix(storedPassword, "pbkdf2_sha256$") || !auth.VerifyPassword("Legacy-passphrase-2026", storedPassword) {
 		t.Fatalf("imported password hash is not usable: %q", storedPassword)
 	}
 

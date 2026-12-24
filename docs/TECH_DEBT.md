@@ -205,7 +205,7 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 **级别：** 🟢 低
 
 **描述：**
-关键端点契约报告已自动生成并接入校验；完整 API 文档仍未从 OpenAPI/Swagger 自动生成。
+关键端点契约报告已自动生成并接入校验；完整 API 文档仍未从 OpenAPI 自动生成。
 
 **具体问题：**
 - `docs/API_ENDPOINTS.md` 仍是人工维护的核心概要
@@ -216,10 +216,10 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 - `scripts/validate_api_contracts.py` 已接入 `scripts/api_route_coverage_validation.py`，关键端点契约会静态校验 Django URLConf/AdminRouter 与 Go `openapi.yaml` 的具体 `method + path` 路由覆盖。
 - 运行时路由完整性已补齐：Django URLConf 与 Go `chi.Walk`/`RouteRegistry` 实际注册树对照 `api_runtime_route_contracts.py` 的共享/单端/兼容登记；新模块无法绕过校验。
 - `scripts/generate_api_contract_report.py` 已从关键端点契约目录生成 `docs/api-contract-report.json`，并由 `scripts/validate_api_contracts.py` 校验报告是否过期。
-- 当前仍未从 OpenAPI/Swagger 自动生成完整文档。
+- 当前仍未从 OpenAPI 自动生成完整文档。
 
 **计划解决方案：**
-1. 从 OpenAPI/Swagger 自动生成文档
+1. 从 OpenAPI 自动生成文档
 2. 保持现有契约校验对文档入口、关键端点和路由覆盖的守卫
 3. 在关键端点报告基础上继续收敛完整接口文档
 
@@ -507,11 +507,10 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 
 ### ✅ Django 弃用警告收口
 
-**描述：** Django 测试输出中存在 `USE_L10N` 与 drf_yasg renderer 兼容警告。
+**描述：** Django 5 已移除 `USE_L10N`，项目不再定义该配置。
 
 **解决方案：**
 - 移除 `USE_L10N`
-- 设置 `SWAGGER_USE_COMPAT_RENDERERS = False`
 - 新增 `backend/drf_admin/utils/test_settings_deprecations.py` 覆盖配置回归
 
 ---
@@ -528,7 +527,7 @@ Django 和 Go 后端在数据库模型定义上存在差异，导致数据迁移
 
 **登录防刷：** 两端登录使用 Redis 原子账号冷却与 IP 限速，不采用进程内缓存；429 保留 `Retry-After`，Redis 不可用返回 503。代理地址必须显式配置，默认忽略转发头。剩余风险包括共享公网出口被整体限速、攻击者持续触发账号短时冷却；不宣称等价于 MFA 或彻底消除撞库。
 
-**2026-09-07 新密码边界：** 两端新密码统一为默认 15-128 个 Unicode 字符和固定版本常见密码拒绝清单；Go 新哈希转为 Django 兼容 PBKDF2-SHA256 600,000 轮，旧 bcrypt/PBKDF2 只保留验证兼容。创建/导入/重置使用的部署初始密码必须通过策略，不自动更换。旧弱密码、已泄露但不在本地清单中的密码、共享初始密码分发仍是剩余风险；本轮不引入激活流程或在线泄露密码查询。
+**2026-09-07 新密码边界：** 两端新密码统一为默认 15-128 个 Unicode 字符和固定版本常见密码拒绝清单；Go 新哈希转为 Django 兼容 PBKDF2-SHA256 600,000 轮，验密只接受 `pbkdf2_sha256` 与 `"!"` 禁用前缀，不接受 bcrypt。创建/导入/重置使用的部署初始密码必须通过策略，不自动更换。旧弱密码、已泄露但不在本地清单中的密码、共享初始密码分发仍是剩余风险；本轮不引入激活流程或在线泄露密码查询。
 
 ---
 

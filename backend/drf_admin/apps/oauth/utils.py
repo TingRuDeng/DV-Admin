@@ -1,6 +1,5 @@
 import re
 
-import requests
 from django.conf import settings
 from django.contrib.auth.backends import ModelBackend
 
@@ -38,44 +37,3 @@ def get_request_ip(request):
         request.META.get("HTTP_X_FORWARDED_FOR", ""),
         settings.TRUSTED_PROXY_IPS,
     )
-
-
-def get_ip_address(ip):
-    """
-    获取IP所在地理位置
-    :param ip: ip地址
-    :return: address位置信息
-    """
-    try:
-        res = requests.get(f"http://ip-api.com/json/{ip}", timeout=3)
-        res.raise_for_status()
-        dict_data = res.json()
-        country = dict_data.get("country")
-        region_name = dict_data.get("regionName")
-        city = dict_data.get("city")
-        address = country + " " + region_name + " " + city
-    except Exception:
-        address = "未知"
-    return address
-
-
-def get_request_browser(request):
-    """
-    获取请求用户浏览器信息
-    :param request: request请求对象
-    :return: 浏览器信息
-    """
-    family = request.user_agent.browser.family
-    version_string = request.user_agent.browser.version_string
-    return family + " " + version_string
-
-
-def get_request_os(request):
-    """
-    获取请求用户系统信息
-    :param request: request请求对象
-    :return: 系统信息
-    """
-    family = request.user_agent.os.family
-    version_string = request.user_agent.os.version_string
-    return family + " " + version_string

@@ -8,8 +8,6 @@ import (
 	"encoding/base64"
 	"strconv"
 	"strings"
-
-	"golang.org/x/crypto/bcrypt"
 )
 
 const (
@@ -20,8 +18,6 @@ const (
 	passwordSaltAlphabet       = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 	passwordSaltRejectionLimit = 256 - (256 % len(passwordSaltAlphabet))
 )
-
-var bcryptPrefixes = [...]string{"$2a$", "$2b$", "$2y$"}
 
 // HashPassword 生成与 Django 兼容的 pbkdf2_sha256 密码哈希。
 func HashPassword(password string) (string, error) {
@@ -43,18 +39,13 @@ func HashPassword(password string) (string, error) {
 	return PBKDF2SHA256Algorithm + "$" + strconv.Itoa(PBKDF2SHA256Iterations) + "$" + salt + "$" + encoded, nil
 }
 
-// VerifyPassword 校验 Django PBKDF2、历史 bcrypt 以及禁用前缀密码。
+// VerifyPassword 校验 Django PBKDF2 与禁用前缀密码。
 func VerifyPassword(password, hashedPassword string) bool {
 	if hashedPassword == "" || strings.HasPrefix(hashedPassword, "!") {
 		return false
 	}
 	if strings.HasPrefix(hashedPassword, PBKDF2SHA256Algorithm+"$") {
 		return verifyPBKDF2SHA256(password, hashedPassword)
-	}
-	for _, prefix := range bcryptPrefixes {
-		if strings.HasPrefix(hashedPassword, prefix) {
-			return verifyBcrypt(password, hashedPassword)
-		}
 	}
 	return false
 }
@@ -114,12 +105,4 @@ func verifyPBKDF2SHA256(password, hashedPassword string) bool {
 		return false
 	}
 	return subtle.ConstantTimeCompare(actual, expected) == 1
-}
-
-func verifyBcrypt(password, hashedPassword string) bool {
-	candidate := hashedPassword
-	if strings.HasPrefix(candidate, "$2y$") {
-		candidate = "$2b$" + candidate[len("$2y$"):]
-	}
-	return bcrypt.CompareHashAndPassword([]byte(candidate), []byte(password)) == nil
 }

@@ -302,20 +302,6 @@ func (h *Handler) getRoleMenuIDs(w http.ResponseWriter, r *http.Request) {
 	httpapi.WriteSuccess(w, menuIDs)
 }
 
-func (h *Handler) getRoleMenus(w http.ResponseWriter, r *http.Request) {
-	id, err := parsePathID(r)
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	menus, err := h.service.GetRoleMenus(r.Context(), id)
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	httpapi.WriteSuccess(w, menus)
-}
-
 type roleMenusPayload struct {
 	MenuIDs      *[]int32 `json:"menuIds"`
 	MenuIDsSnake *[]int32 `json:"menu_ids"`

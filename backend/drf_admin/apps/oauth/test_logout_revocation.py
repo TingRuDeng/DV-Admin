@@ -270,7 +270,6 @@ class LogoutRevocationOutageTestCase(TestCase):
                 "get_redis_connection",
                 side_effect=RedisError("unavailable"),
             ) as revocation_conn,
-            patch("drf_admin.utils.middleware.get_redis_connection") as middleware_conn,
             patch.object(UserInfoView, "get") as view_get,
         ):
             response = self.client.get(
@@ -282,7 +281,6 @@ class LogoutRevocationOutageTestCase(TestCase):
         self.assertEqual(response.data["code"], 503)
         self.assertEqual(response.data["errors"], REVOKED_MESSAGE)
         revocation_conn.assert_called_once_with("default")
-        middleware_conn.assert_not_called()
         view_get.assert_not_called()
         self.assertIsNone(cache.get(key))
 
@@ -298,7 +296,6 @@ class LogoutRevocationOutageTestCase(TestCase):
                 "get_redis_connection",
                 return_value=connection,
             ) as revocation_conn,
-            patch("drf_admin.utils.middleware.get_redis_connection") as middleware_conn,
         ):
             response = self.client.post(
                 "/api/v1/oauth/logout/",
@@ -314,7 +311,6 @@ class LogoutRevocationOutageTestCase(TestCase):
         revocation_conn.assert_called_with("default")
         connection.exists.assert_called_once_with(key)
         connection.set.assert_called_once_with(key, 1, exat=int(token["exp"]))
-        middleware_conn.assert_not_called()
         self.assertIsNone(cache.get(key))
 
         response = APIClient().post(

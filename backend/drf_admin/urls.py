@@ -15,26 +15,10 @@ Including another URLconf
 """
 from django.conf import settings
 from django.conf.urls.static import static
-from django.urls import include, path, re_path
-from django.views.decorators.clickjacking import xframe_options_exempt
-from drf_yasg import openapi
-from drf_yasg.views import get_schema_view
-from rest_framework import permissions
+from django.urls import include, path
 
 from drf_admin.apps.system.views.health import health_check, liveness_check, readiness_check
 from drf_admin.settings import env
-
-# swagger API文档配置 https://github.com/axnsan12/drf-yasg
-schema_view = get_schema_view(
-    openapi.Info(
-        title="DRF Admin API",
-        default_version='v1.0.0',
-        description="平台api接口文档",
-        license=openapi.License(name="BSD License"),
-    ),
-    public=True,  # 是否公开文档（无需认证可访问）
-    permission_classes=([permissions.AllowAny,]),  # 访问文档的权限
-)
 
 base_api = settings.BASE_API
 
@@ -56,16 +40,5 @@ EXTRA_ROUTES = [path(f'{base_api}{route}/', include(f'drf_admin.apps.{route}.url
 
 # 添加额外的路由到 urlpatterns
 urlpatterns.extend(EXTRA_ROUTES)
-
-# Swagger API docs - controlled by ENABLE_SWAGGER env var (default False for security)
-if settings.ENABLE_SWAGGER:
-    urlpatterns += [
-        re_path(rf'^{base_api}swagger(?P<format>\.json|\.yaml)$',
-                xframe_options_exempt(schema_view.without_ui(cache_timeout=0)), name='schema-json'),
-        path(f'{base_api}swagger/',
-             xframe_options_exempt(schema_view.with_ui('swagger', cache_timeout=0)), name='schema-swagger-ui'),
-        path(f'{base_api}redoc/',
-             xframe_options_exempt(schema_view.with_ui('redoc', cache_timeout=0)), name='schema-redoc'),
-    ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

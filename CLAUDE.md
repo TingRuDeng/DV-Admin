@@ -70,7 +70,7 @@ go test -tags=integration -race -count=1 ./internal/integration/...   # needs Po
 make sqlc                        # regenerate internal/db/sqlcgen from internal/db/queries
 ```
 
-`go-backend/openapi.yaml` is the authoritative OpenAPI 3.0.3 contract. Non-production may serve docs UI separately, but production does not expose it. `cmd/server` is the single assembly entry: `serve`, `migrate`, `seed`, `healthcheck`, and `import-django`; `migrate` only needs `DATABASE_URL` and runs once in a dedicated service/job.
+`go-backend/openapi.yaml` is the authoritative OpenAPI 3.0.3 contract. The repository does not serve embedded Swagger/ReDoc pages. `cmd/server` is the single assembly entry: `serve`, `migrate`, `seed`, `healthcheck`, and `import-django`; `migrate` only needs `DATABASE_URL` and runs once in a dedicated service/job.
 
 ### Repo-root validators (the "Validate docs" CI step; run from the repo root)
 
@@ -100,7 +100,7 @@ Login throttling needs Redis in **every** environment for both backends. There i
 
 **Response envelopes.** Django returns `{code, msg, errors, data}`; Go returns `{code, message, data}`. Success is `code == 20000`, and `40001` means the access token is invalid, which triggers one refresh and one retry in the frontend (`frontend/src/enums/api/code-enum.ts`, `frontend/src/utils/request.ts`). The frontend boundary reads `errors`, `msg`, and `message` in order. Pagination is `list/total` in responses and `pageNum/pageSize` in requests on both backends.
 
-**Naming and JSON.** Database columns are snake_case and the frontend uses camelCase. Django converts automatically via `CamelCaseMiddleWare` plus camel-case parsers and renderers, so never convert by hand; Django middleware order matters (CORS → RequestId → IP blacklist → OperationLog → Response → CamelCase), and `X-Request-ID` ties responses to `OperationLog.request_id`. Go maps snake_case database columns to camelCase JSON at serialization boundaries with struct tags and does not manually rewrite business-layer data.
+**Naming and JSON.** Database columns are snake_case and the frontend uses camelCase. Django converts automatically via `CamelCaseMiddleWare` plus camel-case parsers and renderers, so never convert by hand; Django middleware order matters (CORS → RequestId → OperationLog → Response → CamelCase), and `X-Request-ID` ties responses to `OperationLog.request_id`. Go maps snake_case database columns to camelCase JSON at serialization boundaries with struct tags and does not manually rewrite business-layer data.
 
 **Executable contract catalog in `scripts/` and `tests/`.** It is checked statically from the root and at runtime in each backend:
 - `api_contracts.py` holds envelope and pagination assertions. `api_endpoint_contracts.py` plus per-domain `api_endpoint_*_contracts.py` lock method, path, permission and key fields of critical endpoints. `api_field_contracts.py` / `api_frontend_field_contracts.py` lock response field sets on backend and frontend sides.
@@ -121,7 +121,7 @@ Login throttling needs Redis in **every** environment for both backends. There i
 - Delegated admins may only grant subsets of their own permissions; writes lock the operator first, then the targets (`GrantBoundary` in both backends).
 - After role, permission or menu changes, the permission cache must be invalidated. Django does this with signals registered in `SystemConfig.ready()`. Go bumps per-user and global access-cache versions through the helpers in `internal/modules/system/service.go`.
 - OIDC uses authorization code + PKCE (S256), JWKS/state/nonce/issuer/audience/algorithm checks and a shared 130-vector Golden JSON. Go implements provider HTTP calls with standard library `net/http` and JOSE verification with `go-jose/v4`; Django uses `requests` and its byte-compatible `oidc_policy.py` semantics.
-- Passwords use 15–128 character policy plus common-password rejection; `pbkdf2_sha256` 600,000 rounds is written and `bcrypt` plus `"!"` disabled prefixes are verified. Production config fails closed on weak secrets, placeholder passwords, non-PostgreSQL URLs, missing Redis/allowed hosts, wildcard hosts/CORS and invalid OIDC URLs.
+- Passwords use 15–128 character policy plus common-password rejection; `pbkdf2_sha256` 600,000 rounds is written, and Go verifies `pbkdf2_sha256` plus `"!"` disabled prefixes only, not `bcrypt`. Production config fails closed on weak secrets, placeholder passwords, non-PostgreSQL URLs, missing Redis/allowed hosts, wildcard hosts/CORS and invalid OIDC URLs.
 
 **Migrations.**
 - Django model changes need a complete migration chain; `validate_django_migrations.py` checks that it is tracked.

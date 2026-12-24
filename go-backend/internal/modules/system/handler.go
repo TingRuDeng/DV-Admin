@@ -89,8 +89,6 @@ func (h *Handler) RegisterRoutes(routes *httpapi.RouteRegistry) {
 
 func (h *Handler) registerDepartmentRoutes(routes *httpapi.RouteRegistry) {
 	routes.Get("/api/v1/system/departments/", "listDepartments", "depts_tree", true, "system:departments:query", h.listDepartments, h.middlewares("system:departments:query")...)
-	routes.Get("/api/v1/system/departments/options", "listDepartmentOptionsNoSlash", "", true, "system:departments:query", h.listDepartmentOptions, h.middlewares("system:departments:query")...)
-	routes.Get("/api/v1/system/departments/options/", "listDepartmentOptions", "", true, "system:departments:query", h.listDepartmentOptions, h.middlewares("system:departments:query")...)
 	routes.Get("/api/v1/system/departments/{id}/", "getDepartment", "", true, "system:departments:query", h.getDepartment, h.middlewares("system:departments:query")...)
 	routes.Post("/api/v1/system/departments/", "createDepartment", "depts_create", true, "system:departments:add", h.createDepartment, h.middlewares("system:departments:add")...)
 	routes.Put("/api/v1/system/departments/{id}/", "updateDepartment", "depts_update", true, "system:departments:edit", h.updateDepartment, h.middlewares("system:departments:edit")...)
@@ -101,8 +99,6 @@ func (h *Handler) registerDepartmentRoutes(routes *httpapi.RouteRegistry) {
 func (h *Handler) registerMenuRoutes(routes *httpapi.RouteRegistry) {
 	routes.Get("/api/v1/system/menus/", "listMenus", "menus_tree", true, "system:permissions:query", h.listMenus, h.middlewares("system:permissions:query")...)
 	routes.Get("/api/v1/system/menus/options/", "listMenuOptions", "", true, "system:permissions:query", h.listMenuOptions, h.middlewares("system:permissions:query")...)
-	routes.Get("/api/v1/system/menus/perms", "listMenuPerms", "", true, "system:permissions:query", h.listMenuPerms, h.middlewares("system:permissions:query")...)
-	routes.Get("/api/v1/system/menus/perms/", "listMenuPermsAlias", "", true, "system:permissions:query", h.listMenuPerms, h.middlewares("system:permissions:query")...)
 	routes.Get("/api/v1/system/menus/{id}/", "getMenu", "", true, "system:permissions:query", h.getMenu, h.middlewares("system:permissions:query")...)
 	routes.Post("/api/v1/system/menus/", "createMenu", "menus_create", true, "system:permissions:add", h.createMenu, h.middlewares("system:permissions:add")...)
 	routes.Put("/api/v1/system/menus/{id}/", "updateMenu", "menus_update", true, "system:permissions:edit", h.updateMenu, h.middlewares("system:permissions:edit")...)
@@ -120,7 +116,6 @@ func (h *Handler) registerRoleRoutes(routes *httpapi.RouteRegistry) {
 	routes.Delete("/api/v1/system/roles/{id}/", "deleteRole", "", true, "system:roles:delete", h.deleteRole, h.middlewares("system:roles:delete")...)
 	routes.Get("/api/v1/system/roles/{id}/menu-ids/", "getRoleMenuIds", "roles_menu_ids", true, "system:roles:query", h.getRoleMenuIDs, h.middlewares("system:roles:query")...)
 	routes.Put("/api/v1/system/roles/{id}/menus/", "assignRoleMenus", "roles_menu_assign", true, "system:roles:edit", h.assignRoleMenus, h.middlewares("system:roles:edit")...)
-	routes.Get("/api/v1/system/roles/{id}/menus/", "getRoleMenus", "", true, "system:roles:query", h.getRoleMenus, h.middlewares("system:roles:query")...)
 }
 
 func (h *Handler) registerUserRoutes(routes *httpapi.RouteRegistry) {
@@ -135,10 +130,8 @@ func (h *Handler) registerUserRoutes(routes *httpapi.RouteRegistry) {
 	routes.Post("/api/v1/system/users/batch-delete/retry/", "retryBatchDeleteUsers", "users_delete_retry", true, "system:users:delete", h.retryBatchDeleteUsers, h.middlewares("system:users:delete")...)
 	routes.Get("/api/v1/system/users/{id}/", "getUser", "users_form", true, "system:users:query", h.getUser, h.middlewares("system:users:query")...)
 	routes.Put("/api/v1/system/users/{id}/", "updateUser", "users_update", true, "system:users:edit", h.updateUser, h.middlewares("system:users:edit")...)
-	routes.Patch("/api/v1/system/users/{id}/", "partialUpdateUser", "", true, "system:users:edit", h.partialUpdateUser, h.middlewares("system:users:edit")...)
 	routes.Delete("/api/v1/system/users/{id}/", "deleteUser", "", true, "system:users:delete", h.deleteUser, h.middlewares("system:users:delete")...)
 	routes.Put("/api/v1/system/users/{id}/password/reset/", "resetUserPassword", "users_password_reset", true, "system:users:password:reset", h.resetUserPassword, h.middlewares("system:users:password:reset")...)
-	routes.Post("/api/v1/system/users/{id}/password/reset/", "resetUserPasswordToDefault", "", true, "system:users:password:reset", h.resetUserPasswordToDefault, h.middlewares("system:users:password:reset")...)
 	routes.Get("/api/v1/system/users/{id}/permissions/", "getUserPermissions", "", true, "system:users:query", h.getUserPermissions, h.middlewares("system:users:query")...)
 }
 
@@ -309,15 +302,6 @@ func (h *Handler) listDepartments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteSuccess(w, tree)
-}
-
-func (h *Handler) listDepartmentOptions(w http.ResponseWriter, r *http.Request) {
-	options, err := h.service.ListDepartmentOptions(r.Context())
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	httpapi.WriteSuccess(w, options)
 }
 
 func (h *Handler) getDepartment(w http.ResponseWriter, r *http.Request) {
@@ -503,15 +487,6 @@ func (h *Handler) listMenuOptions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpapi.WriteSuccess(w, options)
-}
-
-func (h *Handler) listMenuPerms(w http.ResponseWriter, r *http.Request) {
-	perms, err := h.service.ListMenuPerms(r.Context())
-	if err != nil {
-		writeAPIError(w, err)
-		return
-	}
-	httpapi.WriteSuccess(w, perms)
 }
 
 func (h *Handler) getMenu(w http.ResponseWriter, r *http.Request) {

@@ -122,20 +122,10 @@ class RolesViewSet(AdminViewSet):
         check_role_write(self.request.user, "system:roles:delete", instance.pk, {})
         instance.delete()
 
-    # def update(self, request, *args, **kwargs):
-    #     if self.get_object().name == 'admin':
-    #         return Response(data={'detail': 'admin角色不可修改'}, status=status.HTTP_400_BAD_REQUEST)
-    #     return super().update(request, *args, **kwargs)
-
     def destroy(self, request, *args, **kwargs):
         if self._is_protected_role(self.get_object()):
             raise ValidationError("系统角色不可删除")
         return super().destroy(request, *args, **kwargs)
-
-    # def partial_update(self, request, *args, **kwargs):
-    #     if self.get_object().name == 'admin':
-    #         return Response(data={'detail': 'admin角色, 默认拥有所有权限'}, status=status.HTTP_400_BAD_REQUEST)
-    #     return super().partial_update(request, *args, **kwargs)
 
     def multiple_delete(self, request, *args, **kwargs):
         """批量删除角色并返回逐条结果。"""
@@ -323,18 +313,6 @@ class RoleMenuIdsAPIView(AutoPermissionAPIView, RetrieveAPIView):
     # 不需要完整的序列化器，我们会自定义返回数据
     pagination_class = None
     lookup_field = 'pk'
-
-    def get_serializer_class(self):
-        # 检测是否是Swagger的假视图调用
-        if getattr(self, 'swagger_fake_view', False):
-            # 为Swagger文档生成提供一个简单的序列化器
-            from rest_framework import serializers
-            class FakeMenuIdsSerializer(serializers.Serializer):
-                menu_ids = serializers.ListField(child=serializers.IntegerField())
-
-            return FakeMenuIdsSerializer
-        # 实际请求中不需要序列化器
-        return None
 
     def retrieve(self, request, *args, **kwargs):
         # 获取角色对象

@@ -129,10 +129,8 @@ func (h *Handler) updateProfile(writer http.ResponseWriter, request *http.Reques
 type passwordPayload struct {
 	OldPassword          *string `json:"oldPassword"`
 	OldPasswordSnake     *string `json:"old_password"`
-	CurrentPassword      *string `json:"currentPassword"`
 	NewPassword          *string `json:"newPassword"`
 	NewPasswordSnake     *string `json:"new_password"`
-	Password             *string `json:"password"`
 	ConfirmPassword      *string `json:"confirmPassword"`
 	ConfirmPasswordSnake *string `json:"confirm_password"`
 }
@@ -157,8 +155,8 @@ func (h *Handler) changePassword(writer http.ResponseWriter, request *http.Reque
 		httpapi.WriteError(writer, http.StatusUnprocessableEntity, httpapi.CodeUnprocessable, "请求参数验证失败")
 		return
 	}
-	oldPassword := firstString(payload.OldPassword, payload.OldPasswordSnake, payload.CurrentPassword)
-	newPassword := firstString(payload.NewPassword, payload.NewPasswordSnake, payload.Password)
+	oldPassword := firstString(payload.OldPassword, payload.OldPasswordSnake)
+	newPassword := firstString(payload.NewPassword, payload.NewPasswordSnake)
 	confirmPassword := firstString(payload.ConfirmPassword, payload.ConfirmPasswordSnake)
 	if oldPassword == nil || newPassword == nil || confirmPassword == nil {
 		httpapi.WriteError(writer, http.StatusUnprocessableEntity, httpapi.CodeUnprocessable, "请求参数验证失败")
@@ -216,7 +214,7 @@ func (h *Handler) changeAvatar(writer http.ResponseWriter, request *http.Request
 			break
 		}
 		name := part.FormName()
-		if name == "file" || name == "image" {
+		if name == "file" {
 			target = part
 			break
 		}

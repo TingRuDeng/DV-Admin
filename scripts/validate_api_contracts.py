@@ -185,14 +185,6 @@ def load_api_capability_contracts(root: Path):
     return iter_api_capability_contracts()
 
 
-def resolve_dotted_source(root: Path, dotted_path: str) -> tuple[Path, str]:
-    """把后端 dotted path 映射到仓库内源码文件路径。"""
-    module_name, class_name = dotted_path.rsplit(".", 1)
-    if module_name.startswith("drf_admin."):
-        return root / "backend" / Path(*module_name.split(".")).with_suffix(".py"), class_name
-    return root / Path(*module_name.split(".")).with_suffix(".py"), class_name
-
-
 def load_endpoint_contracts(root: Path):
     """从仓库根目录加载端点契约目录，避免脚本工作目录影响 import。"""
     root_text = str(root)

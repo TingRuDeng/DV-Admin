@@ -64,13 +64,3 @@ class MenusOptionsViewSet(AutoPermissionAPIView, TreeAPIView):
     queryset = Permissions.objects.all()
     serializer_class = MenusOptionsSerializer
     pagination_class = None
-
-
-class MenusTreeViewSet(TreeAPIView):
-    """
-    list:
-    菜单--获取树状列表
-    """
-    queryset = Permissions.objects.all()
-    serializer_class = MenusTreeSerializer
-    pagination_class = None

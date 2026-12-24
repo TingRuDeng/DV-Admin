@@ -57,15 +57,3 @@ class DepartmentsViewSet(AdminViewSet, TreeAPIView):
             return DepartmentsTreeSerializer
         else:
             return DepartmentsSerializer
-
-
-class DepartmentsTreeViewSet(TreeAPIView):
-    """
-    list:
-    部门--获取选项列表
-    """
-    queryset = Departments.objects.all()
-    serializer_class = DepartmentsTreeSerializer
-
-    # def get_serializer_class(self):
-    #     return DepartmentsTreeSerializer

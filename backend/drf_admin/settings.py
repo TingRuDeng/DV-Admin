@@ -61,10 +61,6 @@ SECRET_KEY = env.str("SECRET_KEY", default="")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env.bool("DEBUG")
 
-# Swagger API docs - independent of DEBUG to prevent accidental exposure in production
-ENABLE_SWAGGER = env.bool("ENABLE_SWAGGER", default=False)
-SWAGGER_USE_COMPAT_RENDERERS = False
-
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 DATABASE_URL = env.str("DATABASE_URL", default="")
 REDIS_HOST = env.str("REDIS_HOST", default="")
@@ -117,8 +113,6 @@ INSTALLED_APPS = [
     "corsheaders",
     # model过滤
     "django_filters",
-    # swagger
-    "drf_yasg",
     # django_user_agents
     "django_user_agents",
     # 注册apps
@@ -150,8 +144,6 @@ MIDDLEWARE = [
     "django_user_agents.middleware.UserAgentMiddleware",
     # request id 链路追踪
     "drf_admin.utils.request_id.RequestIdMiddleware",
-    # IP黑名单校验
-    "drf_admin.utils.middleware.IpBlackListMiddleware",
     # 在线用户监控
     # 'drf_admin.utils.middleware.OnlineUsersMiddleware',
     # 下面两个中间件放置在最后位置, 且两者保证顺序
@@ -281,17 +273,6 @@ API_VERSION = env.str("API_VERSION", default="v1")
 BASE_API = build_base_api(API_VERSION)
 WHITE_LIST = build_white_list(BASE_API)  # 权限认证白名单
 REGEX_URL = "^{url}$"  # 权限匹配时,严格正则url
-
-# Swagger配置 https://github.com/axnsan12/drf-yasg/issues/58
-SWAGGER_SETTINGS = {
-    "USE_SESSION_AUTH": False,
-    "SECURITY_DEFINITIONS": {
-        "api_key": {"type": "apiKey", "in": "header", "name": "Authorization"}
-    },
-}
-
-# simpleui配置项
-SIMPLEUI_HOME_INFO = False  # 设置admin站点不显示simpleui的git页
 
 # 日志配置
 LOGS_DIR = BASE_DIR.parent / "logs"

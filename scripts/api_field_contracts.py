@@ -459,19 +459,9 @@ def iter_endpoint_field_contracts() -> tuple[tuple[str, str], ...]:
     return tuple(ENDPOINT_FIELD_CONTRACTS.items())
 
 
-def iter_read_endpoint_field_contracts() -> tuple[tuple[str, str], ...]:
-    """返回端点到字段契约的覆盖关系，保留旧入口兼容测试。"""
-    return iter_endpoint_field_contracts()
-
-
 def iter_field_contract_exempt_endpoints() -> frozenset[str]:
     """返回不适用双后端字段契约的端点。"""
     return FIELD_CONTRACT_EXEMPT_ENDPOINTS
-
-
-def iter_field_contract_exempt_read_endpoints() -> frozenset[str]:
-    """返回不适用双后端字段契约的端点，保留旧入口兼容测试。"""
-    return iter_field_contract_exempt_endpoints()
 
 
 def iter_api_field_converge_items() -> tuple[tuple[str, str], ...]:

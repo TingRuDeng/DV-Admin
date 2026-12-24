@@ -6,12 +6,9 @@ import re
 import time
 from typing import Any
 
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse
 from django.utils.deprecation import MiddlewareMixin
 from django.utils.translation import gettext_lazy as _
-from django_redis import get_redis_connection
-from redis.exceptions import RedisError
-from rest_framework import status
 from rest_framework.response import Response
 
 from drf_admin.apps.oauth.utils import get_request_ip
@@ -300,35 +297,3 @@ class ResponseMiddleware(MiddlewareMixin):
         response.data = {"msg": msg, "errors": detail, "code": code, "data": data}
         response.content = response.rendered_content
         return response
-
-
-class IpBlackListMiddleware(MiddlewareMixin):
-    """
-    IP黑名单校验中间件
-    """
-
-    def process_request(self, request):
-        if request.path in {"/health", "/health/live", "/health/ready"}:
-            return None
-        request_ip = get_request_ip(request)
-        from django.conf import settings
-        from django.core.cache import cache
-
-        redis_host = getattr(settings, "REDIS_HOST", None)
-        redis_port = getattr(settings, "REDIS_PORT", None)
-
-        if redis_host and redis_port:
-            try:
-                conn = get_redis_connection("user_info")
-                blocked = conn.sismember("ip_black_list", request_ip)
-            except RedisError:
-                return JsonResponse({"code": 503, "msg": "访问保护暂不可用，请稍后重试", "data": {}}, status=503)
-            if blocked:
-                return HttpResponse(
-                    _("IP已被拉入黑名单, 请联系管理员"), status=status.HTTP_400_BAD_REQUEST
-                )
-        else:
-            if cache.get(f"ip_black_list:{request_ip}"):
-                return HttpResponse(
-                    _("IP已被拉入黑名单, 请联系管理员"), status=status.HTTP_400_BAD_REQUEST
-                )

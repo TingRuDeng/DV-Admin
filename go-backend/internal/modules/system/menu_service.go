@@ -362,17 +362,3 @@ func buildMenuOptions(menus []MenuOut, parentID *int32) []MenuOption {
 	}
 	return options
 }
-
-func (s *Service) ListMenuPerms(ctx context.Context) ([]string, error) {
-	rows, err := s.queries.ListMenuPerms(ctx)
-	if err != nil {
-		return nil, err
-	}
-	perms := make([]string, 0, len(rows))
-	for _, row := range rows {
-		if row != nil && *row != "" {
-			perms = append(perms, *row)
-		}
-	}
-	return perms, nil
-}

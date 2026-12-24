@@ -15,13 +15,6 @@ EXCLUDED_PATHS = {
     "/health/live",
     "/health/ready",
     "/health/detailed",
-    "/api/swagger",
-    "/api/redoc",
-    "/api/openapi.json",
-    "/api/v1/swagger",
-    "/api/v1/swagger{}",
-    "/api/v1/redoc",
-    "/docs/oauth2-redirect",
 }
 
 
@@ -92,7 +85,7 @@ SUPPLEMENTAL_ROUTES = (
         for action in ("logout",)
     ),
     RouteRegistration(
-        "PATCH", "/api/v1/system/users/{id}", BOTH, "compat", "legacy partial update"
+        "PATCH", "/api/v1/system/users/{id}", DJANGO, "compat", "legacy partial update"
     ),
     RouteRegistration(
         "POST",
@@ -103,9 +96,6 @@ SUPPLEMENTAL_ROUTES = (
     ),
     RouteRegistration(
         "DELETE", "/api/v1/system/menus", DJANGO, "compat", "legacy JSON batch delete"
-    ),
-    RouteRegistration(
-        "GET", "/api/v1/oauth/home", DJANGO, "backend_only", "legacy dashboard data"
     ),
     RouteRegistration(
         "GET",
@@ -125,23 +115,6 @@ SUPPLEMENTAL_ROUTES = (
         for resource in ("departments", "menus", "roles")
     ),
     RouteRegistration(
-        "PATCH",
-        "/api/v1/system/users/{id}/password/reset",
-        DJANGO,
-        "compat",
-        "legacy reset method",
-    ),
-    *(
-        RouteRegistration(
-            "PUT",
-            f"/api/v1/information/{action}",
-            DJANGO,
-            "compat",
-            "legacy profile alias",
-        )
-        for action in ("change-information", "change-password")
-    ),
-    RouteRegistration(
         "GET", "/api/v1/oauth/captcha", GO, "backend_only", "captcha challenge"
     ),
     RouteRegistration(
@@ -150,34 +123,6 @@ SUPPLEMENTAL_ROUTES = (
         GO,
         "backend_only",
         "Go-only SSE notification stream",
-    ),
-    RouteRegistration(
-        "GET",
-        "/api/v1/system/departments/options",
-        GO,
-        "backend_only",
-        "department selector",
-    ),
-    RouteRegistration(
-        "GET",
-        "/api/v1/system/menus/perms",
-        GO,
-        "backend_only",
-        "permission-code enumeration",
-    ),
-    RouteRegistration(
-        "GET",
-        "/api/v1/system/roles/{id}/menus",
-        GO,
-        "compat",
-        "legacy menu lookup",
-    ),
-    RouteRegistration(
-        "POST",
-        "/api/v1/system/users/{id}/password/reset",
-        GO,
-        "compat",
-        "legacy reset method",
     ),
 )
 

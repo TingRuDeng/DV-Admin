@@ -26,7 +26,6 @@ import (
 	jose "github.com/go-jose/go-jose/v4"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
-	"golang.org/x/crypto/bcrypt"
 )
 
 const oidcTestClientSecret = "oidc-client-secret-for-tests-0123456789abcdef"
@@ -847,14 +846,14 @@ func TestPhase3BOIDCUnknownKidRefreshesJWKSOnce(t *testing.T) {
 func TestPhase3BOIDCAccountBindingProvisioningAndEmailMatch(t *testing.T) {
 	idp := newMockOIDCIdP(t)
 	env := newOIDCIntegrationEnvironment(t, idp, nil)
-	localHash, err := bcrypt.GenerateFromPassword([]byte("Local-passphrase-2026"), bcrypt.MinCost)
+	localHash, err := auth.HashPassword("Local-passphrase-2026")
 	if err != nil {
 		t.Fatalf("hash local password: %v", err)
 	}
 	if _, err := env.pool.Exec(context.Background(), `
 		INSERT INTO system_users (username, password, name, email, is_active)
 		VALUES ('alice', $1, 'LocalAlice', 'local@example.com', 1)
-	`, string(localHash)); err != nil {
+	`, localHash); err != nil {
 		t.Fatalf("insert local alice: %v", err)
 	}
 	tokens := decodeOIDCLoginSuccess(t, ssoLogin(t, env, idp, nil))
@@ -884,13 +883,16 @@ func TestPhase3BOIDCAccountBindingProvisioningAndEmailMatch(t *testing.T) {
 		requireErrorCode(t, response, http.StatusUnauthorized, httpapi.CodeError, "用户名或密码错误")
 	}
 
-	legacyHash, _ := bcrypt.GenerateFromPassword([]byte("Legacy-passphrase-2026"), bcrypt.MinCost)
+	legacyHash, err := auth.HashPassword("Legacy-passphrase-2026")
+	if err != nil {
+		t.Fatalf("hash legacy password: %v", err)
+	}
 	var legacyID int32
 	if err := env.pool.QueryRow(context.Background(), `
 		INSERT INTO system_users (username, password, name, email, is_active)
 		VALUES ('legacy', $1, '原姓名', 'old@example.com', 1)
 		RETURNING id
-	`, string(legacyHash)).Scan(&legacyID); err != nil {
+	`, legacyHash).Scan(&legacyID); err != nil {
 		t.Fatalf("insert legacy user: %v", err)
 	}
 	if _, err := env.pool.Exec(context.Background(), `

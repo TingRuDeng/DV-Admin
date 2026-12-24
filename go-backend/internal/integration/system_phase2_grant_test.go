@@ -310,6 +310,7 @@ func TestGrantBoundaryOverGrantWholeRollback(t *testing.T) {
 	}
 
 	// 默认危险角色：创建用户按默认角色也要经过边界检查，拒绝且无用户残留
+	execSQL(t, env.pool, `UPDATE system_roles SET is_default = 0`)
 	execSQL(t, env.pool, `UPDATE system_roles SET is_default = 1, status = 1 WHERE id = $1`, dangerRole)
 	createUserResp := env.request(t, http.MethodPost, "/api/v1/system/users/", actorToken, map[string]any{
 		"username": "overgrant_forbidden_user", "deptId": rootDept,

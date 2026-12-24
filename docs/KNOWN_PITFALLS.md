@@ -583,7 +583,7 @@ mix 布局在移动端打开导航抽屉，侧栏里没有任何菜单项，也�
 ### Django 视图没声明权限码时，超级管理员也会被拒绝
 
 **问题描述：**
-新增的 `APIView` 在本地测试一切正常，部署后所有人（包括超级管理员）都返回 403。`/oauth/home/` 曾因此对所有用户不可用。
+新增的 `APIView` 在本地测试一切正常，部署后所有人（包括超级管理员）都返回 403。
 
 **原因：**
 `RBACPermission` 在检查超级管理员之前，就对没有 `required_permissions` 的操作直接拒绝；而测试设置 `settings_test.py` 用的是 `AllowAny`，测试里完全看不出来。
@@ -593,7 +593,7 @@ mix 布局在移动端打开导航抽屉，侧栏里没有任何菜单项，也�
 
 **相关代码：**
 - `backend/drf_admin/utils/permissions.py`
-- `backend/drf_admin/apps/oauth/test_home.py`
+- `backend/drf_admin/utils/test_rbac_permission_contract.py`
 
 ---
 

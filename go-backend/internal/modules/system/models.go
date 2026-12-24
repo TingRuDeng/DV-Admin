@@ -59,11 +59,6 @@ type DeptTree struct {
 	Children []DeptTree `json:"children"`
 }
 
-type DeptOption struct {
-	Value int32  `json:"value"`
-	Label string `json:"label"`
-}
-
 type MenuOut struct {
 	ID         int32           `json:"id"`
 	Name       string          `json:"name"`
@@ -115,12 +110,6 @@ type RoleOut struct {
 type RoleOption struct {
 	ID    int32  `json:"id"`
 	Label string `json:"label"`
-}
-
-type RoleMenuItem struct {
-	ID   int32  `json:"id"`
-	Name string `json:"name"`
-	Type string `json:"type"`
 }
 
 type UserOut struct {

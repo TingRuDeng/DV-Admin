@@ -103,8 +103,8 @@ func seedWithinTransaction(ctx context.Context, tx pgx.Tx) error {
 		permissionIDs[spec.key] = id
 	}
 
-	adminPermissions := []string{"system", "user", "role", "menu", "dept", "notice", "log", "doc", "doc-internal"}
-	visitorPermissions := []string{"doc", "doc-internal"}
+	adminPermissions := []string{"system", "user", "role", "menu", "dept", "notice", "log"}
+	visitorPermissions := []string{}
 	for _, key := range adminPermissions {
 		if err := ensureRolePermission(ctx, tx, adminRoleID, permissionIDs[key]); err != nil {
 			return err
@@ -379,19 +379,6 @@ func seedPermissions() []seedPermission {
 			routeName: routeName("Log"), routePath: routePath("log"),
 			component: component("system/log/index"), sort: 6, visible: 1,
 			icon: icon("scroll-text"), keepAlive: keepAlive(true),
-		},
-		{
-			key: "doc", name: "平台文档", typ: "CATALOG",
-			routeName: routeName("Doc"), routePath: routePath("/doc"),
-			component: component("Layout"), sort: 90, visible: 1,
-			icon: icon("file-text"), redirect: redirect("/doc/internal-doc"),
-			alwaysShow: alwaysShow(true),
-		},
-		{
-			key: "doc-internal", parentKey: "doc", name: "平台文档(内嵌)", typ: "MENU",
-			routeName: routeName("DocInternal"), routePath: routePath("internal-doc"),
-			component: component("doc/internal-doc"), sort: 1, visible: 1,
-			icon: icon("file-text"), keepAlive: keepAlive(true),
 		},
 	}
 }
