@@ -1,11 +1,21 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia } from "pinia";
-import { defineComponent, nextTick, shallowRef } from "vue";
+import { nextTick } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import zhCnLocale from "@/lang/package/zh-cn.json";
 import { defaultSettings } from "@/settings";
 import LoginPage from "../index.vue";
+
+vi.mock("../components/Login.vue", async () => {
+  const { defineComponent } = await import("vue");
+  return {
+    default: defineComponent({
+      name: "LoginFormStub",
+      template: '<div class="login-form-stub" />',
+    }),
+  };
+});
 
 type TranslationNode = Record<string, unknown>;
 
@@ -21,23 +31,6 @@ function translate(key: string) {
   return typeof value === "string" ? value : key;
 }
 
-function createFormStub(name: string, next: string) {
-  return defineComponent({
-    name,
-    props: { modelValue: { type: String, default: "" } },
-    emits: ["update:modelValue"],
-    template: `<button type="button" class="${name}" @click="$emit('update:modelValue', '${next}')">
-      ${name}
-    </button>`,
-  });
-}
-
-const formStubs = [
-  createFormStub("login-form-stub", "register"),
-  createFormStub("register-form-stub", "resetPwd"),
-  createFormStub("reset-form-stub", "login"),
-];
-
 const portalStubs = {
   CommonWrapper: { template: "<div><slot /></div>" },
   DarkModeSwitch: true,
@@ -46,19 +39,10 @@ const portalStubs = {
 };
 
 describe("登录页单栏卡片布局", () => {
-  let asyncComponentIndex = 0;
-
   beforeEach(() => {
-    asyncComponentIndex = 0;
     window.localStorage.clear();
     window.sessionStorage.clear();
     vi.stubGlobal("useI18n", () => ({ t: translate }));
-    vi.stubGlobal("shallowRef", shallowRef);
-    vi.stubGlobal("defineAsyncComponent", () => {
-      const component = formStubs[asyncComponentIndex % formStubs.length];
-      asyncComponentIndex += 1;
-      return component;
-    });
   });
 
   afterEach(() => {
@@ -97,24 +81,16 @@ describe("登录页单栏卡片布局", () => {
     expect(main.find(".ff-login-page__slab .login-form-stub").exists()).toBe(true);
   });
 
-  it("switches the authentication form inside the single card", async () => {
+  it("renders the login form directly without register or password reset switches", async () => {
     const wrapper = mount(LoginPage, {
       global: { plugins: [createPinia()], stubs: portalStubs },
     });
     await flushPromises();
     await nextTick();
 
-    await wrapper.find(".ff-login-page__slab .login-form-stub").trigger("click");
-    await nextTick();
-    expect(wrapper.find(".ff-login-page__slab .register-form-stub").exists()).toBe(true);
-    expect(wrapper.find(".ff-login-page__slab .login-form-stub").exists()).toBe(false);
-
-    await wrapper.find(".ff-login-page__slab .register-form-stub").trigger("click");
-    await nextTick();
-    expect(wrapper.find(".ff-login-page__slab .reset-form-stub").exists()).toBe(true);
-
-    await wrapper.find(".ff-login-page__slab .reset-form-stub").trigger("click");
-    await nextTick();
+    expect(wrapper.findAll(".ff-login-page__slab .login-form-stub")).toHaveLength(1);
+    expect(wrapper.find(".register-form-stub").exists()).toBe(false);
+    expect(wrapper.find(".reset-form-stub").exists()).toBe(false);
     expect(wrapper.find(".ff-login-page__slab .login-form-stub").exists()).toBe(true);
   });
 });

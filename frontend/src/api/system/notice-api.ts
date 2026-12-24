@@ -36,13 +36,6 @@ const NoticeAPI = {
       data: batchDeleteRequest(ids),
     });
   },
-  /** 兼容旧版逗号分隔路径，新的页面请求统一使用 JSON body。 */
-  deleteByLegacyPath(ids: string) {
-    return request<unknown, BatchDeleteResult>({
-      url: `${NOTICE_BASE_URL}/${ids}`,
-      method: "delete",
-    });
-  },
   /** 重试单个或多个可重试的通知删除失败项。 */
   retryBatchDelete(ids: readonly BatchDeleteObjectId[]) {
     return request<unknown, BatchDeleteResult>({

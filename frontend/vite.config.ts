@@ -5,8 +5,6 @@ import AutoImport from "unplugin-auto-import/vite";
 import Components from "unplugin-vue-components/vite";
 import { ElementPlusResolver } from "unplugin-vue-components/resolvers";
 
-import { mockDevServerPlugin } from "vite-plugin-mock-dev-server";
-
 import UnoCSS from "unocss/vite";
 import { resolve } from "path";
 import packageJson from "./package.json" with { type: "json" };
@@ -58,7 +56,6 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
     server,
     plugins: [
       vue(),
-      ...(env.VITE_MOCK_DEV_SERVER === "true" ? [mockDevServerPlugin()] : []),
       UnoCSS(),
       // API 自动导入
       AutoImport({
@@ -101,13 +98,8 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "axios",
         "@vueuse/core",
         "path-to-regexp",
-        "echarts/core",
-        "echarts/renderers",
-        "echarts/charts",
-        "echarts/components",
         "vue-i18n",
         "nprogress",
-        "sortablejs",
         "qs",
         "path-browserify",
         "@stomp/stompjs",
@@ -121,15 +113,12 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "element-plus/es/components/avatar/style/index",
         "element-plus/es/components/backtop/style/index",
         "element-plus/es/components/badge/style/index",
-        "element-plus/es/components/base/style/index",
         "element-plus/es/components/breadcrumb-item/style/index",
         "element-plus/es/components/breadcrumb/style/index",
         "element-plus/es/components/button/style/index",
         "element-plus/es/components/card/style/index",
-        "element-plus/es/components/cascader/style/index",
         "element-plus/es/components/checkbox-group/style/index",
         "element-plus/es/components/checkbox/style/index",
-        "element-plus/es/components/col/style/index",
         "element-plus/es/components/color-picker/style/index",
         "element-plus/es/components/config-provider/style/index",
         "element-plus/es/components/date-picker/style/index",
@@ -148,7 +137,6 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "element-plus/es/components/image-viewer/style/index",
         "element-plus/es/components/image/style/index",
         "element-plus/es/components/input-number/style/index",
-        "element-plus/es/components/input-tag/style/index",
         "element-plus/es/components/input/style/index",
         "element-plus/es/components/link/style/index",
         "element-plus/es/components/loading/style/index",
@@ -161,16 +149,10 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "element-plus/es/components/pagination/style/index",
         "element-plus/es/components/popover/style/index",
         "element-plus/es/components/progress/style/index",
-        "element-plus/es/components/radio-button/style/index",
         "element-plus/es/components/radio-group/style/index",
         "element-plus/es/components/radio/style/index",
-        "element-plus/es/components/row/style/index",
         "element-plus/es/components/scrollbar/style/index",
         "element-plus/es/components/select/style/index",
-        "element-plus/es/components/skeleton-item/style/index",
-        "element-plus/es/components/skeleton/style/index",
-        "element-plus/es/components/step/style/index",
-        "element-plus/es/components/steps/style/index",
         "element-plus/es/components/sub-menu/style/index",
         "element-plus/es/components/switch/style/index",
         "element-plus/es/components/tab-pane/style/index",
@@ -179,17 +161,11 @@ export default defineConfig(({ mode }: ConfigEnv): UserConfig => {
         "element-plus/es/components/tabs/style/index",
         "element-plus/es/components/tag/style/index",
         "element-plus/es/components/text/style/index",
-        "element-plus/es/components/time-picker/style/index",
-        "element-plus/es/components/time-select/style/index",
-        "element-plus/es/components/timeline-item/style/index",
-        "element-plus/es/components/timeline/style/index",
         "element-plus/es/components/tooltip/style/index",
         "element-plus/es/components/tree-select/style/index",
         "element-plus/es/components/tree/style/index",
         "element-plus/es/components/upload/style/index",
         "element-plus/es/components/watermark/style/index",
-        "element-plus/es/components/checkbox-button/style/index",
-        "element-plus/es/components/space/style/index",
       ],
     },
     // 构建配置

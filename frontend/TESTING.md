@@ -6,8 +6,8 @@
 - `vitest.config.ts` 收集 `src/**/*.{test,spec}.{js,ts}`，仅排除依赖、构建产物和 E2E；不排除 store 或 router。
 - `vitest.setup.ts` 提供自动导入函数与 `__APP_INFO__` 测试环境。路由交互测试需要按用例提供真实 router 或明确的 mock。
 - 浏览器测试使用 Playwright Chromium。计算样式、抽屉位置、遮罩命中和键盘焦点必须在真实浏览器中验证，源码字符串断言不能替代这些验收。
-- 常规 E2E 使用 `page.route` 拦截 API；开发 Mock 使用 `vite-plugin-mock-dev-server`。项目不再使用 MSW 或其 Service Worker。
-- Vitest 与应用构建共用 Vite 8。Mock 插件需要显式的 `esbuild` 开发依赖，不能依赖旧 Vite 的传递依赖。
+- 常规 E2E 使用 `page.route` 拦截 API；项目不再使用 MSW、其 Service Worker 或开发 Mock 插件。
+- Vitest 与应用构建共用 Vite 8。
 
 ## 环境准备
 

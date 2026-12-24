@@ -533,7 +533,8 @@ test.describe("现代化壳层 smoke", () => {
 
     await mixToggle.click();
     await expect(mixOverlay).toBeVisible();
-    await mixOverlay.click();
+    // 390px 移动端视口下，208px 侧栏覆盖了全屏遮罩中心（x=195px），需点击侧栏右侧可见遮罩区
+    await mixOverlay.click({ position: { x: 320, y: 400 } });
     await expect(mixSidebar).toHaveAttribute("aria-hidden", "true");
     await expect.poll(async () => (await mixSidebar.boundingBox())?.x ?? 0).toBeLessThan(0);
 

@@ -34,7 +34,7 @@ Object.defineProperty(testGlobal, "__APP_INFO__", {
   value: {
     buildTimestamp: 0,
     pkg: {
-      name: "vue3-element-admin",
+      name: "dv-admin",
       version: "0.0.0-test",
     },
   },

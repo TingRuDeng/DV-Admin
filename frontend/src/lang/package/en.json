@@ -18,41 +18,24 @@
     "captchaCode": "Verify Code",
     "capsLock": "Caps Lock is On",
     "rememberMe": "Remember Me",
-    "forgetPassword": "Forget Password?",
     "message": {
       "username": {
         "required": "Please enter Username"
       },
       "password": {
-        "required": "Please enter Password",
-        "min": "The password can not be less than 6 digits",
-        "confirm": "Please confirm the password again",
-        "inconformity": "The two password entries are inconsistent"
+        "required": "Please enter Password"
       },
       "captchaCode": {
         "required": "Please enter Verify Code"
       }
     },
-    "otherLoginMethods": "Other",
     "oidcProvider": "Enterprise account",
     "oidcBack": "Back to sign in",
     "oidcPending": "Completing single sign-on",
-    "resetPassword": "Reset password",
-    "thinkOfPasswd": "Remember your password?",
-    "register": "Register account",
-    "agree": "I have read and agree to the",
-    "userAgreement": "User Agreement",
-    "haveAccount": "Already have an account?",
-    "noAccount": "Don't have an account?",
-    "quickFill": "Quick fill",
-    "reg": "Register",
     "oidcDisabledTip": "Enterprise login is not enabled — contact your administrator to configure OIDC"
   },
   "navbar": {
-    "dashboard": "Dashboard",
     "logout": "Logout",
-    "document": "Document",
-    "gitee": "Gitee",
     "profile": "User Profile",
     "search": "Search menu",
     "searchHistory": "Search history",
@@ -90,16 +73,9 @@
     "resetConfig": "Reset Default",
     "copySuccess": "Configuration copied to clipboard",
     "resetSuccess": "Reset to default configuration",
-    "copyDescription": "Copy config will generate current settings code, reset will restore all settings to default",
-    "confirmReset": "Are you sure to reset all settings to default? This operation cannot be undone.",
-    "applyToFile": "Apply to File",
-    "onlyCopy": "Only Copy",
     "leftLayout": "Left Mode",
     "topLayout": "Top Mode",
     "mixLayout": "Mix Mode",
-    "configManagement": "Config Management",
-    "copyConfigDescription": "Generate current settings code and copy to clipboard, then overwrite src/settings.ts file",
-    "resetConfigDescription": "Restore all settings to system default values",
     "sidebarPeek": "Expand on hover when collapsed",
     "doubleLayout": "Double column"
   },

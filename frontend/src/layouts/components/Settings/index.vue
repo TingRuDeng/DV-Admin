@@ -109,7 +109,7 @@ const generateSettingsCode = (): string => {
     language: "LanguageEnum.ZH_CN",
     themeColor: `"${settingsStore.themeColor}"`,
     showWatermark: settingsStore.showWatermark,
-    watermarkContent: "pkg.name",
+    watermarkContent: 'import.meta.env.VITE_APP_TITLE || "DV-Admin"',
     sidebarColorScheme: `SidebarColor.${settingsStore.sidebarColorScheme.toUpperCase().replace("-", "_")}`,
   };
 

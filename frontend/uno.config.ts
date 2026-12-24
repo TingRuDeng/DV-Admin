@@ -2,10 +2,7 @@
 import {
   defineConfig,
   presetAttributify,
-  presetIcons,
-  presetTypography,
   presetUno,
-  presetWebFonts,
   transformerDirectives,
   transformerVariantGroup,
 } from "unocss";
@@ -33,23 +30,6 @@ export default defineConfig({
       ])
     ),
   },
-  presets: [
-    presetUno(),
-    presetAttributify(),
-    presetIcons({
-      // 额外属性
-      extraProperties: {
-        display: "inline-block",
-        width: "1em",
-        height: "1em",
-      },
-    }),
-    presetTypography(),
-    presetWebFonts({
-      fonts: {
-        // ...
-      },
-    }),
-  ],
+  presets: [presetUno(), presetAttributify()],
   transformers: [transformerDirectives(), transformerVariantGroup()],
 });

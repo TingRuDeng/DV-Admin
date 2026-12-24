@@ -32,7 +32,7 @@ export const defaultSettings: AppSettings = {
   // 是否显示水印
   showWatermark: false,
   // 水印内容
-  watermarkContent: pkg.name,
+  watermarkContent: import.meta.env.VITE_APP_TITLE || "DV-Admin",
   // 侧边栏配色方案
   sidebarColorScheme: SidebarColor.MINIMAL_WHITE,
   // 是否启用验证码 - 从环境变量读取，默认值为true

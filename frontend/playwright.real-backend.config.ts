@@ -13,7 +13,6 @@ process.env.VITE_APP_STATIC_URL = backendUrl;
 process.env.VITE_APP_PORT = String(appPort);
 process.env.VITE_LOGIN_DEFAULT_USERNAME = "";
 process.env.VITE_LOGIN_DEFAULT_PASSWORD = "";
-process.env.VITE_MOCK_DEV_SERVER = "false";
 
 export default defineConfig({
   testDir: "./e2e",
