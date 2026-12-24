@@ -94,8 +94,11 @@ class DependencyAuditTests(unittest.TestCase):
         self.assertIn("version: 11.21.0", workflow)
         self.assertIn("node-version: 24.20.0", workflow)
         self.assertEqual(workspace_overrides, lock_overrides)
-        for dependency in ('"@parcel/watcher"', "es5-ext", "esbuild", "vue-demi"):
+        for dependency in ('"@parcel/watcher"', "es5-ext", "vue-demi"):
             self.assertIn(f"  {dependency}: true", workspace)
+        self.assertNotIn("esbuild", workspace)
+        self.assertNotIn("esbuild", package_json.get("dependencies", {}))
+        self.assertNotIn("esbuild", package_json.get("devDependencies", {}))
         self.assertNotIn("  msw: true", workspace)
         self.assertNotIn("msw", package_json.get("dependencies", {}))
         self.assertNotIn("msw", package_json.get("devDependencies", {}))
