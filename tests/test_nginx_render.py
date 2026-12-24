@@ -90,6 +90,7 @@ class NginxRenderTests(unittest.TestCase):
         self.assertIn("proxy_http_version 1.1;", sse_block)
         self.assertIn("proxy_buffering off;", sse_block)
         self.assertIn("proxy_cache off;", sse_block)
+        self.assertIn("gzip off;", sse_block)
         self.assertIn("proxy_read_timeout 86400;", sse_block)
         self.assertIn("proxy_send_timeout 86400;", sse_block)
         self.assertIn("add_header X-Accel-Buffering no;", sse_block)
@@ -97,6 +98,29 @@ class NginxRenderTests(unittest.TestCase):
         self.assertIn("proxy_set_header X-Real-IP $remote_addr;", sse_block)
         self.assertIn("proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;", sse_block)
         self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", sse_block)
+
+    def test_gzip_compresses_static_assets_but_not_event_stream(self):
+        result = render("10.0.0.0/8")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rendered = result.stdout
+        self.assertIn("gzip on;", rendered)
+        self.assertIn("gzip_vary on;", rendered)
+        self.assertIn("gzip_comp_level 5;", rendered)
+        self.assertIn("gzip_min_length 1024;", rendered)
+        self.assertNotIn("gzip_proxied", rendered)
+        self.assertLess(rendered.index("gzip on;"), rendered.index("server {"))
+
+        gzip_types_block = rendered.split("gzip_types", 1)[1].split(";", 1)[0]
+        for mime_type in (
+            "text/css",
+            "application/javascript",
+            "text/javascript",
+            "application/json",
+            "image/svg+xml",
+        ):
+            self.assertIn(mime_type, gzip_types_block)
+        self.assertNotIn("text/event-stream", gzip_types_block)
 
     def test_entry_html_no_cache_and_missing_hashed_assets_return_404(self):
         result = render("10.0.0.0/8")

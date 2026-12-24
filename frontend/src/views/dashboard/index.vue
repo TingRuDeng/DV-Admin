@@ -4,6 +4,7 @@
       :name="displayName"
       :avatar="userStore.userInfo.avatar"
       :current-time="currentTime"
+      :date-text="dateText"
     />
 
     <section
@@ -94,7 +95,9 @@ defineOptions({
 const router = useRouter();
 const userStore = useUserStore();
 const { routes } = useLayoutMenu();
-const currentTime = useDateFormat(useNow(), "HH:mm");
+const now = useNow({ interval: 1000 });
+const currentTime = useDateFormat(now, "HH:mm");
+const dateText = useDateFormat(now, "YYYY-MM-DD");
 
 const displayName = computed(
   () => userStore.userInfo.name || userStore.userInfo.username || "Admin"

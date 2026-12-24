@@ -72,6 +72,9 @@ const stats = {
   topPaths: [],
 };
 
+const useNowMock = vi.fn();
+const useDateFormatMock = vi.fn();
+
 describe("dashboard permission gating", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -80,9 +83,31 @@ describe("dashboard permission gating", () => {
     vi.mocked(LogAPI.getVisitStats).mockResolvedValue(stats);
     vi.mocked(LogAPI.getPage).mockResolvedValue({ list: [], total: 0 });
     vi.mocked(NoticeAPI.getMyNoticePage).mockResolvedValue({ list: [], total: 0 });
-    (globalThis as Record<string, unknown>).useNow = () => new Date();
-    (globalThis as Record<string, unknown>).useDateFormat = () => ref("12:00");
+    useNowMock.mockImplementation(() => ref(new Date("2026-09-01T12:34:00")));
+    useDateFormatMock.mockImplementation((_source: unknown, format: string) =>
+      ref(format === "HH:mm" ? "12:34" : "2026-09-01")
+    );
+    (globalThis as Record<string, unknown>).useNow = useNowMock;
+    (globalThis as Record<string, unknown>).useDateFormat = useDateFormatMock;
     (globalThis as Record<string, unknown>).onMounted = (callback: () => void) => callback();
+  });
+
+  it("shares one 1s clock between dashboard and hero", async () => {
+    userInfo.roles = ["ROOT"];
+    userInfo.perms = [];
+
+    const wrapper = mount(Dashboard, {
+      global: {
+        plugins: [router],
+        stubs: { "el-button": ElButtonStub, "el-tag": ElTagStub },
+      },
+    });
+    await flushPromises();
+
+    expect(useNowMock).toHaveBeenCalledTimes(1);
+    expect(useNowMock).toHaveBeenCalledWith({ interval: 1000 });
+    expect(wrapper.find(".dashboard-hero__date").text()).toBe("2026-09-01");
+    expect(wrapper.find(".dashboard-hero__time").text()).toBe("12:34");
   });
 
   it("lets ROOT load real log stats and recent operations without explicit perms", async () => {

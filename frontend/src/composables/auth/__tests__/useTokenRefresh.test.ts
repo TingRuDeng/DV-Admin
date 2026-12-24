@@ -143,7 +143,7 @@ describe("useTokenRefresh", () => {
     expect(result).toBe("rejected:Token refresh failed");
   });
 
-  it("deduplicates concurrent refreshes and retries every queued request", async () => {
+  it("refreshes once when parallel requests both hit 401 and retries every queued request", async () => {
     let resolveRefresh: (() => void) | undefined;
     mocks.refreshToken.mockReturnValue(
       new Promise<void>((resolve) => {

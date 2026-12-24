@@ -9,7 +9,10 @@ import { normalizeRouteMeta } from "@/utils/route-meta";
 type DynamicRouteComponent = NonNullable<RouteRecordRaw["component"]>;
 type DynamicViewModules = Record<string, DynamicRouteComponent>;
 
-const modules = import.meta.glob("../../views/**/**.vue") as DynamicViewModules;
+const modules = import.meta.glob([
+  "../../views/**/*.vue",
+  "!../../views/**/components/**",
+]) as DynamicViewModules;
 const Layout = (() => import("../../layouts/index.vue")) as DynamicRouteComponent;
 
 /** 解析后端动态路由组件；缺失时抛错，避免错误菜单静默进入 404 页面。 */
