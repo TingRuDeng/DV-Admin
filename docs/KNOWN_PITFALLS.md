@@ -709,7 +709,6 @@ Element Plus 的 popper 默认 `role="tooltip"`，并把 `role`、`aria-label`�
 **降级行为：**
 - Django: 使用 `LocMemCache`
 - Go: 使用内存缓存
-- WebSocket: 使用 `InMemoryChannelLayer`
 
 ---
 

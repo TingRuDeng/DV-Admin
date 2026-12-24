@@ -29,8 +29,8 @@ vi.mock("@/router", async () => {
   return { default: router, constantRoutes };
 });
 
-vi.mock("@/plugins/websocket", () => ({
-  cleanupWebSocket: vi.fn(),
+vi.mock("@/plugins/realtime", () => ({
+  cleanupRealtimeConnections: vi.fn(),
 }));
 
 import router, { constantRoutes } from "@/router";

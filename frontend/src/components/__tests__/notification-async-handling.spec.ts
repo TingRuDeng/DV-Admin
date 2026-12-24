@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import NoticeAPI, { type NoticeDetailVO, type NoticePageVO } from "@/api/system/notice-api";
 import Notification from "@/components/Notification/index.vue";
-import { cleanupWebSocket, getWebSocketInstance } from "@/plugins/websocket";
+import { cleanupRealtimeConnections, getRealtimeConnection } from "@/plugins/realtime";
 import { AuthStorage } from "@/utils/auth";
 
 const mocks = vi.hoisted(() => ({
@@ -223,7 +223,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
   afterEach(() => {
     process.off("unhandledRejection", recordUnhandledRejection);
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
-    cleanupWebSocket();
+    cleanupRealtimeConnections();
     AuthStorage.clearAuth();
     vi.useRealTimers();
     vi.restoreAllMocks();
@@ -450,23 +450,23 @@ describe("Notification 异步错误与在途竞态处理", () => {
     expect(unhandledRejections).toEqual([]);
   });
 
-  it("卸载与 cleanupWebSocket 均中断 SSE 流并注销实例", async () => {
+  it("卸载与 cleanupRealtimeConnections 均中断 SSE 流并注销实例", async () => {
     const wrapper = mountNotification();
     await flushAsync();
     expect(streams).toHaveLength(1);
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(false);
-    expect(getWebSocketInstance("noticeStream")).toBeDefined();
+    expect(getRealtimeConnection("noticeStream")).toBeDefined();
 
     wrapper.unmount();
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
-    expect(getWebSocketInstance("noticeStream")).toBeUndefined();
+    expect(getRealtimeConnection("noticeStream")).toBeUndefined();
 
     mountNotification();
     await flushAsync();
     expect(streams).toHaveLength(2);
     expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(false);
 
-    cleanupWebSocket();
+    cleanupRealtimeConnections();
     expect(fetchMock.mock.calls[1][1].signal.aborted).toBe(true);
     expect(unhandledRejections).toEqual([]);
   });

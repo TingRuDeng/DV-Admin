@@ -102,16 +102,15 @@ DV-Admin 采用前后端分离架构，支持两种后端实现（Django 和 Go�
 │                        前端应用                              │
 │  Vue 3 + TypeScript + Element Plus + Vite 8                │
 │  端口: 9527                                                  │
-└─────────────────┬───────────────────────────┬───────────────┘
-                  │                           │
-                  │ HTTP/REST API             │ WebSocket
-                  ▼                           ▼
+└───────────────────────────┬─────────────────────────────────┘
+                            │ HTTP/REST API
+              ┌─────────────┴─────────────┐
+              ▼                           ▼
 ┌─────────────────────────────┐ ┌─────────────────────────────┐
-│   后端实现 A (Django)       │ │   后端实现 B (Go)      │
-│  Django 5.2 + DRF + JWT     │ │  Go 1.24 + pgx/sqlc     │
-│  Channels (WebSocket)       │ │  异步架构                    │
-│  端口: 8769                 │ │  端口: 8769                 │
-│  API 兼容层                 │ │  API 兼容层                 │
+│   后端实现 A (Django)       │ │   后端实现 B (Go)           │
+│  Django 5.2 + DRF + JWT     │ │  Go 1.24 + pgx/sqlc         │
+│  WSGI/Gunicorn              │ │  异步架构                    │
+│  端口: 8769 · API 兼容层    │ │  端口: 8769 · API 兼容层    │
 └─────────┬───────────────────┘ └─────────┬───────────────────┘
           │                               │
           ▼                               ▼
@@ -206,7 +205,7 @@ frontend/src/
 **已接受的前端演进决策：**
 
 - [ADR-0001](./ADR-0001-FRONTEND-MODERNIZATION.md) 已完成“保留 Vue 3 业务核心、分阶段升级工具链、限定壳层 PoC”的七阶段路线；当前源码和依赖为 Vite 8、Vue Router 5，壳层与用户管理、通知公告、个人中心验收成果继续保留。
-- 保留边界包括 Element Plus、Pinia、后端动态菜单、手写路由、RouteMeta、KeepAlive/cacheKey、字典、WebSocket、JWT 刷新和 Pro 组件协议。
+- 保留边界包括 Element Plus、Pinia、后端动态菜单、手写路由、RouteMeta、KeepAlive/cacheKey、字典、通知 SSE 实时流、JWT 刷新和 Pro 组件协议。
 - Pure Admin 仅作为 Layout、Menu、TagsView、AppMain、主题和页面框架的 Element Plus 壳层参考；Vben 仅作为工程组织与交互参考，不复制其业务架构。
 - Vite 已按“Vite 7 + `rolldown-vite` 验证 → Vite 8”两步迁移；Vue Router 5 也已在独立阶段升级，仍不引入文件路由。
 - 壳层只包裹业务核心：它可以改变布局和视觉交互，不能修改 Django/Go 菜单字段、组件路径、共享 API 契约、store 或 ProTable/ProForm 协议。
@@ -227,7 +226,6 @@ frontend/src/
 - djangorestframework-simplejwt (JWT 认证)
 - django-cors-headers (跨域)
 - django-filter (过滤)
-- channels (WebSocket)
 - django-redis (缓存)
 
 **目录结构：**
@@ -568,34 +566,7 @@ IdP ──302 /oidc/callback?code&state[&iss]──▶ 回调页先清掉地址�
 
 ---
 
-## WebSocket 支持
-
-### Django Channels 配置
-
-```python
-# settings.py
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {
-            'hosts': ['redis://localhost:6379/4'],
-        },
-    },
-}
-```
-
-### 前端 WebSocket 集成
-
-```typescript
-// composables/websocket/useStomp.ts
-// 使用 STOMP 协议连接 WebSocket
-
-// 功能：
-// - 在线用户统计
-// - 系统通知推送已由 Go SSE 流承担，通知组件不再订阅 STOMP
-```
-
-### 通知实时流（Go SSE）
+## 通知实时流（Go SSE）
 
 - Go 在 `internal/modules/system/notice_stream.go` 提供 `GET /api/v1/system/notices/stream`，以 `text/event-stream` 推送 `notice.published`、`notice.revoked` 与 `stream.closed/auth_invalid`；Django 不注册该路由（DRF 内容协商也可能返回 `406`），前端对 `404/405/406/501` 静默停用实时流。
 - 认证只接受 `Authorization: Bearer <accessToken>`，禁止 query token；心跳复核令牌，登出、改密、禁用或令牌失效后发送 `stream.closed` 并断开。每用户每实例最多 5 条连接，连接事件缓冲满时主动断开慢客户端。
@@ -619,7 +590,7 @@ CHANNEL_LAYERS = {
 ### 降级策略
 
 当 Redis 不可用时：
-- 非安全缓存可以使用进程内存后备；Django 未配置 Redis 时使用 `LocMemCache` 和 `InMemoryChannelLayer`
+- 非安全缓存可以使用进程内存后备；Django 未配置 Redis 时使用 `LocMemCache`
 - 登录限速没有内存后备；必须恢复 Redis 后再登录
 - Go 生产认证撤销状态不允许降级；不能把通用缓存的可用性策略用于安全状态
 - 两端生产 `/health/ready` 要求数据库和 Redis 正常，缺失或故障返回 HTTP 503；`/health/live` 不访问这些依赖
@@ -682,7 +653,7 @@ CHANNEL_LAYERS = {
 
 生产持久化使用 `deploy/compose.production.yml` 加且仅加一个 `compose.django.yml` / `compose.go.yml`。
 `postgres:16-alpine` 与 `redis:7-alpine` 只加入内部网络，不发布宿主机端口；API 也不直接暴露端口，只由前端 Nginx 同源接入。
-Nginx 镜像由 `deploy/frontend/Dockerfile` 多阶段构建：Node 24 构建 `frontend/dist`，Nginx 托管 SPA、`/api/`、`/ws/`、`/media/` 和健康探针。
+Nginx 镜像由 `deploy/frontend/Dockerfile` 多阶段构建：Node 24 构建 `frontend/dist`，Nginx 托管 SPA、`/api/`、`/media/` 和健康探针。
 Nginx 对入口 `/index.html` 返回 `Cache-Control: no-cache`；Vite 带 hash 的 `/js/`、`/css/`、`/fonts/`、`/img/` 产物长期 immutable 缓存，缺失时返回 404 而不是回退为 HTML 200。
 前端生产配置 `VITE_APP_BASE_API=''`，浏览器直接请求 `/api/v1/...`；Nginx `proxy_pass http://api:8000;` 不带末尾斜杠，保留完整 API 前缀。
 前端 Nginx 仅在 `TRUSTED_PROXY_CIDRS` 命中的上游代理网段采信 `X-Forwarded-Proto`，其他来源一律回退连接协议；后端仅在 `TRUSTED_PROXY_IPS` 命中的代理来源还原 `http/https`，否则 fail-closed。两端都按 `ALLOWED_HOSTS` 校验 Host，Go 使用严格 Host 中间件并在非法 Host 时返回 400，不依赖框架默认行为。
@@ -694,7 +665,7 @@ API 的 `/data/media` 为持久卷读写挂载，Nginx 同路径只读；Django 
 `deploy/runtime-versions.json` 登记 Python 3.11/uv 与 Go builder/runtime 镜像真实摘要；Go 运行层采用 distroless 静态镜像、无 shell，以 UID/GID 10001 运行。
 Django 的 `pyproject.toml`、`uv.lock`、README 和包数据参与 `uv sync --frozen --no-dev --no-editable`；Go 使用两阶段静态构建 `CGO_ENABLED=0` 二进制。
 Django 通过非覆盖初始化脚本放置 `${MEDIA_ROOT}/avatar/default.png`；Go 通过 `//go:embed` 在启动时调用 `EnsureDefaultAvatar` 原子写入，写入失败则 fail-closed 终止启动；迁移与种子导入只由独立 Compose 服务执行。
-Django 镜像提供现有 WSGI/Gunicorn 入口，不代表 Channels/WebSocket 的 ASGI 部署已验收。
+Django 镜像使用 WSGI/Gunicorn 入口。
 参考 [uv 官方 Docker 指南](https://docs.astral.sh/uv/guides/integration/docker/)。
 
 Django 生产迁移在临时 PostgreSQL 16 上以无 Redis 方式先执行 `migrate --env pro`，再由 `ops` profile 的一次性 `init-data` 服务执行 `bootstrap_seed --env pro`；该命令仅在空业务库或显式 `--force` 时导入 `backend/init_data.json`，并在 PostgreSQL 上重排自增序列。

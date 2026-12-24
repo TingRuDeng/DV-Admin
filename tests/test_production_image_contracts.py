@@ -17,14 +17,17 @@ def read_environment(path: Path) -> dict[str, str]:
 
 
 class ProductionImageContracts(unittest.TestCase):
-    def test_django_asgi_channels_entry_is_present_and_explicit(self):
-        routing = (ROOT / "backend/drf_admin/routing.py").read_text()
-        asgi = (ROOT / "backend/drf_admin/asgi.py").read_text()
+    def test_django_legacy_asgi_channels_stack_is_removed(self):
+        self.assertFalse((ROOT / "backend/drf_admin/routing.py").exists())
+        self.assertFalse((ROOT / "backend/drf_admin/asgi.py").exists())
         settings = (ROOT / "backend/drf_admin/settings.py").read_text()
-        self.assertIn('ASGI_APPLICATION = "drf_admin.routing.application"', settings)
-        self.assertIn('"http": django_asgi_app', routing)
-        self.assertIn('"websocket": AuthMiddlewareStack(URLRouter([]))', routing)
-        self.assertIn("from drf_admin.routing import application", asgi)
+        self.assertIn('WSGI_APPLICATION = "drf_admin.wsgi.application"', settings)
+        self.assertNotIn("ASGI_APPLICATION", settings)
+        self.assertNotIn("CHANNEL_LAYERS", settings)
+        self.assertNotIn('"channels"', settings)
+        pyproject = (ROOT / "backend/pyproject.toml").read_text()
+        self.assertNotIn("channels==", pyproject)
+        self.assertNotIn("channels-redis", pyproject)
 
     def test_django_gunicorn_concurrency_uses_configurable_bounded_defaults(self):
         """Django 生产镜像从配置模块读取有界并发，编排层允许环境变量覆盖。"""

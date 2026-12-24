@@ -74,7 +74,8 @@ class NginxRenderTests(unittest.TestCase):
         self.assertIn("location ^~ /media/ {", result.stdout)
         self.assertIn("alias /data/media/;", result.stdout)
         self.assertIn("try_files $uri $uri/ /index.html;", result.stdout)
-        self.assertIn("location /ws/ {", result.stdout)
+        self.assertNotIn("location /ws/", result.stdout)
+        self.assertNotIn("connection_upgrade", result.stdout)
 
     def test_notice_sse_location_precedes_api_and_disables_buffering(self):
         result = render("10.0.0.0/8")

@@ -48,7 +48,7 @@ ai_summary:
 - 当前实现是 Vue 3、TypeScript、Element Plus、Pinia、Vite 8 和 Vue Router 5；阶段 1-7 已完成，现代化路线已经收口。
 - 壳层 PoC 已在不改业务协议的前提下落地统一 shell token、三种布局、TagsView、AppMain 和移动端抽屉；用户管理、通知公告、个人中心已通过 Mock 与双真实后端代表页验收。
 - 阶段 7 选择停止批量壳层迁移并保留现状；剩余特殊页只在出现明确缺陷或产品需求时逐页处理，不自动延续本路线。
-- 现有后端动态菜单、手写路由、RouteMeta、KeepAlive/cacheKey、WebSocket、JWT 刷新和 Pro 组件协议属于业务核心，必须保留。
+- 现有后端动态菜单、手写路由、RouteMeta、KeepAlive/cacheKey、JWT 刷新、Pro 组件协议以及由 Go SSE 承载的站内通知实时推送属于业务核心，必须保留；前端不包含 STOMP/WebSocket 协议栈，Django 不包含 Channels 栈，不维护旧 WebSocket 协议。
 - `frontend/package.json`、`frontend/pnpm-lock.yaml` 与 `frontend/vite.config.ts` 当前未使用 `unplugin-vue-router`，本次不引入文件路由。
 - 具体阶段、状态和验收证据保留在已归档的 `docs/archive/FRONTEND_OPTIMIZATION_BACKLOG.md`，不再作为活跃跟踪入口。
 - 视觉系统的后续替换由 [ADR-0002](./ADR-0002-LIQUID-CHROME-VISUAL-SYSTEM.md) 记录；它只换 tokens、skins 和少量页面样式，仍受本 ADR 的兼容边界约束。
@@ -72,7 +72,7 @@ ai_summary:
 
 ## 背景
 
-当前前端已经具备稳定的 Vue 3 业务层、双后端共享契约、动态路由、三种布局模式、标签页缓存、字典同步、WebSocket 和 Pro 组件体系。主要演进诉求是改善构建工具链、工程组织和管理后台壳层体验，而不是重新定义业务协议。
+当前前端已经具备稳定的 Vue 3 业务层、双后端共享契约、动态路由、三种布局模式、标签页缓存、字典同步、由 Go SSE 承载的通知实时推送和 Pro 组件体系；前端不包含 STOMP/WebSocket 协议栈，不维护旧 WebSocket 协议。主要演进诉求是改善构建工具链、工程组织和管理后台壳层体验，而不是重新定义业务协议。
 
 Vite 8 已稳定发布，并将生产构建、依赖优化和 JavaScript 转换统一到 Rolldown/Oxc 体系。Vite 官方对较复杂项目建议先在 Vite 7 上使用 `rolldown-vite` 隔离打包器差异，再升级 Vite 8。Vue Router 5 是过渡版本；对于未使用 `unplugin-vue-router` 的 Vue Router 4 项目，官方说明无需业务路由改写。
 
@@ -95,7 +95,7 @@ Vite 8 已稳定发布，并将生产构建、依赖优化和 JavaScript 转换�
 - 后端动态菜单与当前手写路由体系
 - RouteMeta、路由权限、KeepAlive、cacheKey 与 TagsView 行为
 - left、top、mix 三种布局模式
-- JWT 双 token 刷新、Pinia store 和 WebSocket/STOMP
+- JWT 双 token 刷新、Pinia store 和由 Go SSE 承载的通知实时流（不包含 STOMP/WebSocket 协议栈）
 - `ProSearch`、`ProTable`、`ProFormDrawer` 等 Pro 组件协议
 - Django/Go 共享 API、字段与组件路径契约
 
@@ -148,7 +148,7 @@ Vue Router 5 已在 Vite 8 稳定后通过独立阶段升级，继续使用后�
 以下任一变化都不属于本 ADR 已授权的现代化实现范围：
 
 - 修改 Django/Go 菜单字段、前端组件路径或共享 API 契约。
-- 重写 JWT 刷新、Pinia store、WebSocket 或 ProTable/ProForm 协议。
+- 重写 JWT 刷新、Pinia store、通知 SSE 实时流或 ProTable/ProForm 协议。
 - 以文件路由替换当前后端动态菜单和手写路由生成流程。
 - 取消 RouteMeta、KeepAlive/cacheKey 或 left/top/mix 三种布局模式。
 - 删除现有插件、测试或行为门禁以规避兼容问题。
@@ -169,7 +169,7 @@ Vue Router 5 已在 Vite 8 稳定后通过独立阶段升级，继续使用后�
 出现以下任一条件时，当前阶段停止并重新评审，不自动进入下一阶段：
 
 - 需要修改 Django/Go 菜单字段、组件路径或共享 API 契约。
-- 需要重写 JWT 刷新、Pinia store、WebSocket 或 ProTable/ProForm 协议。
+- 需要重写 JWT 刷新、Pinia store、通知 SSE 实时流或 ProTable/ProForm 协议。
 - 动态路由、RouteMeta、KeepAlive/cacheKey 或三种布局模式出现回归。
 - 任一后端真实 Playwright smoke 失败。
 - 现有可访问性或性能预算失败。

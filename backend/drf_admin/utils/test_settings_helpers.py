@@ -9,7 +9,6 @@ from drf_admin.settings_helpers import (
     LOG_FILE_MAX_BYTES,
     build_base_api,
     build_caches,
-    build_channel_layers,
     build_logging_config,
     build_redis_auth_segment,
     build_rest_framework_config,
@@ -123,28 +122,6 @@ def test_build_caches_uses_distinct_redis_databases():
     assert caches["session"]["LOCATION"] == "redis://:secret@localhost:6379/1"
     assert caches["user_info"]["LOCATION"] == "redis://:secret@localhost:6379/2"
     assert caches["online_user"]["LOCATION"] == "redis://:secret@localhost:6379/3"
-
-
-def test_build_channel_layers_uses_memory_layer_when_redis_missing():
-    """缺少 Redis 配置时，Channels 继续使用内存层。"""
-    channel_layers = build_channel_layers("", None, "", "secret-key")
-
-    assert (
-        channel_layers["default"]["BACKEND"] == "channels.layers.InMemoryChannelLayer"
-    )
-    assert channel_layers["default"]["CONFIG"] == {"capacity": 1500, "expiry": 10}
-
-
-def test_build_channel_layers_uses_redis_database_four():
-    """Channels 使用独立 Redis db 4，并继续配置对称加密密钥。"""
-    channel_layers = build_channel_layers("localhost", 6379, ":secret@", "secret-key")
-
-    config = channel_layers["default"]["CONFIG"]
-    assert channel_layers["default"]["BACKEND"] == "channels_redis.core.RedisChannelLayer"
-    assert config["hosts"] == ["redis://:secret@localhost:6379/4"]
-    assert config["symmetric_encryption_keys"] == ["secret-key"]
-    assert config["capacity"] == 1500
-    assert config["expiry"] == 10
 
 
 def test_build_logging_config_keeps_rotating_file_handlers(tmp_path: Path):
@@ -273,12 +250,11 @@ def test_resolve_db_conn_max_age_rejects_negative_override():
         resolve_db_conn_max_age("django.db.backends.postgresql", -1)
 
 
-def test_validate_production_backends_accepts_redis_backends():
-    """Redis 缓存与 Channel Layer 允许在生产环境生效。"""
+def test_validate_production_backends_accepts_redis_cache():
+    """Redis 缓存允许在生产环境生效。"""
     caches = build_caches("redis", 6379, "")
-    channel_layers = build_channel_layers("redis", 6379, "", "secret")
 
-    validate_production_backends(caches, channel_layers)
+    validate_production_backends(caches)
 
 
 def test_validate_production_backends_rejects_local_cache():
@@ -286,18 +262,6 @@ def test_validate_production_backends_rejects_local_cache():
     caches = {
         "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}
     }
-    channel_layers = {
-        "default": {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {}}
-    }
 
     with pytest.raises(ImproperlyConfigured, match="LocMemCache"):
-        validate_production_backends(caches, channel_layers)
-
-
-def test_validate_production_backends_rejects_in_memory_channel_layer():
-    """生产环境不能静默使用 InMemoryChannelLayer。"""
-    caches = build_caches("redis", 6379, "")
-    channel_layers = build_channel_layers("", None, "", "secret")
-
-    with pytest.raises(ImproperlyConfigured, match="InMemoryChannelLayer"):
-        validate_production_backends(caches, channel_layers)
+        validate_production_backends(caches)

@@ -6,7 +6,6 @@ import router, { setupRouter } from "@/router";
 import { setupStore } from "@/store";
 import { setupClientDiagnostics } from "@/utils/client-diagnostics";
 import { setupPermission } from "./permission";
-import { setupWebSocket } from "./websocket";
 
 export default {
   install(app: App<Element>) {
@@ -22,7 +21,5 @@ export default {
     setupI18n(app);
     // 路由守卫
     setupPermission();
-    // WebSocket服务
-    setupWebSocket();
   },
 };

@@ -4,7 +4,7 @@ Status: implemented
 
 ## Problem
 
-前端通知组件原先通过共享的 STOMP/WebSocket 订阅 `/user/queue/message` 接收通知，但 Django 生产镜像仍运行 WSGI，Channels/WebSocket 没有完成生产验收；Go 后端则需要在不引入 WebSocket/STOMP 协议栈的前提下提供可用的实时通知，并同时处理以下安全与一致性边界：
+前端通知组件通过 HTTP SSE 接收实时通知，不依赖 WebSocket/STOMP；Django 生产镜像运行 WSGI，不注册实时流路由；Go 后端在现有 HTTP/Redis/PostgreSQL 基础上提供实时通知，并同时处理以下安全与一致性边界：
 
 - 浏览器连接不能把访问令牌放进查询参数，令牌失效、登出、改密或禁用后长连接必须尽快断开。
 - 通知推送不能泄露正文、目标用户和发布人等后台敏感字段。
@@ -38,26 +38,26 @@ Go 后端新增仅 Go 注册的 `GET /api/v1/system/notices/stream` SSE 端点�
 - `frontend/src/composables/notice/useNoticeStream.ts` 使用 `fetch` 携带 Bearer 头与 `Accept: text/event-stream`，通过 `ReadableStream` 增量解析 SSE，处理分块拆行、CRLF/CR/LF、多行 `data` 并忽略注释行。
 - `404/405/406/501` 视为后端不支持实时流（Django DRF 详情路由内容协商可能返回 `406`），静默停止且不提示、不重连；`401` 或 `stream.closed/auth_invalid` 时比较建连令牌与 `AuthStorage.getAccessToken()`，令牌已更新则最多重建一次，否则终止。
 - 网络错误、意外断流和 `429` 采用指数退避，最多重试 3 次；重连成功调用快照刷新回调，重试耗尽再刷新一次快照并停止。
-- 通知组件按 ID 去重插入并只弹窗一次，撤回按 ID 移除；挂载快照与实时推送并发时按 ID 合并并保留推送新增，同时用 `listVersion` 防止已读操作被旧快照覆盖。组件卸载时停止流并注销实例，`cleanupWebSocket()` 可中断连接。
+- 通知组件按 ID 去重插入并只弹窗一次，撤回按 ID 移除；挂载快照与实时推送并发时按 ID 合并并保留推送新增，同时用 `listVersion` 防止已读操作被旧快照覆盖。组件卸载时停止流并注销实例，`cleanupRealtimeConnections()` 在登出或会话重置时中断连接。
 
 ### 契约与部署
 
 - `go-backend/openapi.yaml`、路由注册表和根契约脚本登记 `notices_stream` 能力键；Django 侧以 capability 声明该路由缺席，而不是伪造兼容端点。
-- `deploy/nginx/nginx.conf.template` 在 `location /api/` 之前增加精确 SSE location，关闭代理缓冲与缓存并放宽读取超时，避免事件被 Nginx 聚合或缓存。
+- `deploy/nginx/nginx.conf.template` 在 `location /api/` 之前提供精确 SSE location，关闭代理缓冲与缓存并放宽读取超时，避免事件被 Nginx 聚合或缓存；模板不包含 `/ws/` 代理或 WebSocket upgrade 映射。
 
 ## Verification
 
 - Go 单元测试覆盖 Bearer 认证、响应头、全体/定向隔离、最小载荷、幂等与回滚不触发、第 6 连接 `429`、慢客户端断开、心跳复核、hub 关闭、Redis 同 source 跳过与失败告警。
 - Go 双实例 PostgreSQL 16/Redis 集成测试覆盖跨实例发布/撤回、目标隔离、回滚无推送以及登出/改密/禁用后连接关闭。
-- 前端单测覆盖分块/多行解析、去重、撤回、快照并发合并、静默降级、令牌重建、指数退避、卸载和 `cleanupWebSocket()` 中断。
+- 前端单测覆盖分块/多行解析、去重、撤回、快照并发合并、静默降级、令牌重建、指数退避、卸载和 `cleanupRealtimeConnections()` 中断。
 
 ## Alternatives considered
 
 ### 继续使用 STOMP/WebSocket 推送通知
 
-最强论据：前端已有 STOMP 连接管理器和订阅封装，全双工协议也便于未来扩展客户端上行消息，在线用户统计和通知可以共用一套连接。
+最强论据：全双工 STOMP 连接便于未来扩展客户端上行消息，在线用户统计和通知可以共用一套连接。
 
-否决理由：通知场景是纯服务端到客户端的单向推送，引入 STOMP 需要维护 broker/订阅协议和 WebSocket 升级链路；Django 生产镜像仍是 WSGI，Channels 没有生产验收，而 Go 侧需要额外实现 STOMP 帧语义才能与前端兼容。保留历史 `useOnlineCount`/STOMP 路径不动，将通知拆为 HTTP SSE 可以复用现有鉴权与 Nginx 基础设施，并避免扩大 WebSocket 暴露面。
+否决理由：通知场景是纯服务端到客户端的单向推送，引入 STOMP 需要维护 broker/订阅协议和 WebSocket 升级链路；Django 生产镜像使用 WSGI，Channels/WebSocket 不在部署范围内，而 Go 侧需要额外实现 STOMP 帧语义才能与前端兼容。通知拆为 HTTP SSE 可以复用现有鉴权与 Nginx 基础设施，并避免扩大 WebSocket 暴露面；前端只保留随登出/会话重置断开的 SSE 实时流注册表，WebSocket/STOMP 与在线人数链路不在仓库中保留。
 
 ### 只通过 Redis 发布事件，不在本地先分发
 
@@ -75,7 +75,7 @@ Go 后端新增仅 Go 注册的 `GET /api/v1/system/notices/stream` SSE 端点�
 
 最强论据：前端无需区分后端，切换 Django 时也能实时收到通知。
 
-否决理由：Django 当前生产部署是 WSGI，新增长连接需要独立 ASGI/worker 验收、连接治理和跨进程分发方案，超出本次 Go 通知能力范围。前端把 `404/405/406/501` 作为明确的不支持信号静默降级，先保证双后端切换不报错，待 Django 具备生产 ASGI 条件后再评估对齐。
+否决理由：Django 当前生产部署是 WSGI，新增长连接需要独立 worker、连接治理和跨进程分发方案，超出本次 Go 通知能力范围。前端把 `404/405/406/501` 作为明确的不支持信号静默降级，先保证双后端切换不报错。
 
 ## Consequences
 
