@@ -58,7 +58,6 @@ const ProTableStub = defineComponent({
 
 const stubs = {
   BatchDeleteResultDialog: true,
-  ColumnSelector: true,
   DeptTree: true,
   ProTable: ProTableStub,
   UserFormDrawer: true,

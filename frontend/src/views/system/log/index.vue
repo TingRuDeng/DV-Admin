@@ -141,65 +141,34 @@
 
     <section class="ff-management-data">
       <ProTable ref="tableRef" title="操作日志" :request="requestTableData" :params="queryParams">
-        <template #actions>
-          <ColumnSelector
-            :all-columns="LOG_COLUMNS"
-            :visible-columns="visibleColumns"
-            @update:visible-columns="(v) => (visibleColumns = v)"
-            @reset="resetColumns"
-          />
-        </template>
-
-        <el-table-column
-          v-if="isVisible('createdAt')"
-          label="操作时间"
-          prop="createdAt"
-          width="168"
-        >
+        <el-table-column label="操作时间" prop="createdAt" width="168">
           <template #default="{ row }">
             <span class="ff-management-code ff-log-timestamp">
               {{ formatLogTimestamp(row.createdAt) }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column
-          v-if="isVisible('username')"
-          label="操作人"
-          width="120"
-          show-overflow-tooltip
-        >
+        <el-table-column label="操作人" width="120" show-overflow-tooltip>
           <template #default="{ row }">
             {{ row.name || row.username || "—" }}
           </template>
         </el-table-column>
-        <el-table-column v-if="isVisible('method')" label="请求方法" prop="method" width="84">
+        <el-table-column label="请求方法" prop="method" width="84">
           <template #default="{ row }">
             <span class="ff-management-code">{{ row.method || "—" }}</span>
           </template>
         </el-table-column>
-        <el-table-column
-          v-if="isVisible('objectType')"
-          label="对象类型"
-          prop="objectType"
-          width="150"
-          show-overflow-tooltip
-        >
+        <el-table-column label="对象类型" prop="objectType" width="150" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="ff-management-code">{{ row.objectType || "—" }}</span>
           </template>
         </el-table-column>
-        <el-table-column
-          v-if="isVisible('objectId')"
-          label="对象 ID"
-          prop="objectId"
-          width="150"
-          show-overflow-tooltip
-        >
+        <el-table-column label="对象 ID" prop="objectId" width="150" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="ff-management-code">{{ row.objectId || "—" }}</span>
           </template>
         </el-table-column>
-        <el-table-column v-if="isVisible('status')" label="执行状态" prop="status" width="88">
+        <el-table-column label="执行状态" prop="status" width="88">
           <template #default="{ row }">
             <el-tag
               :type="row.status === 1 ? 'success' : 'danger'"
@@ -211,47 +180,17 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column
-          v-if="isVisible('responseStatus')"
-          label="响应码"
-          prop="responseStatus"
-          width="80"
-          align="center"
-        />
-        <el-table-column
-          v-if="isVisible('operation')"
-          label="日志内容"
-          prop="operation"
-          min-width="220"
-          show-overflow-tooltip
-        >
+        <el-table-column label="响应码" prop="responseStatus" width="80" align="center" />
+        <el-table-column label="日志内容" prop="operation" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <span>{{ formatLogOperation(row) }}</span>
           </template>
         </el-table-column>
-        <el-table-column
-          v-if="isVisible('path')"
-          label="请求路径"
-          prop="path"
-          min-width="220"
-          show-overflow-tooltip
-        />
-        <el-table-column v-if="isVisible('ip')" label="IP 地址" prop="ip" width="124" />
-        <el-table-column v-if="isVisible('browser')" label="浏览器" prop="browser" width="150" />
-        <el-table-column
-          v-if="isVisible('os')"
-          label="终端系统"
-          prop="os"
-          width="200"
-          show-overflow-tooltip
-        />
-        <el-table-column
-          v-if="isVisible('executionTime')"
-          label="执行时间(ms)"
-          prop="executionTime"
-          width="118"
-          align="right"
-        >
+        <el-table-column label="请求路径" prop="path" min-width="220" show-overflow-tooltip />
+        <el-table-column label="IP 地址" prop="ip" width="124" />
+        <el-table-column label="浏览器" prop="browser" width="150" />
+        <el-table-column label="终端系统" prop="os" width="200" show-overflow-tooltip />
+        <el-table-column label="执行时间(ms)" prop="executionTime" width="118" align="right">
           <template #default="{ row }">
             <span class="ff-management-code">{{ row.executionTime ?? "—" }}</span>
           </template>
@@ -286,56 +225,12 @@ defineOptions({
 });
 
 import LogAPI, { LogPageQuery, LogPageVO } from "@/api/system/log-api";
-import ColumnSelector from "@/components/ColumnSelector/index.vue";
-import type { ColumnDef } from "@/components/ColumnSelector/index.vue";
 import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
-import { useColumnVisibility } from "@/composables/useColumnVisibility";
 import { createPageRequest } from "@/utils/pro-table-request";
 import { hasFilterValue } from "@/utils/filter-value";
 import LogDetailDialog from "./components/LogDetailDialog.vue";
 import { formatLogOperation, formatLogTimestamp } from "./log-detail-utils";
-
-const LOG_COLUMNS: ColumnDef[] = [
-  { key: "createdAt", label: "操作时间" },
-  { key: "username", label: "操作人" },
-  { key: "method", label: "请求方法" },
-  { key: "objectType", label: "对象类型" },
-  { key: "objectId", label: "对象 ID" },
-  { key: "status", label: "执行状态" },
-  { key: "responseStatus", label: "响应码" },
-  { key: "operation", label: "日志内容" },
-  { key: "path", label: "请求路径" },
-  { key: "ip", label: "IP 地址" },
-  { key: "browser", label: "浏览器" },
-  { key: "os", label: "终端系统" },
-  { key: "executionTime", label: "执行时间(ms)" },
-];
-
-const LOG_DEFAULT_VISIBLE_COLUMNS = [
-  "createdAt",
-  "username",
-  "method",
-  "operation",
-  "status",
-  "responseStatus",
-  "ip",
-  "executionTime",
-];
-
-const LOG_DEFAULT_HIDDEN_COLUMNS = LOG_COLUMNS.map((column) => column.key).filter(
-  (key) => !LOG_DEFAULT_VISIBLE_COLUMNS.includes(key)
-);
-
-const {
-  visibleColumns,
-  isVisible,
-  reset: resetColumns,
-} = useColumnVisibility(
-  "sys-log:columns",
-  LOG_COLUMNS.map((column) => column.key),
-  LOG_DEFAULT_HIDDEN_COLUMNS
-);
 
 const HTTP_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 

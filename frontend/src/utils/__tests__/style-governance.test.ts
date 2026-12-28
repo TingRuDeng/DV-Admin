@@ -90,19 +90,11 @@ describe("style governance entrypoint", () => {
     expect(css).not.toContain(".ff-office-assets-filter__prefix");
   });
 
-  it("drives column control surfaces from theme tokens", () => {
+  it("drives control surfaces from theme tokens", () => {
     const css = compile(resolve(process.cwd(), "src/styles/index.scss")).css;
-    const columnSource = readFileSync(
-      resolve(process.cwd(), "src/components/ColumnSelector/index.vue"),
-      "utf8"
-    );
 
     expect(css).toContain("--ff-control-surface: #ffffff");
     expect(css).toContain("--ff-control-surface: #1c202a");
-
-    expect(columnSource).toContain("background-color: var(--ff-control-surface)");
-    expect(columnSource).not.toContain(":global(html.dark)");
-    expect(columnSource).not.toContain("background-color: #ffffff");
   });
 
   it("documents the new style layers and page shell usage", () => {

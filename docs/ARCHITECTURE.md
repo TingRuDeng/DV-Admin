@@ -654,7 +654,7 @@ IdP ──302 /oidc/callback?code&state[&iss]──▶ 回调页先清掉地址�
 `postgres:16-alpine` 与 `redis:7-alpine` 只加入内部网络，不发布宿主机端口；API 也不直接暴露端口，只由前端 Nginx 同源接入。
 Nginx 镜像由 `deploy/frontend/Dockerfile` 多阶段构建：Node 24 构建 `frontend/dist`，Nginx 托管 SPA、`/api/`、`/media/` 和健康探针。
 Nginx 对入口 `/index.html` 返回 `Cache-Control: no-cache`；Vite 带 hash 的 `/js/`、`/css/`、`/fonts/`、`/img/` 产物长期 immutable 缓存，缺失时返回 404 而不是回退为 HTML 200。
-前端生产配置 `VITE_APP_BASE_API=''`，浏览器直接请求 `/api/v1/...`；Nginx `proxy_pass http://api:8000;` 不带末尾斜杠，保留完整 API 前缀。
+前端生产配置 `VITE_APP_BASE_API=''`，浏览器直接请求 `/api/v1/...`；Nginx 通过 Docker 内置 DNS（`resolver 127.0.0.11 valid=10s ipv6=off`）与变量 `$api_upstream` 动态解析 `api:8000`，以 `proxy_pass $api_upstream;`（不带末尾斜杠）原样透传 `/api/v1/...`。
 前端 Nginx 仅在 `TRUSTED_PROXY_CIDRS` 命中的上游代理网段采信 `X-Forwarded-Proto`，其他来源一律回退连接协议；后端仅在 `TRUSTED_PROXY_IPS` 命中的代理来源还原 `http/https`，否则 fail-closed。两端都按 `ALLOWED_HOSTS` 校验 Host，Go 使用严格 Host 中间件并在非法 Host 时返回 400，不依赖框架默认行为。
 
 API 的 `/data/media` 为持久卷读写挂载，Nginx 同路径只读；Django `MEDIA_ROOT` 支持环境覆盖，开发默认不变。

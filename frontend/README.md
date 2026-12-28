@@ -114,6 +114,6 @@ docker compose --env-file deploy/.env.example \
 VITE_APP_BASE_API=''
 ```
 
-浏览器直接请求 `/api/v1/...`，Nginx 以不带末尾斜杠的 `proxy_pass http://api:8000;` 原样转发。不要改成 `/api`，否则会拼出 `/api/api/v1/...`；旧的 `/prod-api/` 前缀已不再使用。
+浏览器直接请求 `/api/v1/...`，Nginx 通过 Docker 内置 DNS（`resolver 127.0.0.11 valid=10s ipv6=off`）与变量 `$api_upstream` 动态解析 `api:8000`，以不带末尾斜杠的 `proxy_pass $api_upstream;` 原样转发。不要改成 `/api`，否则会拼出 `/api/api/v1/...`；旧的 `/prod-api/` 前缀已不再使用。
 
 Nginx 模板同时托管 SPA 深链接、`/api/`、通知 SSE 流、`/media/` 和健康探针。仅 `TRUSTED_PROXY_CIDRS` 命中的上游代理网段可以覆盖 `X-Forwarded-Proto`，直连客户端的伪造协议头会被忽略。完整模板见 `deploy/nginx/nginx.conf.template`。
