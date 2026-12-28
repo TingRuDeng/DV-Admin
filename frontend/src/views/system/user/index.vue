@@ -107,51 +107,27 @@
             :params="queryParams"
             @selection-change="handleSelectionChange"
           >
-            <template #actions>
-              <ColumnSelector
-                :all-columns="USER_COLUMNS"
-                :visible-columns="visibleColumns"
-                @update:visible-columns="(v) => (visibleColumns = v)"
-                @reset="resetColumns"
-              />
-            </template>
-
             <template #default>
               <el-table-column type="selection" width="50" align="center" />
-              <el-table-column v-if="isVisible('username')" label="用户名" prop="username" />
-              <el-table-column v-if="isVisible('name')" label="昵称" width="140" prop="name" />
-              <el-table-column
-                v-if="isVisible('deptName')"
-                label="部门"
-                width="120"
-                prop="deptName"
-              />
-              <el-table-column
-                v-if="isVisible('roleNames')"
-                label="角色"
-                prop="roleNames"
-                min-width="140"
-              >
+              <el-table-column label="用户名" prop="username" />
+              <el-table-column label="昵称" width="140" prop="name" />
+              <el-table-column label="部门" width="120" prop="deptName" />
+              <el-table-column label="角色" prop="roleNames" min-width="140">
                 <template #default="scope">
                   <UserRoleTags :value="scope.row.roleNames" />
                 </template>
               </el-table-column>
-              <el-table-column
-                v-if="isVisible('mobile')"
-                label="手机号码"
-                prop="mobile"
-                width="120"
-              >
+              <el-table-column label="手机号码" prop="mobile" width="120">
                 <template #default="scope">
                   <span class="ff-management-code">{{ scope.row.mobile || "—" }}</span>
                 </template>
               </el-table-column>
-              <el-table-column v-if="isVisible('email')" label="邮箱" prop="email" min-width="150">
+              <el-table-column label="邮箱" prop="email" min-width="150">
                 <template #default="scope">
                   <span>{{ scope.row.email || "—" }}</span>
                 </template>
               </el-table-column>
-              <el-table-column v-if="isVisible('isActive')" label="状态" prop="isActive" width="80">
+              <el-table-column label="状态" prop="isActive" width="80">
                 <template #default="scope">
                   <UserStatusTag :value="scope.row.isActive" />
                 </template>
@@ -224,8 +200,6 @@
 
 <script setup lang="ts">
 import BatchDeleteResultDialog from "@/components/BatchDeleteResultDialog/index.vue";
-import ColumnSelector from "@/components/ColumnSelector/index.vue";
-import type { ColumnDef } from "@/components/ColumnSelector/index.vue";
 import PageShell from "@/components/PageShell/index.vue";
 import ManagementToolbar from "@/components/ManagementToolbar/index.vue";
 import ProTable from "@/components/ProTable/index.vue";
@@ -234,7 +208,6 @@ import { createPageRequest } from "@/utils/pro-table-request";
 import { runExclusive } from "@/utils/exclusive-action";
 import { downloadEncodedFile } from "@/utils/file-download";
 import { createLogger } from "@/utils/logger";
-import { useColumnVisibility } from "@/composables/useColumnVisibility";
 import { hasFilterValue } from "@/utils/filter-value";
 
 import type { UserInfo } from "@/api/auth-api";
@@ -257,25 +230,6 @@ defineOptions({
   name: "User",
   inheritAttrs: false,
 });
-
-// 列显示/隐藏
-const USER_COLUMNS: ColumnDef[] = [
-  { key: "username", label: "用户名", required: true },
-  { key: "name", label: "昵称" },
-  { key: "deptName", label: "部门" },
-  { key: "roleNames", label: "角色" },
-  { key: "mobile", label: "手机号码" },
-  { key: "email", label: "邮箱" },
-  { key: "isActive", label: "状态" },
-];
-const {
-  visibleColumns,
-  isVisible,
-  reset: resetColumns,
-} = useColumnVisibility(
-  "sys-user:columns",
-  USER_COLUMNS.map((c) => c.key)
-);
 
 const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const userFormDrawerRef = ref<InstanceType<typeof UserFormDrawer> | null>(null);

@@ -910,10 +910,7 @@ def verify(backend: str, build: bool) -> None:
         info = json.loads(docker("inspect", f"{name}-api"))[0]
         port = info["NetworkSettings"]["Ports"]["8000/tcp"][0]["HostPort"]
         wait_status(f"http://127.0.0.1:{port}/health/ready", 200)
-        docker("restart", f"{name}-nginx")
-        proxy = json.loads(docker("inspect", f"{name}-nginx"))[0]
-        proxy_port = proxy["NetworkSettings"]["Ports"]["80/tcp"][0]["HostPort"]
-        proxy_url = f"http://127.0.0.1:{proxy_port}"
+        # API 重建后不重启 Nginx，验证动态 DNS 自动切换到新容器 IP。
         wait_status(proxy_url + "/health/ready", 200)
         assert_media_read(proxy_url, path, content)
         print(

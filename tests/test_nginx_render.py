@@ -70,12 +70,36 @@ class NginxRenderTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("location /api/ {", result.stdout)
-        self.assertIn("proxy_pass http://api:8000;", result.stdout)
+        self.assertIn("proxy_pass $api_upstream;", result.stdout)
         self.assertIn("location ^~ /media/ {", result.stdout)
         self.assertIn("alias /data/media/;", result.stdout)
         self.assertIn("try_files $uri $uri/ /index.html;", result.stdout)
         self.assertNotIn("location /ws/", result.stdout)
         self.assertNotIn("connection_upgrade", result.stdout)
+
+    def test_proxy_locations_resolve_api_through_docker_dns_variable(self):
+        result = render("10.0.0.0/8")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rendered = result.stdout
+        self.assertIn("resolver 127.0.0.11 valid=10s ipv6=off;", rendered)
+        self.assertIn("set $api_upstream http://api:8000;", rendered)
+        self.assertLess(
+            rendered.index("client_max_body_size 10m;"),
+            rendered.index("resolver 127.0.0.11 valid=10s ipv6=off;"),
+        )
+        self.assertNotIn("proxy_pass http://api:8000;", rendered)
+        self.assertEqual(rendered.count("proxy_pass $api_upstream;"), 4)
+
+        for marker in (
+            "location = /health/live {",
+            "location = /health/ready {",
+            "location = /api/v1/system/notices/stream {",
+            "location /api/ {",
+        ):
+            with self.subTest(location=marker):
+                block = rendered.split(marker, 1)[1].split("}", 1)[0]
+                self.assertIn("proxy_pass $api_upstream;", block)
 
     def test_notice_sse_location_precedes_api_and_disables_buffering(self):
         result = render("10.0.0.0/8")
@@ -87,7 +111,7 @@ class NginxRenderTests(unittest.TestCase):
         self.assertIn(sse_marker, rendered)
         self.assertLess(rendered.index(sse_marker), rendered.index(api_marker))
         sse_block = rendered.split(sse_marker, 1)[1].split("}", 1)[0]
-        self.assertIn("proxy_pass http://api:8000;", sse_block)
+        self.assertIn("proxy_pass $api_upstream;", sse_block)
         self.assertIn("proxy_http_version 1.1;", sse_block)
         self.assertIn("proxy_buffering off;", sse_block)
         self.assertIn("proxy_cache off;", sse_block)

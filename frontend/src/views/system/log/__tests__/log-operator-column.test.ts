@@ -40,7 +40,6 @@ function mountLogPage() {
       directives: { hasPerm: () => undefined },
       plugins: [ElementPlus],
       stubs: {
-        ColumnSelector: true,
         LogDetailDialog: true,
       },
     },

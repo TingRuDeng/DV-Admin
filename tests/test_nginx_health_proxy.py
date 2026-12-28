@@ -64,6 +64,10 @@ class NginxHealthProxyTests(unittest.TestCase):
             server_config = server_config.replace(
                 "http://api:8000", f"http://127.0.0.1:{upstream.server_port}"
             )
+            self.assertIn(
+                f"set $api_upstream http://127.0.0.1:{upstream.server_port};",
+                server_config,
+            )
             server_config = server_config.replace(
                 "listen 80;", f"listen 127.0.0.1:{port};"
             ).replace(

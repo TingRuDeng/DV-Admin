@@ -22,7 +22,6 @@ const ProTableStub = defineComponent({
 });
 
 const stubs = {
-  ColumnSelector: true,
   LogDetailDialog: true,
   ProTable: ProTableStub,
 };
