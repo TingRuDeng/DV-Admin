@@ -86,21 +86,31 @@ import { formatLogPayload } from "../log-detail-utils";
 const dialogVisible = ref(false);
 const loading = ref(false);
 const currentLog = ref<LogPageVO | null>(null);
+// 每次打开/关闭递增，迟到的响应不得误关新弹窗或写错详情
+let loadSeq = 0;
 
 function close() {
+  loadSeq += 1;
   dialogVisible.value = false;
+  loading.value = false;
   currentLog.value = null;
 }
 
 async function open(id: number) {
+  const seq = ++loadSeq;
   dialogVisible.value = true;
   loading.value = true;
   try {
-    currentLog.value = await LogAPI.getDetail(id);
+    const detail = await LogAPI.getDetail(id);
+    if (seq !== loadSeq || !dialogVisible.value) return;
+    currentLog.value = detail;
   } catch {
+    if (seq !== loadSeq) return;
     close();
   } finally {
-    loading.value = false;
+    if (seq === loadSeq) {
+      loading.value = false;
+    }
   }
 }
 

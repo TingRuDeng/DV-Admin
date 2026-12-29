@@ -29,28 +29,36 @@ import AppIcon from "@/components/AppIcon/index.vue";
 
 const appMainLogger = createLogger("AppMain");
 const { cachedViews } = toRefs(useTagsViewStore());
+const currentRoute = useRoute();
 
 // 当前组件
 const wrapperMap = new Map<string, Component>();
+// 记录每个渲染键最新的组件引用，避免复用首次 wrapper 后一直渲染旧组件
+const latestEntryMap = new Map<string, { component: Component; fullPath: string }>();
 const currentComponent = (component: Component, route: RouteLocationNormalized) => {
   if (!component) return;
 
   const componentName = getRouteRenderKey(route);
+  latestEntryMap.set(componentName, { component, fullPath: route.fullPath });
   let wrapper = wrapperMap.get(componentName);
 
   if (!wrapper) {
     wrapper = {
       name: componentName,
       render: () => {
+        const entry = latestEntryMap.get(componentName);
+        if (!entry) {
+          return null;
+        }
         try {
-          return h(component);
+          return h(entry.component);
         } catch (error) {
           appMainLogger.error(`渲染路由组件失败: ${componentName}`, error);
           reportClientError({
             kind: "app_render_error",
             message: error instanceof Error ? error.message : String(error || "渲染路由组件失败"),
             stack: error instanceof Error ? error.stack : undefined,
-            path: route.fullPath,
+            path: entry.fullPath,
             component: componentName,
             info: "render",
           });
@@ -66,11 +74,23 @@ const currentComponent = (component: Component, route: RouteLocationNormalized) 
     const firstKey = wrapperMap.keys().next().value;
     if (firstKey) {
       wrapperMap.delete(firstKey);
+      latestEntryMap.delete(firstKey);
     }
   }
 
   return h(wrapper);
 };
+
+// 缓存键被移除且不是当前路由时，顺带清理 wrapper 与最新组件引用，避免旧页面常驻
+watch(cachedViews, (views) => {
+  const cachedSet = new Set(views);
+  const activeKey = currentRoute.fullPath ? getRouteRenderKey(currentRoute) : "";
+  wrapperMap.forEach((_wrapper, key) => {
+    if (key === activeKey || cachedSet.has(key)) return;
+    wrapperMap.delete(key);
+    latestEntryMap.delete(key);
+  });
+});
 
 const getComponentKey = (route: RouteLocationNormalized) => {
   return getRouteRenderKey(route);

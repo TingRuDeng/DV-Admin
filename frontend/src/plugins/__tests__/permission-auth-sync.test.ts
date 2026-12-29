@@ -29,7 +29,7 @@ vi.mock("@/store", () => ({
   useUserStore: () => ({
     isLoggedIn: () => true,
     resetAllState: mocks.resetAllState,
-    userInfo: { perms: [], roles: [] },
+    userInfo: { id: "user-1", perms: [], roles: [] },
   }),
 }));
 
@@ -73,6 +73,11 @@ function storageEvent(overrides: Partial<StorageEventInit> = {}): StorageEvent {
     storageArea: window.localStorage,
     ...overrides,
   });
+}
+
+function createJwt(userId: string, tokenMarker: string): string {
+  const payload = Buffer.from(JSON.stringify({ user_id: userId }), "utf8").toString("base64url");
+  return `header.${payload}.${tokenMarker}`;
 }
 
 describe("setupAuthStorageSync", () => {
@@ -128,13 +133,51 @@ describe("setupAuthStorageSync", () => {
   it.each([
     ["unrelated key", { key: "other-key", newValue: null }],
     ["session storage", { storageArea: window.sessionStorage }],
-    ["non-empty token write", { key: AUTH_KEYS.ACCESS_TOKEN, newValue: "fresh-token" }],
   ])("ignores %s events", async (_label, overrides) => {
     const { handler } = await bindStorageSync();
     await handler(storageEvent(overrides));
 
     expect(mocks.resetAllState).not.toHaveBeenCalled();
     expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("ignores same-account token rotation so silent refresh keeps memory state", async () => {
+    const { handler } = await bindStorageSync();
+    await handler(
+      storageEvent({
+        oldValue: createJwt("user-1", "old"),
+        newValue: createJwt("user-1", "new"),
+      })
+    );
+
+    expect(mocks.resetAllState).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+  });
+
+  it("resets memory and reloads home when another tab switches account", async () => {
+    const { handler } = await bindStorageSync();
+    await handler(
+      storageEvent({
+        oldValue: createJwt("user-1", "old"),
+        newValue: createJwt("user-2", "new"),
+      })
+    );
+
+    expect(mocks.resetAllState).toHaveBeenCalledWith({ clearStorage: false });
+    expect(mocks.push).toHaveBeenCalledWith("/");
+  });
+
+  it("treats unparsable token payload as account change", async () => {
+    const { handler } = await bindStorageSync();
+    await handler(
+      storageEvent({
+        oldValue: "not-a-jwt",
+        newValue: "fresh-token",
+      })
+    );
+
+    expect(mocks.resetAllState).toHaveBeenCalledWith({ clearStorage: false });
+    expect(mocks.push).toHaveBeenCalledWith("/");
   });
 
   it("binds the storage listener only once across repeated calls", async () => {

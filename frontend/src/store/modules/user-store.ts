@@ -37,10 +37,12 @@ export const useUserStore = defineStore("user", () => {
   function login(LoginFormData: LoginFormData) {
     return new Promise<void>((resolve, reject) => {
       AuthAPI.login(LoginFormData)
-        .then((data) => {
+        .then(async (data) => {
           const { accessToken, refreshToken } = data;
           // 保存记住我状态和token
           rememberMe.value = LoginFormData.rememberMe;
+          // 覆盖旧令牌前先清理本标签页内存态，避免残留上一账号的用户信息与已生成路由。
+          await resetAllState({ clearStorage: false });
           AuthStorage.setTokens(accessToken, refreshToken, rememberMe.value);
           resolve();
         })
@@ -55,6 +57,7 @@ export const useUserStore = defineStore("user", () => {
    */
   async function loginWithOidc(data: OidcLoginData) {
     const { accessToken, refreshToken } = await AuthAPI.oidcLogin(data);
+    await resetAllState({ clearStorage: false });
     AuthStorage.setTokens(accessToken, refreshToken, rememberMe.value);
   }
 
@@ -127,8 +130,10 @@ export const useUserStore = defineStore("user", () => {
     // 2. 重置其他模块状态
     // 重置路由
     usePermissionStoreHook().resetRouter();
-    // 清除标签视图
-    useTagsViewStore().delAllViews();
+    // 清除标签视图（连 affix 一起清空，避免残留上一账号的权限页签）
+    useTagsViewStore().resetViews();
+    // 清除菜单搜索历史，避免把上一账号的菜单标题带给新账号
+    localStorage.removeItem("menu_search_history");
 
     // 3. 清理实时流连接
     cleanupRealtimeConnections();

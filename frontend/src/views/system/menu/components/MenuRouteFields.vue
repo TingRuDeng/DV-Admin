@@ -1,5 +1,5 @@
 <template>
-  <el-form-item v-if="model.type === 'EXTLINK'" label="外链地址" prop="path">
+  <el-form-item v-if="model.type === 'EXTLINK'" label="外链地址" prop="routePath">
     <el-input v-model="model.routePath" placeholder="请输入外链完整路径" />
   </el-form-item>
 

@@ -73,14 +73,26 @@ const detailDialog = reactive({
   visible: false,
 });
 const currentNotice = ref<NoticeDetailVO>({});
+// 每次打开/关闭递增，迟到的详情响应不得误开已关闭或已切换的弹窗
+let loadSeq = 0;
 
 function close() {
+  loadSeq += 1;
   detailDialog.visible = false;
 }
 
 async function open(id: string) {
-  currentNotice.value = await NoticeAPI.getDetail(id);
-  detailDialog.visible = true;
+  const seq = ++loadSeq;
+  try {
+    const notice = await NoticeAPI.getDetail(id);
+    if (seq !== loadSeq) return;
+    currentNotice.value = notice;
+    detailDialog.visible = true;
+  } catch {
+    if (seq === loadSeq) {
+      detailDialog.visible = false;
+    }
+  }
 }
 
 defineExpose({

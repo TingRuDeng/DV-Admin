@@ -62,12 +62,20 @@ const pageSize = defineModel("limit", {
 watch(
   () => props.total,
   (newVal: number) => {
+    if (newVal <= 0) {
+      // 总数为 0 时第 1 页同样为空，只归位页码，不再触发多余的空集请求
+      if (currentPage.value > 1) {
+        currentPage.value = 1;
+      }
+      return;
+    }
     const lastPage = Math.ceil(newVal / pageSize.value);
-    if (newVal > 0 && currentPage.value > lastPage) {
+    if (currentPage.value > lastPage) {
       currentPage.value = lastPage;
       emit("pagination", { page: currentPage.value, limit: pageSize.value });
     }
-  }
+  },
+  { immediate: true }
 );
 
 function handleSizeChange(val: number) {

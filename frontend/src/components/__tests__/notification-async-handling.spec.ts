@@ -368,7 +368,7 @@ describe("Notification 异步错误与在途竞态处理", () => {
     expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
   });
 
-  it("SSE 401 且令牌已刷新时仅重建一次连接", async () => {
+  it("SSE 401 且令牌连续轮换时可多次重建连接", async () => {
     vi.useFakeTimers();
     let callCount = 0;
     fetchMock.mockImplementation((_url: RequestInfo | URL, init?: RequestInit) => {
@@ -389,14 +389,17 @@ describe("Notification 异步错误与在途竞态处理", () => {
     await flushMicrotasks();
     await vi.advanceTimersByTimeAsync(100_000);
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[1][1]).toMatchObject({
       headers: { Authorization: "Bearer stream-token-new" },
     });
-    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      headers: { Authorization: "Bearer stream-token-newer" },
+    });
+    expect(NoticeAPI.getMyNoticePage).toHaveBeenCalledTimes(2);
   });
 
-  it("收到 stream.closed auth_invalid 时在令牌更新后仅重建一次连接", async () => {
+  it("收到 stream.closed auth_invalid 时在令牌连续轮换后持续重建连接", async () => {
     mountNotification();
     await flushAsync();
     expect(streams).toHaveLength(1);
@@ -410,7 +413,8 @@ describe("Notification 异步错误与在途竞态处理", () => {
     AuthStorage.setTokens("stream-token-newer", "refresh-token", true);
     sendSseEvent(streams[1], "stream.closed", { reason: "auth_invalid" });
     await flushAsync();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(streams).toHaveLength(3);
   });
 
   it("网络错误按指数退避最多重试 3 次，重连成功后刷新快照", async () => {

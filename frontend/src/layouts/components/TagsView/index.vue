@@ -81,7 +81,7 @@ const {
   useContextMenuManager,
 } = useTagsContextMenu(visitedViews);
 
-const { updateCurrentTag, useRouteTagSync } = useTagsRouteSync(visitedViews);
+const { updateCurrentTag } = useTagsRouteSync(visitedViews);
 
 /**
  * 处理中键点击
@@ -199,7 +199,6 @@ const closeAllTags = (tag: TagView | null) => {
 
 // 启用右键菜单管理
 useContextMenuManager();
-useRouteTagSync();
 </script>
 
 <style lang="scss" scoped>

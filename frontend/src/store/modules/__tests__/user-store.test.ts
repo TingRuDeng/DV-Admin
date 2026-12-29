@@ -130,8 +130,8 @@ describe("useUserStore", () => {
     const resetRouterSpy = vi
       .spyOn(usePermissionStoreHook(), "resetRouter")
       .mockImplementation(() => undefined);
-    const delAllViewsSpy = vi
-      .spyOn(useTagsViewStore(), "delAllViews")
+    const resetViewsSpy = vi
+      .spyOn(useTagsViewStore(), "resetViews")
       .mockResolvedValue({ visitedViews: [] });
     const userStore = useUserStore();
     userStore.userInfo = {
@@ -147,7 +147,7 @@ describe("useUserStore", () => {
     expect(AuthStorage.getAccessToken()).toBe("new-access-token");
     expect(AuthStorage.getRefreshToken()).toBe("new-refresh-token");
     expect(resetRouterSpy).toHaveBeenCalled();
-    expect(delAllViewsSpy).toHaveBeenCalled();
+    expect(resetViewsSpy).toHaveBeenCalled();
     expect(cleanupRealtimeConnections).toHaveBeenCalled();
     expect(userStore.userInfo).toEqual({
       roles: [],

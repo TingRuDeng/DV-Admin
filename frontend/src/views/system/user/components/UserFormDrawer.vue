@@ -81,6 +81,9 @@ const dialogState = reactive({
   title: "新增用户",
 });
 
+// 每次打开/关闭递增，丢弃过期请求，避免快速切换时把上一单数据写进当前表单
+let loadSeq = 0;
+
 const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "600px" : "90%"));
 
 const formData = reactive<UserForm>({
@@ -128,32 +131,79 @@ async function loadOptions() {
 }
 
 async function openCreate() {
+  const seq = ++loadSeq;
   resetFormData();
   dialogState.title = "新增用户";
   dialogState.visible = true;
-  await loadOptions();
+  formLoading.value = true;
+  try {
+    await loadOptions();
+    if (seq !== loadSeq || !dialogState.visible) return;
+  } catch {
+    // 接口层已统一提示错误，这里只负责关闭抽屉并释放加载态
+    if (seq === loadSeq) {
+      dialogState.visible = false;
+    }
+  } finally {
+    if (seq === loadSeq) {
+      formLoading.value = false;
+    }
+  }
 }
 
 async function openEdit(id: string) {
+  const seq = ++loadSeq;
   resetFormData();
   dialogState.title = "修改用户";
   dialogState.visible = true;
-  await loadOptions();
-  const data = await UserAPI.getFormData(id);
-  Object.assign(formData, data);
+  formLoading.value = true;
+  try {
+    await loadOptions();
+    if (seq !== loadSeq || !dialogState.visible) return;
+    const data = await UserAPI.getFormData(id);
+    if (seq !== loadSeq || !dialogState.visible) return;
+    Object.assign(formData, data);
+  } catch {
+    // 接口层已统一提示错误，这里只负责关闭抽屉并释放加载态
+    if (seq === loadSeq) {
+      dialogState.visible = false;
+    }
+  } finally {
+    if (seq === loadSeq) {
+      formLoading.value = false;
+    }
+  }
 }
 
 function handleClose() {
+  loadSeq += 1;
   dialogState.visible = false;
+  formLoading.value = false;
   userFormRef.value?.resetFields();
   userFormRef.value?.clearValidate();
   resetFormData();
 }
 
-const handleSubmit = useDebounceFn(() => {
-  userFormRef.value?.validate((valid: boolean) => {
-    if (!valid) {
+const handleSubmit = useDebounceFn((submitSeq: number) => {
+  // 防抖窗口内抽屉可能已关闭或重开，旧提交不得再校验或请求当前表单
+  if (submitSeq !== loadSeq || !dialogState.visible) {
+    if (submitSeq === loadSeq) {
       formLoading.value = false;
+    }
+    return;
+  }
+  userFormRef.value?.validate((valid: boolean) => {
+    // 校验回调是异步的，期间抽屉可能已关闭或重开，过期校验结果不得再提交
+    if (submitSeq !== loadSeq || !dialogState.visible) {
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
+      return;
+    }
+    if (!valid) {
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
       return;
     }
 
@@ -162,18 +212,24 @@ const handleSubmit = useDebounceFn(() => {
     request
       .then(() => {
         ElMessage.success(userId ? "修改用户成功" : "新增用户成功");
-        handleClose();
+        // 服务端已写入成功，列表必须刷新；但只允许关闭本次提交对应的抽屉
         emit("success");
+        if (submitSeq === loadSeq && dialogState.visible) {
+          handleClose();
+        }
       })
       .finally(() => {
-        formLoading.value = false;
+        if (submitSeq === loadSeq) {
+          formLoading.value = false;
+        }
       });
   });
 }, 300);
 
 function handleSubmitWrapper() {
+  const submitSeq = loadSeq;
   formLoading.value = true;
-  handleSubmit();
+  handleSubmit(submitSeq);
 }
 
 defineExpose({

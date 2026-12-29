@@ -68,10 +68,28 @@ export function hasPerm(value: string | string[], type: "button" | "role" = "but
     : value.some((perm) => auths.includes(perm));
 }
 
+// 并发请求同时失效时共用同一次跳转，避免重复弹提示与重复 router.push。
+let redirectingPromise: Promise<void> | null = null;
+
 /**
- * 重定向到登录页面
+ * 解析登录后要回到的目标地址：已在登录页时复用既有 redirect，避免路径套娃编码。
  */
-export async function redirectToLogin(message: string = "请重新登录"): Promise<void> {
+function resolveRedirectTarget(): string {
+  const currentRoute = router.currentRoute.value;
+  if (currentRoute.path === "/login") {
+    const existingRedirect = currentRoute.query.redirect;
+    const redirectValue = Array.isArray(existingRedirect) ? existingRedirect[0] : existingRedirect;
+    if (typeof redirectValue === "string" && redirectValue.length > 0) {
+      return redirectValue;
+    }
+    return "/";
+  }
+  return currentRoute.fullPath;
+}
+
+async function performRedirectToLogin(message: string): Promise<void> {
+  // 先记录目标地址再重置状态，避免重置路由后丢失原页面。
+  const redirectTarget = resolveRedirectTarget();
   try {
     // 先显示提示，确保用户能看到
     ElNotification({
@@ -83,15 +101,36 @@ export async function redirectToLogin(message: string = "请重新登录"): Prom
       position: "top-right",
     });
 
+    // 立即清除已失效凭证，避免延迟窗口内重新登录的新会话被稍后清理。
+    await useUserStoreHook().resetAllState();
+
     // 延迟跳转，让用户有时间看到提示
     await new Promise((resolve) => setTimeout(resolve, 1500));
 
-    await useUserStoreHook().resetAllState();
+    // 延迟期间已重新登录则放弃跳转，保护新登录态。
+    if (AuthStorage.getAccessToken()) {
+      return;
+    }
 
-    // 跳转到登录页，保留当前路由用于登录后跳转
-    const currentPath = router.currentRoute.value.fullPath;
-    await router.push(`/login?redirect=${encodeURIComponent(currentPath)}`);
+    await router.push(`/login?redirect=${encodeURIComponent(redirectTarget)}`);
   } catch (error) {
     authLogger.error("重定向到登录页失败:", error);
   }
+}
+
+/**
+ * 重定向到登录页面；同一时刻只执行一次，settle 后释放以便后续再次触发。
+ */
+export function redirectToLogin(message: string = "请重新登录"): Promise<void> {
+  if (redirectingPromise) {
+    return redirectingPromise;
+  }
+
+  const promise = performRedirectToLogin(message).finally(() => {
+    if (redirectingPromise === promise) {
+      redirectingPromise = null;
+    }
+  });
+  redirectingPromise = promise;
+  return promise;
 }

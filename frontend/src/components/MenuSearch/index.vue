@@ -50,7 +50,7 @@
               v-if="isHistoryMode"
               :active-index="activeIndex"
               :id-prefix="optionIdPrefix"
-              :items="searchHistory"
+              :items="visibleSearchHistory"
               @remove="removeHistoryAt"
               @select="selectItem"
             />
@@ -121,7 +121,14 @@ const searchResults = computed(() =>
     ? []
     : menuItems.value.filter((item) => item.title.toLowerCase().includes(normalizedKeyword.value))
 );
-const options = computed(() => (isHistoryMode.value ? searchHistory.value : searchResults.value));
+// 历史记录可能来自上一账号，展示前按当前可访问菜单过滤，避免点到已无权访问的入口
+const accessiblePaths = computed(() => new Set(menuItems.value.map((item) => item.path)));
+const visibleSearchHistory = computed(() =>
+  searchHistory.value.filter((item) => accessiblePaths.value.has(item.path))
+);
+const options = computed(() =>
+  isHistoryMode.value ? visibleSearchHistory.value : searchResults.value
+);
 
 // listbox 只在有选项时展开；有关键字却没有匹配时，面板只显示空状态
 const isListboxVisible = computed(() => isPanelOpen.value && options.value.length > 0);
@@ -196,8 +203,13 @@ function moveActive(step: 1 | -1) {
 
 // 删除后高亮留在原位置，指向下一项；删的是最后一项时退回上一项
 function removeHistoryAt(index: number) {
-  removeHistoryItem(index);
-  if (activeIndex.value > index || activeIndex.value >= searchHistory.value.length) {
+  const target = visibleSearchHistory.value[index];
+  const historyIndex = target
+    ? searchHistory.value.findIndex((item) => item.path === target.path)
+    : -1;
+  if (historyIndex < 0) return;
+  removeHistoryItem(historyIndex);
+  if (activeIndex.value > index || activeIndex.value >= visibleSearchHistory.value.length) {
     activeIndex.value -= 1;
   }
 }

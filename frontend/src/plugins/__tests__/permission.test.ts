@@ -126,6 +126,20 @@ describe("permission navigation guard", () => {
     expect(mocks.done).toHaveBeenCalledOnce();
   });
 
+  it("lets OIDC callback pass even with a stale token and ungenerated routes", async () => {
+    mocks.permissionStore.isRouteGenerated = false;
+    mocks.isLoggedIn.mockReturnValue(true);
+    const guard = registerGuard();
+
+    await expect(
+      guard(
+        createRoute({ fullPath: "/oidc/callback?code=abc", path: "/oidc/callback" }),
+        createRoute()
+      )
+    ).resolves.toBe(undefined);
+    expect(mocks.generateRoutes).not.toHaveBeenCalled();
+  });
+
   it("injects dynamic routes before retrying the current navigation", async () => {
     mocks.permissionStore.isRouteGenerated = false;
     const dynamicRoute = { name: "System", path: "/system" };

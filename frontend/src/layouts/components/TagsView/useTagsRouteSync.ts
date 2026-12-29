@@ -1,3 +1,4 @@
+import { nextTick } from "vue";
 import { getRouteCacheKey } from "@/utils/view-cache";
 import { usePermissionStore, useTagsViewStore } from "@/store";
 import { extractAffixTags } from "./useAffixTags";
@@ -75,6 +76,14 @@ export function useTagsRouteSync(visitedViews: Ref<TagView[]>) {
         updateCurrentTag();
       },
       { immediate: true }
+    );
+
+    // 账号切换后动态路由会重新生成，affix 页签需要按新路由表补回
+    watch(
+      () => permissionStore.routes,
+      () => {
+        initAffixTags();
+      }
     );
 
     onMounted(() => {
