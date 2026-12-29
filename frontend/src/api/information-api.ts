@@ -40,7 +40,7 @@ const InformationApi = {
    * @param {FormData | File} file 头像信息
    * @returns {Promise} 修改结果
    */
-  updateAvatar(file: FormData | File) {
+  updateAvatar(file: FormData | File, options?: { skipErrorMessage?: boolean }) {
     // 如果传入的已经是FormData对象，直接使用
     if (file instanceof FormData) {
       return request<unknown, AvatarInfo>({
@@ -50,6 +50,7 @@ const InformationApi = {
         headers: {
           "Content-Type": "multipart/form-data",
         },
+        skipErrorMessage: options?.skipErrorMessage,
       });
     }
     // 如果传入的是文件对象，创建FormData
@@ -62,6 +63,7 @@ const InformationApi = {
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      skipErrorMessage: options?.skipErrorMessage,
     });
   },
 };

@@ -165,13 +165,18 @@ function handleUpload(options: UploadRequestOptions) {
     Object.keys(props.data).forEach((key) => {
       formData.append(key, props.data[key]);
     });
-    FileAPI.upload(formData, (percent) => {
-      const uid = file.uid;
-      const fileItem = fileList.value.find((file) => file.uid === uid);
-      if (fileItem) {
-        fileItem.percentage = percent;
-      }
-    })
+    FileAPI.upload(
+      formData,
+      (percent) => {
+        const uid = file.uid;
+        const fileItem = fileList.value.find((file) => file.uid === uid);
+        if (fileItem) {
+          fileItem.percentage = percent;
+        }
+      },
+      // 错误提示统一由 onError 收口，避免拦截器与组件重复弹错
+      { skipErrorMessage: true }
+    )
       .then((res) => {
         resolve(res);
       })
@@ -181,31 +186,35 @@ function handleUpload(options: UploadRequestOptions) {
   });
 }
 
+// 批次全部进入 success/fail 后才收口：成功项写回 modelValue，失败项从列表移除
+function finalizeUploadBatch(files: UploadFiles) {
+  if (!isUploadBatchFinished(files)) return;
+  const { fileInfos, failedUids, uploadedPathsByUid } = collectSuccessfulFileInfos(files);
+  fileList.value.forEach((file) => {
+    file.path = uploadedPathsByUid.get(file.uid) ?? file.path;
+  });
+  // 失败上传从 fileList 删除，不展示。
+  fileList.value = removeUploadFilesByUid(fileList.value, failedUids);
+  if (fileInfos.length > 0) {
+    modelValue.value = [...modelValue.value, ...fileInfos];
+  }
+}
+
 /**
  * 上传成功
  */
 const handleSuccess = (_response: unknown, _uploadFile: UploadFile, files: UploadFiles) => {
   ElMessage.success("上传成功");
-  //只有当状态为success或者fail，代表文件上传全部完成了，失败也算完成
-  if (isUploadBatchFinished(files)) {
-    const { fileInfos, failedUids, uploadedPathsByUid } = collectSuccessfulFileInfos(files);
-    fileList.value.forEach((file) => {
-      file.path = uploadedPathsByUid.get(file.uid) ?? file.path;
-    });
-    // 失败上传从 fileList 删除，不展示。
-    fileList.value = removeUploadFilesByUid(fileList.value, failedUids);
-    if (fileInfos.length > 0) {
-      modelValue.value = [...modelValue.value, ...fileInfos];
-    }
-  }
+  finalizeUploadBatch(files);
 };
 
 /**
  * 上传失败
  */
-const handleError = (error: unknown) => {
+const handleError = (error: unknown, _uploadFile: UploadFile, files: UploadFiles) => {
   fileUploadLogger.error("文件上传失败:", error);
   ElMessage.error("上传失败");
+  finalizeUploadBatch(files);
 };
 
 /**
@@ -217,11 +226,15 @@ function handleRemove(file: UploadedFile) {
     ElMessage.warning("缺少文件路径，无法删除");
     return;
   }
-  FileAPI.delete(filePath).then(() => {
-    modelValue.value = modelValue.value.filter((item) => {
-      return item.path !== filePath && item.url !== file.url;
+  FileAPI.delete(filePath)
+    .then(() => {
+      modelValue.value = modelValue.value.filter((item) => {
+        return item.path !== filePath && item.url !== file.url;
+      });
+    })
+    .catch((error) => {
+      fileUploadLogger.error("删除文件失败:", error);
     });
-  });
 }
 
 /**

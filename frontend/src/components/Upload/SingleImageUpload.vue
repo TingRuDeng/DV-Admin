@@ -141,7 +141,8 @@ function handleUpload(options: UploadRequestOptions) {
       formData.append(key, props.data[key]);
     });
 
-    FileAPI.upload(formData)
+    // 错误提示统一由 onError 收口，避免拦截器与组件重复弹错
+    FileAPI.upload(formData, undefined, { skipErrorMessage: true })
       .then((data) => {
         resolve(data);
       })

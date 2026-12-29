@@ -152,4 +152,47 @@ describe("UserResetPasswordDialog", () => {
 
     expect(wrapper.findComponent(ProDialogStub).props("modelValue")).toBe(false);
   });
+
+  it("resets submitting and keeps the reopened dialog when an older submit resolves late", async () => {
+    let resolveReset!: () => void;
+    vi.mocked(UserAPI.resetPassword).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveReset = resolve;
+      }) as never
+    );
+    const wrapper = mount(UserResetPasswordDialog, { global: { stubs } });
+    const open = (userId: string, userName?: string) =>
+      (wrapper.vm as unknown as { open: (id: string, name?: string) => Promise<void> }).open(
+        userId,
+        userName
+      );
+
+    await open("u1", "admin");
+    await flushPromises();
+    const inputs = wrapper.findAll(".el-input-stub");
+    await inputs[0].setValue("ValidPassword123!");
+    await inputs[1].setValue("ValidPassword123!");
+    await wrapper.findComponent(ProDialogStub).vm.$emit("submit");
+    await flushPromises();
+
+    expect(UserAPI.resetPassword).toHaveBeenCalledWith(
+      "u1",
+      "ValidPassword123!",
+      "ValidPassword123!"
+    );
+    expect(wrapper.findComponent(ProDialogStub).props("loading")).toBe(true);
+
+    // 提交在途时重新打开另一用户的弹窗，加载态必须立即复位
+    await open("u2", "editor");
+    await flushPromises();
+    expect(wrapper.findComponent(ProDialogStub).props("loading")).toBe(false);
+    expect(wrapper.findComponent(ProDialogStub).props("modelValue")).toBe(true);
+
+    // 旧提交迟到成功，不得关闭新弹窗，也不得改动新目标用户
+    resolveReset();
+    await flushPromises();
+    expect(wrapper.findComponent(ProDialogStub).props("modelValue")).toBe(true);
+    expect(UserAPI.resetPassword).toHaveBeenCalledTimes(1);
+    expect(wrapper.find(".ff-reset-password__hint").text()).toContain("editor");
+  });
 });

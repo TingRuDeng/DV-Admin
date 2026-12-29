@@ -19,6 +19,7 @@
     <ProfileEditDialog
       ref="profileEditDialogRef"
       :dialog="dialog"
+      :loading="submitting"
       :password-form="passwordChangeForm"
       :password-policy="passwordPolicy"
       :profile-form="userProfileForm"
@@ -63,19 +64,27 @@ const passwordPolicy = ref<PasswordPolicy | null>(null);
 const profileSidebarRef = ref<InstanceType<typeof ProfileSidebar> | null>(null);
 const profileEditDialogRef = ref<InstanceType<typeof ProfileEditDialog> | null>(null);
 
+const submitting = ref(false);
+// 打开弹窗的异步请求序号，账号/密码快速切换时丢弃迟到的密码策略
+let dialogOpenSeq = 0;
+
 /**
  * 打开弹窗
  * @param type 弹窗类型 ACCOUNT: 账号资料 PASSWORD: 修改密码
  */
 const handleOpenDialog = async (type: ProfileDialogType) => {
+  const seq = ++dialogOpenSeq;
   if (type === ProfileDialogType.PASSWORD) {
     passwordPolicy.value = null;
     try {
-      passwordPolicy.value = await InformationAPI.getPasswordPolicy();
+      const policy = await InformationAPI.getPasswordPolicy();
+      if (seq !== dialogOpenSeq) return;
+      passwordPolicy.value = policy;
     } catch {
       return;
     }
   }
+  if (seq !== dialogOpenSeq) return;
   dialog.type = type;
   dialog.visible = true;
   switch (type) {
@@ -94,23 +103,31 @@ const handleOpenDialog = async (type: ProfileDialogType) => {
  * 提交表单
  */
 const handleSubmit = async () => {
-  if (dialog.type === ProfileDialogType.ACCOUNT) {
-    await InformationAPI.updateProfile(userProfileForm);
-    ElMessage.success("账号资料修改成功");
-    handleCancel();
-    await loadUserProfile();
-  } else if (dialog.type === ProfileDialogType.PASSWORD) {
-    const isValid = await profileEditDialogRef.value?.validatePasswordForm();
-    if (!isValid) {
-      return;
+  if (submitting.value) return;
+  submitting.value = true;
+  try {
+    if (dialog.type === ProfileDialogType.ACCOUNT) {
+      await InformationAPI.updateProfile(userProfileForm);
+      ElMessage.success("账号资料修改成功");
+      handleCancel();
+      await loadUserProfile();
+      // 顶栏等位置读取 store 中的昵称，这里同步刷新
+      userStore.userInfo.name = userProfile.value.name;
+    } else if (dialog.type === ProfileDialogType.PASSWORD) {
+      const isValid = await profileEditDialogRef.value?.validatePasswordForm();
+      if (!isValid) {
+        return;
+      }
+      if (passwordChangeForm.newPassword !== passwordChangeForm.confirmPassword) {
+        ElMessage.error("两次输入的密码不一致");
+        return;
+      }
+      await InformationAPI.changePassword(passwordChangeForm);
+      ElMessage.success("密码修改成功");
+      handleCancel();
     }
-    if (passwordChangeForm.newPassword !== passwordChangeForm.confirmPassword) {
-      ElMessage.error("两次输入的密码不一致");
-      return;
-    }
-    await InformationAPI.changePassword(passwordChangeForm);
-    ElMessage.success("密码修改成功");
-    handleCancel();
+  } finally {
+    submitting.value = false;
   }
 };
 
@@ -133,16 +150,19 @@ const triggerFileUpload = () => {
 const handleFileChange = async (event: Event) => {
   const target = event.target as HTMLInputElement;
   const file = target.files ? target.files[0] : null;
-  if (file) {
-    try {
-      const data = await InformationAPI.updateAvatar(file);
+  try {
+    if (file) {
+      const data = await InformationAPI.updateAvatar(file, { skipErrorMessage: true });
       const avatarUrl = resolveStaticAssetUrl(data.url ?? data.avatar);
       userStore.userInfo.avatar = avatarUrl;
       userProfile.value.avatar = avatarUrl;
-    } catch (error) {
-      profileLogger.error("头像上传失败:", error);
-      ElMessage.error("头像上传失败");
     }
+  } catch (error) {
+    profileLogger.error("头像上传失败:", error);
+    ElMessage.error("头像上传失败");
+  } finally {
+    // 清空文件输入，保证再次选择同一文件也能触发 change
+    target.value = "";
   }
 };
 

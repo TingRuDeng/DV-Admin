@@ -62,6 +62,37 @@ type AxiosResponseInterceptor = NonNullable<
   Parameters<typeof httpRequest.interceptors.response.use>[0]
 >;
 
+const REFRESH_TOKEN_ENDPOINT = "/oauth/refresh-token/";
+
+function isRefreshTokenRequest(config: { url?: string } | undefined): boolean {
+  return Boolean(config?.url?.includes(REFRESH_TOKEN_ENDPOINT));
+}
+
+async function readJsonErrorPayload(response: AxiosResponse): Promise<unknown> {
+  const payload = response.data as unknown;
+  const isBlob = typeof Blob !== "undefined" && payload instanceof Blob;
+  const isArrayBuffer = typeof ArrayBuffer !== "undefined" && payload instanceof ArrayBuffer;
+  if (!isBlob && !isArrayBuffer) {
+    return payload;
+  }
+
+  const contentType = String(response.headers?.["content-type"] ?? "");
+  const blobType = isBlob ? payload.type : "";
+  if (!`${contentType} ${blobType}`.includes("application/json")) {
+    return payload;
+  }
+
+  try {
+    const text =
+      payload instanceof Blob
+        ? await payload.text()
+        : new TextDecoder().decode(payload as ArrayBuffer);
+    return JSON.parse(text) as unknown;
+  } catch {
+    return payload;
+  }
+}
+
 function handleBusinessResponse(response: AxiosResponse<ApiResponse<unknown>>) {
   // 如果响应是二进制数据，则直接返回response对象（用于文件下载、Excel导出、图片显示等）
   if (response.config.responseType === "blob" || response.config.responseType === "arraybuffer") {
@@ -108,19 +139,23 @@ httpRequest.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    const responseData = response.data as ApiResponse | undefined;
+    // 下载等二进制请求遇到鉴权失败时响应体是 Blob 包裹的 JSON，先还原才能走刷新重试分支。
+    const responseData = (await readJsonErrorPayload(response)) as ApiResponse | undefined;
     const errorEnvelope = normalizeApiErrorEnvelope(responseData, "请求失败");
     const code = errorEnvelope.code;
+    const refreshTokenRequest = isRefreshTokenRequest(config);
 
     switch (code) {
       case ApiCodeEnum.ACCESS_TOKEN_INVALID: {
-        // Access Token 过期
-        const isRefreshTokenRequest = config?.url?.includes("/oauth/refresh-token/");
-        if (authConfig.enableTokenRefresh && !isRefreshTokenRequest) {
+        if (refreshTokenRequest) {
+          // 刷新接口自身 40001 交由 useTokenRefresh 结束等待队列后单次跳转，避免重复提示。
+          return Promise.reject(new Error("Refresh token request rejected access token"));
+        }
+        if (authConfig.enableTokenRefresh) {
           // 启用了token刷新，尝试刷新
           return refreshTokenAndRetry(config, httpRequest);
         } else {
-          // 未启用刷新，或刷新接口自身异常时，直接跳转登录页。
+          // 未启用刷新时直接跳转登录页。
           await redirectToLogin("登录已过期");
           const accessTokenError = normalizeApiErrorEnvelope(responseData, "Access Token Invalid");
           return Promise.reject(new Error(accessTokenError.message));
@@ -128,6 +163,10 @@ httpRequest.interceptors.response.use(
       }
 
       case ApiCodeEnum.REFRESH_TOKEN_INVALID: {
+        if (refreshTokenRequest) {
+          // 刷新接口自身 40002 交由 useTokenRefresh 统一跳转。
+          return Promise.reject(new Error("Refresh token request rejected refresh token"));
+        }
         // Refresh Token 过期，跳转登录页
         await redirectToLogin("登录已过期");
         const refreshTokenError = normalizeApiErrorEnvelope(responseData, "Refresh Token Invalid");

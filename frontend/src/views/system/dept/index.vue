@@ -182,6 +182,9 @@ const dialog = reactive({
   visible: false,
 });
 
+// 每次打开/关闭递增，丢弃过期请求，避免快速切换部门时把上一单数据写进当前表单
+let loadSeq = 0;
+
 const deptOptions = ref<OptionType[]>([]);
 const formData = reactive<DeptForm>({
   status: 1,
@@ -213,45 +216,90 @@ function handleSelectionChange(selection: unknown[]) {
 }
 
 async function handleOpenDialog(parentId?: string, deptId?: string) {
-  deptOptions.value = await DeptAPI.getOptions();
+  const seq = ++loadSeq;
   dialog.visible = true;
-  if (deptId) {
-    dialog.title = "修改部门";
-    DeptAPI.getFormData(deptId).then((data) => {
+  formLoading.value = true;
+  try {
+    const options = await DeptAPI.getOptions();
+    if (seq !== loadSeq || !dialog.visible) return;
+    deptOptions.value = options;
+
+    if (deptId) {
+      dialog.title = "修改部门";
+      const data = await DeptAPI.getFormData(deptId);
+      if (seq !== loadSeq || !dialog.visible) return;
       Object.assign(formData, data);
-    });
-  } else {
-    dialog.title = "新增部门";
-    formData.parentId = parentId;
+    } else {
+      dialog.title = "新增部门";
+      formData.parentId = parentId;
+    }
+  } catch {
+    // 接口层已统一提示错误，这里只负责关闭抽屉并释放加载态
+    if (seq === loadSeq) {
+      dialog.visible = false;
+    }
+  } finally {
+    if (seq === loadSeq) {
+      formLoading.value = false;
+    }
   }
 }
 
 function handleSubmit() {
+  // 记录提交时的抽屉代数，迟到响应不得关闭或清空期间重开的其他抽屉
+  const submitSeq = loadSeq;
+  if (!dialog.visible) {
+    if (submitSeq === loadSeq) {
+      formLoading.value = false;
+    }
+    return;
+  }
   formLoading.value = true;
   deptFormRef.value?.validate((valid: boolean) => {
+    // 校验回调是异步的，期间弹窗可能已关闭或重开，过期校验结果不得再提交
+    if (submitSeq !== loadSeq || !dialog.visible) {
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
+      return;
+    }
     if (valid) {
       const deptId = formData.id;
       if (deptId) {
         DeptAPI.update(deptId, formData)
           .then(() => {
             ElMessage.success("修改成功");
-            handleCloseDialog();
             tableRef.value?.reload(true);
+            if (submitSeq === loadSeq && dialog.visible) {
+              handleCloseDialog();
+            }
           })
-          .finally(() => (formLoading.value = false));
+          .finally(() => {
+            if (submitSeq === loadSeq) {
+              formLoading.value = false;
+            }
+          });
       } else {
         DeptAPI.create(formData)
           .then(() => {
             ElMessage.success("新增成功");
-            handleCloseDialog();
             tableRef.value?.reload(true);
+            if (submitSeq === loadSeq && dialog.visible) {
+              handleCloseDialog();
+            }
           })
-          .finally(() => (formLoading.value = false));
+          .finally(() => {
+            if (submitSeq === loadSeq) {
+              formLoading.value = false;
+            }
+          });
       }
       return;
     }
 
-    formLoading.value = false;
+    if (submitSeq === loadSeq) {
+      formLoading.value = false;
+    }
   });
 }
 
@@ -284,13 +332,16 @@ function resetForm() {
   deptFormRef.value?.clearValidate();
 
   formData.id = undefined;
+  formData.name = undefined;
   formData.parentId = undefined;
   formData.status = 1;
   formData.sort = 1;
 }
 
 function handleCloseDialog() {
+  loadSeq += 1;
   dialog.visible = false;
+  formLoading.value = false;
   resetForm();
 }
 </script>

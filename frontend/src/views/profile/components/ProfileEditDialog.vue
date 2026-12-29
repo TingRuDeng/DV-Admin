@@ -2,6 +2,7 @@
   <ProDialog
     v-model="dialogVisible"
     :title="dialog.title"
+    :loading="loading"
     :width="'min(500px, calc(100vw - 32px))'"
     @submit="emit('submit')"
     @cancel="emit('cancel')"
@@ -51,6 +52,7 @@ import { ProfileDialogType, type ProfileDialogState } from "../types";
 
 const props = defineProps<{
   dialog: ProfileDialogState;
+  loading?: boolean;
   passwordForm: PasswordForm;
   passwordPolicy: PasswordPolicy | null;
   profileForm: ProfileForm;

@@ -40,6 +40,9 @@ import type {
 
 // 文件上传 API
 import FileAPI from "@/api/file-api";
+import { createLogger } from "@/utils/logger";
+
+const wangEditorLogger = createLogger("WangEditor");
 
 type InsertImageFn =
   NonNullable<IUploadConfig["customUpload"]> extends (
@@ -81,9 +84,14 @@ const uploadImageConfig: UploadImageConfig = {
   onError() {},
   customUpload(file: File, insertFn: InsertImageFn) {
     // 上传图片成功后沿用当前插入参数顺序，避免改变富文本内容表现。
-    FileAPI.uploadFile(file).then((res) => {
-      insertFn(res.url, res.name, res.url);
-    });
+    FileAPI.uploadFile(file)
+      .then((res) => {
+        insertFn(res.url, res.name, res.url);
+      })
+      .catch((error) => {
+        // 失败提示由请求层统一处理，这里只避免未捕获的 Promise 拒绝
+        wangEditorLogger.error("编辑器图片上传失败:", error);
+      });
   },
 };
 

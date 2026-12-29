@@ -129,8 +129,15 @@ const rules: FormRules = {
       required: true,
       message: "请输入通知内容",
       trigger: "blur",
-      validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
-        if (!value.replace(/<[^>]+>/g, "").trim()) {
+      validator: (_rule: unknown, value: unknown, callback: (error?: Error) => void) => {
+        const html = typeof value === "string" ? value : "";
+        // 富文本里只有图片/视频/音频/表格也算有效内容；纯空白和 &nbsp; 占位视为空
+        const hasMedia = /<(img|video|audio|table)\b/i.test(html);
+        const plainText = html
+          .replace(/&nbsp;|&#160;/gi, " ")
+          .replace(/<[^>]+>/g, "")
+          .trim();
+        if (!hasMedia && !plainText) {
           callback(new Error("请输入通知内容"));
           return;
         }
@@ -201,9 +208,23 @@ function handleUserSelectKeydown(event: KeyboardEvent) {
 
 async function openCreate() {
   resetFormData();
+  const seq = loadSeq;
   dialogState.title = "新增公告";
   dialogState.visible = true;
-  await loadUserOptions([]);
+  formLoading.value = true;
+  try {
+    await loadUserOptions([], seq);
+    if (seq !== loadSeq || !dialogState.visible) return;
+  } catch {
+    // 接口层已统一提示错误，这里只负责关闭抽屉并释放加载态
+    if (seq === loadSeq) {
+      dialogState.visible = false;
+    }
+  } finally {
+    if (seq === loadSeq) {
+      formLoading.value = false;
+    }
+  }
 }
 
 async function openEdit(id: string) {
@@ -211,28 +232,57 @@ async function openEdit(id: string) {
   const seq = loadSeq;
   dialogState.title = "修改公告";
   dialogState.visible = true;
-  const data = await NoticeAPI.getFormData(id);
-  if (seq !== loadSeq) {
-    return;
+  formLoading.value = true;
+  try {
+    const data = await NoticeAPI.getFormData(id);
+    if (seq !== loadSeq || !dialogState.visible) return;
+    const targetUserIds = normalizeUserIds(data.targetUserIds);
+    Object.assign(formData, data, {
+      targetUserIds,
+    });
+    await loadUserOptions(targetUserIds, seq);
+    if (seq !== loadSeq || !dialogState.visible) return;
+  } catch {
+    // 接口层已统一提示错误，这里只负责关闭抽屉并释放加载态
+    if (seq === loadSeq) {
+      dialogState.visible = false;
+    }
+  } finally {
+    if (seq === loadSeq) {
+      formLoading.value = false;
+    }
   }
-  const targetUserIds = normalizeUserIds(data.targetUserIds);
-  Object.assign(formData, data, {
-    targetUserIds,
-  });
-  await loadUserOptions(targetUserIds, seq);
 }
 
 function handleClose() {
+  loadSeq += 1;
   dialogState.visible = false;
+  formLoading.value = false;
   noticeFormRef.value?.resetFields();
   noticeFormRef.value?.clearValidate();
   resetFormData();
 }
 
-const handleSubmit = useDebounceFn(() => {
-  noticeFormRef.value?.validate((valid: boolean) => {
-    if (!valid) {
+const handleSubmit = useDebounceFn((submitSeq: number) => {
+  // 防抖窗口内抽屉可能已关闭或重开，旧提交不得再校验或请求当前表单
+  if (submitSeq !== loadSeq || !dialogState.visible) {
+    if (submitSeq === loadSeq) {
       formLoading.value = false;
+    }
+    return;
+  }
+  noticeFormRef.value?.validate((valid: boolean) => {
+    // 校验回调是异步的，期间抽屉可能已关闭或重开，过期校验结果不得再提交
+    if (submitSeq !== loadSeq || !dialogState.visible) {
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
+      return;
+    }
+    if (!valid) {
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
       return;
     }
 
@@ -241,18 +291,24 @@ const handleSubmit = useDebounceFn(() => {
     request
       .then(() => {
         ElMessage.success(noticeId ? "修改成功" : "新增成功");
-        handleClose();
         emit("success");
+        // 仅当仍是本次提交对应的抽屉时才关闭，避免误关期间重开的新表单
+        if (submitSeq === loadSeq && dialogState.visible) {
+          handleClose();
+        }
       })
       .finally(() => {
-        formLoading.value = false;
+        if (submitSeq === loadSeq) {
+          formLoading.value = false;
+        }
       });
   });
 }, 300);
 
 function handleSubmitWrapper() {
+  const submitSeq = loadSeq;
   formLoading.value = true;
-  handleSubmit();
+  handleSubmit(submitSeq);
 }
 
 defineExpose({

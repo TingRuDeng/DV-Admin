@@ -124,6 +124,9 @@ const dialogState = reactive({
   visible: false,
 });
 
+// 每次打开/关闭递增，丢弃过期请求，避免快速切换时把上一单数据写进当前表单
+let loadSeq = 0;
+
 const drawerSize = computed(() => (appStore.device === DeviceEnum.DESKTOP ? "600px" : "90%"));
 
 const rules: FormRules = {
@@ -155,6 +158,7 @@ async function loadMenuOptions() {
 }
 
 async function openCreate(parent?: string) {
+  const seq = ++loadSeq;
   formData.value = {
     ...createDefaultMenuForm(),
     parentId: parent || "0",
@@ -162,20 +166,48 @@ async function openCreate(parent?: string) {
   initialMenuFormData.value = { ...formData.value };
   dialogState.title = "新增菜单";
   dialogState.visible = true;
-  await loadMenuOptions();
+  formLoading.value = true;
+  try {
+    await loadMenuOptions();
+    if (seq !== loadSeq || !dialogState.visible) return;
+  } catch {
+    // 接口层已统一提示错误，这里只负责关闭抽屉并释放加载态
+    if (seq === loadSeq) {
+      dialogState.visible = false;
+    }
+  } finally {
+    if (seq === loadSeq) {
+      formLoading.value = false;
+    }
+  }
 }
 
 async function openEdit(menuId: string) {
+  const seq = ++loadSeq;
   formData.value = createDefaultMenuForm();
   dialogState.title = "编辑菜单";
   dialogState.visible = true;
-  await loadMenuOptions();
-  const data = await MenuAPI.getFormData(menuId);
-  if (data.parentId === null || data.parentId === undefined) {
-    data.parentId = "0";
+  formLoading.value = true;
+  try {
+    await loadMenuOptions();
+    if (seq !== loadSeq || !dialogState.visible) return;
+    const data = await MenuAPI.getFormData(menuId);
+    if (seq !== loadSeq || !dialogState.visible) return;
+    if (data.parentId === null || data.parentId === undefined) {
+      data.parentId = "0";
+    }
+    initialMenuFormData.value = { ...data };
+    formData.value = data;
+  } catch {
+    // 接口层已统一提示错误，这里只负责关闭抽屉并释放加载态
+    if (seq === loadSeq) {
+      dialogState.visible = false;
+    }
+  } finally {
+    if (seq === loadSeq) {
+      formLoading.value = false;
+    }
   }
-  initialMenuFormData.value = { ...data };
-  formData.value = data;
 }
 
 function handleMenuTypeChange() {
@@ -189,18 +221,34 @@ function handleMenuTypeChange() {
   }
 }
 
-const handleSubmit = useDebounceFn(() => {
-  menuFormRef.value?.validate((isValid: boolean) => {
-    if (!isValid) {
+const handleSubmit = useDebounceFn((submitSeq: number) => {
+  // 防抖窗口内抽屉可能已关闭或重开，旧提交不得再校验或请求当前表单
+  if (submitSeq !== loadSeq || !dialogState.visible) {
+    if (submitSeq === loadSeq) {
       formLoading.value = false;
+    }
+    return;
+  }
+  menuFormRef.value?.validate((isValid: boolean) => {
+    // 校验回调是异步的，期间抽屉可能已关闭或重开，过期校验结果不得再提交
+    if (submitSeq !== loadSeq || !dialogState.visible) {
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
+      return;
+    }
+    if (!isValid) {
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
       return;
     }
 
-    submitMenuForm();
+    submitMenuForm(submitSeq);
   });
 }, 300);
 
-function submitMenuForm() {
+function submitMenuForm(submitSeq: number) {
   const menuId = formData.value.id;
   const submitData = { ...formData.value };
 
@@ -209,7 +257,9 @@ function submitMenuForm() {
   }
   if (menuId && submitData.parentId === menuId) {
     ElMessage.error("父级菜单不能为当前菜单");
-    formLoading.value = false;
+    if (submitSeq === loadSeq) {
+      formLoading.value = false;
+    }
     return;
   }
 
@@ -217,21 +267,29 @@ function submitMenuForm() {
   request
     .then(() => {
       ElMessage.success(menuId ? "修改成功" : "新增成功");
-      handleClose();
       emit("success");
+      // 仅当仍是本次提交对应的抽屉时才关闭，避免误关期间重开的新表单
+      if (submitSeq === loadSeq && dialogState.visible) {
+        handleClose();
+      }
     })
     .finally(() => {
-      formLoading.value = false;
+      if (submitSeq === loadSeq) {
+        formLoading.value = false;
+      }
     });
 }
 
 function handleSubmitWrapper() {
+  const submitSeq = loadSeq;
   formLoading.value = true;
-  handleSubmit();
+  handleSubmit(submitSeq);
 }
 
 function handleClose() {
+  loadSeq += 1;
   dialogState.visible = false;
+  formLoading.value = false;
   menuFormRef.value?.resetFields();
   menuFormRef.value?.clearValidate();
   formData.value = createDefaultMenuForm();

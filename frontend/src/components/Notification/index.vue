@@ -97,6 +97,7 @@ import {
 import { registerRealtimeConnection, unregisterRealtimeConnection } from "@/plugins/realtime";
 import AppIcon from "@/components/AppIcon/index.vue";
 import NoticeOptionTag from "@/views/system/notice/components/NoticeOptionTag.vue";
+import { NOTICE_READ_EVENT } from "@/constants/notice-events";
 
 const noticeList = ref<NoticePageVO[]>([]);
 const noticeDialogVisible = ref(false);
@@ -226,14 +227,32 @@ async function handleMarkAllAsRead() {
   }
 }
 
+// 我的通知页标记已读后同步移除/刷新顶栏未读
+function handleNoticeReadEvent(event: Event) {
+  if (isUnmounted) return;
+  const detail = (event as CustomEvent<{ id?: string }>).detail;
+  const id = detail?.id;
+  if (id) {
+    const index = noticeList.value.findIndex((notice) => notice.id === id);
+    if (index >= 0) {
+      noticeList.value.splice(index, 1);
+      pushedNoticeSequence.delete(id);
+      listVersion++;
+    }
+  }
+  void featchMyNotice();
+}
+
 onMounted(() => {
   registerRealtimeConnection("noticeStream", noticeStream);
+  window.addEventListener(NOTICE_READ_EVENT, handleNoticeReadEvent);
   featchMyNotice();
   noticeStream.start();
 });
 
 onBeforeUnmount(() => {
   isUnmounted = true;
+  window.removeEventListener(NOTICE_READ_EVENT, handleNoticeReadEvent);
   noticeStream.stop();
   unregisterRealtimeConnection("noticeStream");
 });

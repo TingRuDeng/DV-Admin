@@ -1,4 +1,5 @@
 import { AuthStorage } from "@/utils/auth";
+import { useUserStoreHook } from "@/store/modules/user-store";
 
 export interface NoticeStreamPublishedPayload {
   id: string;
@@ -180,7 +181,8 @@ export function useNoticeStream(options: NoticeStreamOptions = {}): NoticeStream
   let stopped = false;
   let unavailable = false;
   let started = false;
-  let tokenRebuildUsed = false;
+  // 记录最近一次触发鉴权失效的令牌，避免服务端持续拒绝同一令牌时死循环重建连接
+  let lastAuthFailedToken: string | null = null;
   let reconnectAttempts = 0;
   let activeController: AbortController | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -206,14 +208,46 @@ export function useNoticeStream(options: NoticeStreamOptions = {}): NoticeStream
     }
   }
 
+  async function refreshTokenAndReconnect(connectionToken: string) {
+    try {
+      await useUserStoreHook().refreshToken();
+    } catch {
+      terminate();
+      return;
+    }
+    if (stopped || unavailable) return;
+    const refreshedToken = AuthStorage.getAccessToken();
+    if (!refreshedToken || refreshedToken === connectionToken) {
+      terminate();
+      return;
+    }
+    reconnectAttempts = 0;
+    clearRetryTimer();
+    // 重建成功后触发 onReconnect，补拉断流期间可能错过的通知快照
+    void connect(true);
+  }
+
   function handleAuthInvalid(connectionToken: string) {
     if (stopped || unavailable) return;
     const currentToken = AuthStorage.getAccessToken();
-    if (currentToken && currentToken !== connectionToken && !tokenRebuildUsed) {
-      tokenRebuildUsed = true;
+    if (currentToken && currentToken !== connectionToken) {
+      if (connectionToken === lastAuthFailedToken) {
+        terminate();
+        return;
+      }
+      lastAuthFailedToken = connectionToken;
       reconnectAttempts = 0;
       clearRetryTimer();
-      void connect(false);
+      void connect(true);
+      return;
+    }
+    if (
+      connectionToken !== lastAuthFailedToken &&
+      AuthStorage.getRefreshToken() &&
+      (!currentToken || currentToken === connectionToken)
+    ) {
+      lastAuthFailedToken = connectionToken;
+      void refreshTokenAndReconnect(connectionToken);
       return;
     }
     terminate();
@@ -282,6 +316,8 @@ export function useNoticeStream(options: NoticeStreamOptions = {}): NoticeStream
         return;
       }
 
+      // 连接成功说明当前令牌已恢复可用，允许后续再次发生令牌失效时重建
+      lastAuthFailedToken = null;
       reconnectAttempts = 0;
       if (isReconnectAttempt) {
         invokeCallback(options.onReconnect);

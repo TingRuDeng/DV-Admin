@@ -14,6 +14,28 @@ let authStorageSyncBound = false;
 let routeInitEpoch = 0;
 let pendingRouteInit: Promise<boolean> | null = null;
 
+function readJwtUserId(token: string | null | undefined): string | null {
+  if (!token) return null;
+  const segments = token.split(".");
+  if (segments.length < 2) return null;
+  try {
+    const normalized = segments[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const payload = JSON.parse(new TextDecoder().decode(bytes)) as {
+      user_id?: unknown;
+      sub?: unknown;
+    };
+    const identity = payload.user_id ?? payload.sub;
+    if (typeof identity === "string" && identity.length > 0) return identity;
+    if (typeof identity === "number" && Number.isFinite(identity)) return String(identity);
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function resetPendingRouteInit(): void {
   routeInitEpoch += 1;
   pendingRouteInit = null;
@@ -73,6 +95,32 @@ export function setupAuthStorageSync() {
   window.addEventListener("storage", async (event) => {
     if (event.storageArea !== window.localStorage) return;
 
+    // 其他标签页切换到新令牌：同一账号的无感刷新不重置内存态，换号时才清理并重拉路由。
+    if (
+      event.key === AUTH_KEYS.ACCESS_TOKEN &&
+      event.newValue &&
+      event.newValue !== event.oldValue
+    ) {
+      const userStore = useUserStore();
+      const previousUserId = readJwtUserId(event.oldValue);
+      const nextUserId = readJwtUserId(event.newValue);
+      const currentUserInfo = userStore.userInfo as
+        | (typeof userStore.userInfo & { userId?: unknown })
+        | undefined;
+      const currentUserId = String(currentUserInfo?.userId ?? currentUserInfo?.id ?? "");
+      const identityChanged =
+        !previousUserId ||
+        !nextUserId ||
+        previousUserId !== nextUserId ||
+        (currentUserId !== "" && currentUserId !== nextUserId);
+      if (!identityChanged) return;
+
+      await userStore.resetAllState({ clearStorage: false });
+      if (router.currentRoute.value.path === "/oidc/callback") return;
+      await router.push("/");
+      return;
+    }
+
     const accessTokenCleared = event.key === AUTH_KEYS.ACCESS_TOKEN && !event.newValue;
     if (event.key !== null && !accessTokenCleared) return;
 
@@ -95,6 +143,11 @@ export function setupPermission() {
     NProgress.start();
 
     try {
+      // OIDC 回调不依赖本地旧令牌，直接放行避免过期令牌触发动态路由初始化把回调打断。
+      if (to.path === "/oidc/callback") {
+        return;
+      }
+
       const isLoggedIn = useUserStore().isLoggedIn();
 
       // 未登录处理

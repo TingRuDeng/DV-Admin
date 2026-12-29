@@ -14,11 +14,18 @@ import { useLayout } from "@/composables/layout/useLayout";
 import LeftLayout from "@/layouts/modes/left/index.vue";
 import { LayoutMode } from "@/enums/settings/layout-enum";
 import { defaultSettings } from "@/settings";
-import { useSettingsStore } from "@/store";
+import { storeToRefs } from "pinia";
+import { useSettingsStore, useTagsViewStore } from "@/store";
+import { useTagsRouteSync } from "@/layouts/components/TagsView/useTagsRouteSync";
 
 const { currentLayout, isMobile } = useLayout();
 const route = useRoute();
 const settingsStore = useSettingsStore();
+const { visitedViews } = storeToRefs(useTagsViewStore());
+const { useRouteTagSync } = useTagsRouteSync(visitedViews);
+
+// 路由页签同步挂在布局层，避免切换布局或标签栏重挂载导致同步中断
+useRouteTagSync();
 
 const TopLayout = defineAsyncComponent(() => import("@/layouts/modes/top/index.vue"));
 const MixLayout = defineAsyncComponent(() => import("@/layouts/modes/mix/index.vue"));

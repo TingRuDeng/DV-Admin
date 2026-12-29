@@ -129,6 +129,7 @@ import NoticeAPI, {
   NoticeDetailVO,
   NoticePageVO,
 } from "@/api/system/notice-api";
+import { NOTICE_READ_EVENT } from "@/constants/notice-events";
 
 const { t } = useI18n();
 const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
@@ -155,11 +156,17 @@ function handleResetQuery() {
 }
 
 // 阅读通知公告
-function handleReadNotice(id: string) {
-  NoticeAPI.getDetail(id).then((data) => {
+async function handleReadNotice(id: string) {
+  try {
+    const data = await NoticeAPI.getDetail(id);
     noticeDialogVisible.value = true;
     noticeDetail.value = data;
-  });
+    // 详情接口会标记已读：刷新列表状态并通知顶栏未读列表同步
+    tableRef.value?.reload();
+    window.dispatchEvent(new CustomEvent(NOTICE_READ_EVENT, { detail: { id } }));
+  } catch {
+    // 请求层已统一提示错误，失败时保持列表状态
+  }
 }
 
 function handleCloseNoticeDialog() {

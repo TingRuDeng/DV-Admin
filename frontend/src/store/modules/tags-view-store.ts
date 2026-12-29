@@ -180,6 +180,15 @@ export const useTagsViewStore = defineStore("tagsView", () => {
     });
   }
 
+  // 认证重置专用：连固定页签一起清空，不保留上一账号的 affix 视图。
+  function resetViews() {
+    return new Promise<TagsViewChangeResult>((resolve) => {
+      visitedViews.value = [];
+      cachedViews.value = [];
+      resolve(createTagsViewChangeResult(visitedViews.value, cachedViews.value));
+    });
+  }
+
   function delAllVisitedViews() {
     return new Promise<TagView[]>((resolve) => {
       const affixTags = visitedViews.value.filter((tag) => tag?.affix);
@@ -249,6 +258,7 @@ export const useTagsViewStore = defineStore("tagsView", () => {
     delLeftViews,
     delRightViews,
     delAllViews,
+    resetViews,
     delAllVisitedViews,
     delAllCachedViews,
     closeCurrentView,

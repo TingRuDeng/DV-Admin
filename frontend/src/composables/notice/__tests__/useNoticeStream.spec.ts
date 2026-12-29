@@ -2,6 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useNoticeStream, type NoticeStreamController } from "@/composables/notice/useNoticeStream";
 import { AuthStorage } from "@/utils/auth";
 
+const mocks = vi.hoisted(() => ({
+  refreshToken: vi.fn<() => Promise<void>>(),
+}));
+
+vi.mock("@/store/modules/user-store", () => ({
+  useUserStoreHook: () => ({
+    refreshToken: mocks.refreshToken,
+  }),
+}));
+
 interface MockSseStream {
   response: Response;
   enqueue: (text: string) => void;
@@ -91,6 +101,8 @@ describe("useNoticeStream", () => {
   beforeEach(() => {
     streams = [];
     controller = null;
+    mocks.refreshToken.mockReset();
+    mocks.refreshToken.mockRejectedValue(new Error("refresh failed"));
     AuthStorage.setTokens("access-token", "refresh-token", true);
     fetchMock = createDefaultFetchMock();
     vi.stubGlobal("fetch", fetchMock);
@@ -265,8 +277,9 @@ describe("useNoticeStream", () => {
     expect(onRetryExhausted).not.toHaveBeenCalled();
   });
 
-  it("401 且令牌已刷新时仅重建一次连接", async () => {
+  it("多次令牌轮换可连续重建连接并触发 onReconnect", async () => {
     vi.useFakeTimers();
+    const onReconnect = vi.fn();
     let callCount = 0;
     fetchMock.mockImplementation((_url: RequestInfo | URL, init?: RequestInit) => {
       callCount += 1;
@@ -282,18 +295,22 @@ describe("useNoticeStream", () => {
       streams.push(stream);
       return Promise.resolve(stream.response);
     });
-    controller = useNoticeStream({ reconnectBaseDelayMs: 10 });
+    controller = useNoticeStream({ onReconnect, reconnectBaseDelayMs: 10 });
     controller.start();
     await flushAsync();
     await vi.advanceTimersByTimeAsync(10_000);
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(fetchMock.mock.calls[1][1]).toMatchObject({
       headers: { Authorization: "Bearer new-token" },
     });
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      headers: { Authorization: "Bearer newer-token" },
+    });
+    expect(onReconnect).toHaveBeenCalledTimes(1);
   });
 
-  it("stream.closed auth_invalid 在令牌未更新时终止", async () => {
+  it("stream.closed auth_invalid 在令牌未更新且刷新失败时终止", async () => {
     controller = useNoticeStream();
     controller.start();
     await flushAsync();
@@ -302,10 +319,12 @@ describe("useNoticeStream", () => {
     streams[0].enqueue('event: stream.closed\ndata: {"reason":"auth_invalid"}\n\n');
     await flushAsync();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(mocks.refreshToken).toHaveBeenCalledTimes(1);
   });
 
-  it("stream.closed auth_invalid 在令牌更新后仅重建一次连接", async () => {
-    controller = useNoticeStream();
+  it("stream.closed auth_invalid 在令牌更新后连续多次轮换续连", async () => {
+    const onReconnect = vi.fn();
+    controller = useNoticeStream({ onReconnect });
     controller.start();
     await flushAsync();
     expect(streams).toHaveLength(1);
@@ -320,7 +339,49 @@ describe("useNoticeStream", () => {
     AuthStorage.setTokens("newer-token", "refresh-token", true);
     streams[1].enqueue('event: stream.closed\ndata: {"reason":"auth_invalid"}\n\n');
     await flushAsync();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      headers: { Authorization: "Bearer newer-token" },
+    });
+    expect(onReconnect).toHaveBeenCalledTimes(2);
+  });
+
+  it("静置会话令牌过期时自动刷新并续连触发 onReconnect", async () => {
+    const onReconnect = vi.fn();
+    mocks.refreshToken.mockImplementation(async () => {
+      AuthStorage.setTokens("refreshed-token", "refresh-token-2", true);
+    });
+    controller = useNoticeStream({ onReconnect });
+    controller.start();
+    await flushAsync();
+    expect(streams).toHaveLength(1);
+
+    streams[0].enqueue('event: stream.closed\ndata: {"reason":"auth_invalid"}\n\n');
+    await flushAsync();
+
+    expect(mocks.refreshToken).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      headers: { Authorization: "Bearer refreshed-token" },
+    });
+    expect(onReconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("同一失效令牌刷新后仍未变化时终止，不循环重连", async () => {
+    mocks.refreshToken.mockImplementation(async () => {
+      AuthStorage.setTokens("access-token", "refresh-token", true);
+    });
+    controller = useNoticeStream();
+    controller.start();
+    await flushAsync();
+    expect(streams).toHaveLength(1);
+
+    streams[0].enqueue('event: stream.closed\ndata: {"reason":"auth_invalid"}\n\n');
+    await flushAsync();
+    await flushAsync();
+
+    expect(mocks.refreshToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("stop 或 disconnect 中断连接并阻止后续重试", async () => {

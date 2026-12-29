@@ -209,7 +209,13 @@ const releaseCompositionEnd = textInputTracker.onCompositionEnd(() => {
   scheduleDebouncedReload();
 });
 
-async function runReload(resetPage: boolean) {
+function getErrorStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== "object") return undefined;
+  const candidate = error as { status?: number; response?: { status?: number } };
+  return candidate.status ?? candidate.response?.status;
+}
+
+async function runReload(resetPage: boolean, allowPageRecovery: boolean = true) {
   if (!props.request) {
     return;
   }
@@ -243,8 +249,36 @@ async function runReload(resetPage: boolean) {
     if (sequence !== requestSequence) {
       return;
     }
+    const total = Number(result?.total ?? 0);
+    if (total === 0) {
+      // 空结果时页码归位，避免停留在已无数据的页
+      innerPage.value = 1;
+    } else {
+      const lastPage = Math.max(1, Math.ceil(total / innerLimit.value));
+      if (innerPage.value > lastPage) {
+        // 总数缩水后钳制到末页，并在同一请求周期内重拉一次
+        innerPage.value = lastPage;
+        if (allowPageRecovery) {
+          await runReload(false, false);
+          return;
+        }
+      }
+    }
     innerData.value = result?.list ?? [];
-    innerTotal.value = Number(result?.total ?? 0);
+    innerTotal.value = total;
+  } catch (error) {
+    if (
+      sequence === requestSequence &&
+      allowPageRecovery &&
+      innerPage.value > 1 &&
+      getErrorStatus(error) === 404
+    ) {
+      // 末页数据被删空后接口可能返回 404，回退到第 1 页重拉一次
+      innerPage.value = 1;
+      await runReload(false, false);
+      return;
+    }
+    throw error;
   } finally {
     if (sequence === requestSequence) {
       if (loadingTimer !== undefined) {
