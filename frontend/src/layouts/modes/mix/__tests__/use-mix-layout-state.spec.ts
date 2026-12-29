@@ -26,6 +26,9 @@ describe("useMixLayoutState", () => {
     expect(resolveMixSideMenuPath("/user", "/system")).toBe("/system/user");
     expect(resolveMixSideMenuPath("role", "/system")).toBe("/system/role");
     expect(resolveMixSideMenuPath("https://example.com", "/system")).toBe("https://example.com");
+    // 一级菜单路径为根路径时不能再拼前缀，否则会出现双斜杠
+    expect(resolveMixSideMenuPath("/user", "/")).toBe("/user");
+    expect(resolveMixSideMenuPath("role", "/")).toBe("/role");
   });
 
   it("keeps top-level paths absolute when the mobile drawer shows the full menu tree", () => {

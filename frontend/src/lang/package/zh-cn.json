@@ -32,7 +32,9 @@
     "oidcProvider": "企业账号",
     "oidcBack": "返回登录",
     "oidcPending": "正在完成单点登录",
-    "oidcDisabledTip": "企业账号登录未启用，请联系管理员配置 OIDC 集成"
+    "oidcDisabledTip": "企业账号登录未启用，请联系管理员配置 OIDC 集成",
+    "captchaRefresh": "刷新验证码",
+    "captchaAlt": "验证码图片"
   },
   "navbar": {
     "logout": "退出登录",
@@ -85,12 +87,13 @@
     "restore": "退出最大化"
   },
   "error": {
-    "unauthorizedTitle": "你没有权限访问该页面",
-    "unauthorizedDesc": "如有需要，请联系管理员申请权限。",
+    "unauthorizedTitle": "登录状态已失效",
+    "unauthorizedDesc": "您的登录凭证已失效，请重新登录后再继续操作。",
     "notFoundTitle": "抱歉，您访问的页面不存在",
     "notFoundDesc": "请确认您输入的网址是否正确，或者点击下方按钮返回首页。",
     "backHome": "返回首页",
     "goBack": "返回上一页",
+    "relogin": "重新登录",
     "forbiddenTitle": "你没有权限访问该页面",
     "forbiddenDesc": "如需开通权限，请联系管理员。"
   },
@@ -103,7 +106,8 @@
     "fair": "一般",
     "good": "良好",
     "strong": "强",
-    "aria": "密码强度：{label}"
+    "aria": "密码强度：{label}",
+    "minLengthHint": "还差 {count} 位"
   },
   "common": {
     "reset": "重置"

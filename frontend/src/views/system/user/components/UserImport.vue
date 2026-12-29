@@ -45,15 +45,18 @@
           <el-button v-if="resultData.length > 0" type="primary" @click="handleShowResult">
             错误信息
           </el-button>
+          <el-button class="ff-button-secondary" :disabled="uploading" @click="cancel">
+            取 消
+          </el-button>
           <el-button
             type="primary"
+            class="ff-button-primary"
             :loading="uploading"
             :disabled="importFormData.files.length === 0"
             @click="submit"
           >
             确 定
           </el-button>
-          <el-button :disabled="uploading" @click="cancel">取 消</el-button>
         </div>
       </template>
     </ProFormDrawer>

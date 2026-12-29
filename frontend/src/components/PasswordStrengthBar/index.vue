@@ -4,19 +4,28 @@
       <div
         class="password-strength__fill"
         :class="`password-strength__fill--${level}`"
-        :style="{ width: `${score * 25}%` }"
+        :style="{ width: `${effectiveScore * 25}%` }"
       />
     </div>
     <span class="password-strength__label" :class="`password-strength__label--${level}`">
       {{ label }}
     </span>
+    <span v-if="remainingLength > 0" class="password-strength__hint">
+      {{ t("passwordStrength.minLengthHint", { count: remainingLength }) }}
+    </span>
   </div>
 </template>
 
 <script setup lang="ts">
-const props = defineProps<{
-  password: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    password: string;
+    minLength?: number;
+  }>(),
+  {
+    minLength: 15,
+  }
+);
 
 const { t } = useI18n();
 
@@ -35,13 +44,27 @@ const score = computed(() => {
   return Math.max(1, s); // 有内容至少 1 格
 });
 
+const remainingLength = computed(() => Math.max(0, props.minLength - props.password.length));
+
+// 未达到最低长度要求时最多只到 fair，避免短密码被误判为绿色安全
+const effectiveScore = computed(() => {
+  if (props.password.length < props.minLength) {
+    return Math.min(score.value, 2);
+  }
+  return score.value;
+});
+
 const level = computed(() => {
   const map = ["", "weak", "fair", "good", "strong"] as const;
-  return map[score.value];
+  return map[effectiveScore.value];
 });
 
 const label = computed(() => t(`passwordStrength.${level.value}`));
-const ariaLabel = computed(() => t("passwordStrength.aria", { label: label.value }));
+const ariaLabel = computed(() => {
+  const base = t("passwordStrength.aria", { label: label.value });
+  if (remainingLength.value <= 0) return base;
+  return `${base}，${t("passwordStrength.minLengthHint", { count: remainingLength.value })}`;
+});
 </script>
 
 <style lang="scss" scoped>
@@ -76,7 +99,7 @@ const ariaLabel = computed(() => t("passwordStrength.aria", { label: label.value
   }
 
   &--good {
-    background: var(--el-color-success-light-3);
+    background: var(--ff-ok);
   }
 
   &--strong {
@@ -97,11 +120,17 @@ const ariaLabel = computed(() => t("passwordStrength.aria", { label: label.value
   }
 
   &--good {
-    color: var(--el-color-success-light-3);
+    color: var(--ff-ok);
   }
 
   &--strong {
     color: var(--el-color-success);
   }
+}
+
+.password-strength__hint {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--ff-color-text-secondary);
 }
 </style>

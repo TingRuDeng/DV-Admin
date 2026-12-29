@@ -3,6 +3,7 @@
     type="button"
     class="hamburger-wrapper"
     :aria-label="label || (isActive ? '收起导航' : '展开导航')"
+    :title="label || (isActive ? '收起导航' : '展开导航')"
     :aria-expanded="isActive"
     :aria-controls="controls"
     @click="toggleClick"

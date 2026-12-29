@@ -456,6 +456,10 @@ html.sidebar-color-blue {
     border-bottom-color: rgba(255, 255, 255, 0.12) !important;
   }
 
+  .layout__sidebar--left .layout__sidebar-toggle {
+    border-top-color: rgba(255, 255, 255, 0.12) !important;
+  }
+
   // 移动端抽屉与 left 悬停预览仍使用玻璃叠层，只把玻璃色调成蓝
   .layout__mobile-menu,
   .layout__sidebar--peeking .layout-sidebar {
@@ -488,8 +492,20 @@ html.sidebar-color-blue {
   }
 
   .navbar .el-breadcrumb__inner,
-  .layout__header .el-breadcrumb__inner {
+  .layout__header .el-breadcrumb__inner,
+  .navbar .el-breadcrumb__inner > span,
+  .layout__header .el-breadcrumb__inner > span,
+  .navbar .el-breadcrumb__item:last-child .el-breadcrumb__inner,
+  .layout__header .el-breadcrumb__item:last-child .el-breadcrumb__inner,
+  .navbar .el-breadcrumb__item:last-child .el-breadcrumb__inner > span,
+  .layout__header .el-breadcrumb__item:last-child .el-breadcrumb__inner > span {
     color: var(--menu-text) !important;
+  }
+
+  .navbar .el-breadcrumb__separator,
+  .layout__header .el-breadcrumb__separator {
+    color: var(--menu-text) !important;
+    background: rgba(255, 255, 255, 0.45) !important;
   }
 
   // 蓝调顶栏上的搜索胶囊：蓝底上叠一层白，描边和聚焦环也换成白色，虹彩色在蓝底上对比不够

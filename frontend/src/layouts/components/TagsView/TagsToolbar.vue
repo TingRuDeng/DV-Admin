@@ -4,6 +4,7 @@
       type="button"
       class="tags-toolbar__button"
       :aria-label="t('tagsView.refreshCurrent')"
+      :title="t('tagsView.refreshCurrent')"
       @click="emit('refresh')"
     >
       <AppIcon name="refresh" :size="15" />
@@ -12,6 +13,7 @@
       type="button"
       class="tags-toolbar__button"
       :aria-label="t(appStore.contentMaximized ? 'tagsView.restore' : 'tagsView.maximize')"
+      :title="t(appStore.contentMaximized ? 'tagsView.restore' : 'tagsView.maximize')"
       :aria-pressed="appStore.contentMaximized"
       @click="appStore.toggleContentMaximized()"
     >

@@ -7,34 +7,28 @@
       :date-text="dateText"
     />
 
-    <section
-      class="dashboard-metrics"
-      :class="{ 'dashboard-metrics--single': !canQueryLogs }"
-      aria-label="工作空间概览"
-    >
-      <template v-if="canQueryLogs">
-        <DashboardMetricCard
-          label="今日操作"
-          :value="stats?.todayCount ?? '-'"
-          icon="scroll-text"
-          accent="blue"
-          :loading="statsLoading"
-        />
-        <DashboardMetricCard
-          label="本周操作"
-          :value="stats?.weekCount ?? '-'"
-          icon="chart-bar"
-          accent="neutral"
-          :loading="statsLoading"
-        />
-        <DashboardMetricCard
-          label="异常请求"
-          :value="stats?.failCount ?? '-'"
-          icon="circle-alert"
-          accent="danger"
-          :loading="statsLoading"
-        />
-      </template>
+    <section v-if="canQueryLogs" class="dashboard-metrics" aria-label="工作空间概览">
+      <DashboardMetricCard
+        label="今日操作"
+        :value="stats?.todayCount ?? '-'"
+        icon="scroll-text"
+        accent="blue"
+        :loading="statsLoading"
+      />
+      <DashboardMetricCard
+        label="本周操作"
+        :value="stats?.weekCount ?? '-'"
+        icon="chart-bar"
+        accent="neutral"
+        :loading="statsLoading"
+      />
+      <DashboardMetricCard
+        label="异常请求"
+        :value="stats?.failCount ?? '-'"
+        icon="circle-alert"
+        accent="danger"
+        :loading="statsLoading"
+      />
       <DashboardMetricCard
         label="未读通知"
         :value="unreadCount"
@@ -52,6 +46,7 @@
           v-if="canQueryLogs"
           :logs="recentLogs"
           :loading="recentLogsLoading"
+          :can-navigate-to-logs="canNavigateToLogs"
           @navigate="handleNavigate"
         />
       </div>
@@ -61,6 +56,7 @@
         :loading="noticeLoading"
         :unread-total="unreadCount"
         @navigate="handleNavigate"
+        @read="handleNoticeRead"
       />
     </div>
   </PageShell>
@@ -76,6 +72,7 @@ import { useTagsViewStore } from "@/store/modules/tags-view-store";
 import { translateRouteTitle } from "@/utils/i18n";
 import { hasAppIcon, normalizeMenuIconName } from "@/components/AppIcon/icon-map";
 import { hasPerm } from "@/utils/auth";
+import { isExternal } from "@/utils";
 import LogAPI, { type LogPageVO } from "@/api/system/log-api";
 import NoticeAPI, { type NoticePageVO } from "@/api/system/notice-api";
 import DashboardHero from "./components/DashboardHero.vue";
@@ -107,6 +104,7 @@ const displayName = computed(
 const stats = ref<import("@/api/system/log-api").LogVisitStats | null>(null);
 const statsLoading = ref(false);
 const canQueryLogs = computed(() => hasPerm("system:logs:query"));
+const canNavigateToLogs = computed(() => isReachableLocation("/system/log"));
 
 // 未读通知
 const unreadCount = ref<number | string>("-");
@@ -165,8 +163,26 @@ onMounted(() => {
 });
 
 function joinRoutePath(parentPath: string, path: string) {
+  if (isExternal(path)) return path;
+  if (path.startsWith("/")) return path;
   const joined = `${parentPath}/${path}`.replace(/\/+/g, "/");
   return joined.startsWith("/") ? joined : `/${joined}`;
+}
+
+function isLayoutDirectory(route: RouteRecordRaw) {
+  const component = route.component as unknown;
+  return (
+    component === "Layout" ||
+    (typeof component === "function" && /layouts\/index\.vue/.test(String(component)))
+  );
+}
+
+function isReachableLocation(path: string) {
+  const resolved = router.resolve(path);
+  if (!resolved.matched.length) return false;
+  return !resolved.matched.some(
+    (record) => record.name === "NotFound" || record.path.includes("pathMatch")
+  );
 }
 
 function collectQuickActions(routeRecords: RouteRecordRaw[], parentPath = "") {
@@ -174,6 +190,7 @@ function collectQuickActions(routeRecords: RouteRecordRaw[], parentPath = "") {
 
   routeRecords.forEach((route) => {
     const meta = route.meta ?? {};
+    if (meta.hidden) return;
     const fullPath = joinRoutePath(parentPath, route.path);
     const children = route.children ?? [];
 
@@ -182,7 +199,16 @@ function collectQuickActions(routeRecords: RouteRecordRaw[], parentPath = "") {
       return;
     }
 
-    if (meta.hidden || fullPath === "/dashboard" || !meta.title) return;
+    // 空 Layout 目录没有可点击页面，不能作为快捷入口
+    if (
+      isLayoutDirectory(route) ||
+      (Array.isArray(route.children) && route.children.length === 0)
+    ) {
+      return;
+    }
+
+    if (fullPath === "/dashboard" || !meta.title) return;
+    if (!isExternal(fullPath) && !isReachableLocation(fullPath)) return;
 
     result.push({
       title: translateRouteTitle(String(meta.title)) ?? String(meta.title),
@@ -194,7 +220,15 @@ function collectQuickActions(routeRecords: RouteRecordRaw[], parentPath = "") {
   return result.slice(0, 8);
 }
 
-const quickActions = computed(() => collectQuickActions(routes.value));
+const fallbackQuickActions: DashboardQuickAction[] = [
+  { title: "个人中心", path: "/profile", icon: "user" },
+  { title: "我的通知", path: "/my-notice", icon: "bell" },
+];
+
+const quickActions = computed(() => {
+  const actions = collectQuickActions(routes.value);
+  return actions.length > 0 ? actions : fallbackQuickActions;
+});
 
 // 最近访问：从页签历史里取，排除首页，最多 6 条，最近的在前
 const tagsViewStore = useTagsViewStore();
@@ -215,6 +249,19 @@ const recentPages = computed<DashboardQuickAction[]>(() =>
 );
 
 function handleNavigate(path: string) {
+  if (isExternal(path)) {
+    window.open(path, "_blank", "noopener,noreferrer");
+    return;
+  }
   void router.push(path);
+}
+
+function handleNoticeRead(id: string) {
+  const next = unreadNotices.value.filter((notice) => notice.id !== id);
+  if (next.length === unreadNotices.value.length) return;
+  unreadNotices.value = next;
+  if (typeof unreadCount.value === "number") {
+    unreadCount.value = Math.max(0, unreadCount.value - 1);
+  }
 }
 </script>

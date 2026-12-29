@@ -20,15 +20,13 @@ export type NavbarActionsTextClass =
 export function resolveNavbarActionsTextClass({
   theme,
   sidebarColorScheme,
-  layout,
 }: NavbarActionsClassOptions): NavbarActionsTextClass {
   if (theme === ThemeMode.DARK) {
     return NAVBAR_ACTIONS_WHITE_TEXT_CLASS;
   }
 
-  const isHeaderLayout = layout === LayoutMode.TOP || layout === LayoutMode.MIX;
   const isClassicBlueHeader =
-    theme === ThemeMode.LIGHT && isHeaderLayout && sidebarColorScheme === SidebarColor.CLASSIC_BLUE;
+    theme === ThemeMode.LIGHT && sidebarColorScheme === SidebarColor.CLASSIC_BLUE;
 
   return isClassicBlueHeader ? NAVBAR_ACTIONS_WHITE_TEXT_CLASS : NAVBAR_ACTIONS_DARK_TEXT_CLASS;
 }

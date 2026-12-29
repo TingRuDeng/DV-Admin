@@ -18,35 +18,20 @@ describe("navbar actions helpers", () => {
     ).toBe(NAVBAR_ACTIONS_WHITE_TEXT_CLASS);
   });
 
-  it("明亮主题顶部布局经典蓝侧边栏使用白色文字", () => {
-    expect(
-      resolveNavbarActionsTextClass({
-        theme: ThemeMode.LIGHT,
-        sidebarColorScheme: SidebarColor.CLASSIC_BLUE,
-        layout: LayoutMode.TOP,
-      })
-    ).toBe(NAVBAR_ACTIONS_WHITE_TEXT_CLASS);
-  });
+  it.each([LayoutMode.LEFT, LayoutMode.TOP, LayoutMode.MIX, LayoutMode.DOUBLE])(
+    "明亮主题经典蓝侧边栏下 %s 布局使用白色文字",
+    (layout) => {
+      expect(
+        resolveNavbarActionsTextClass({
+          theme: ThemeMode.LIGHT,
+          sidebarColorScheme: SidebarColor.CLASSIC_BLUE,
+          layout,
+        })
+      ).toBe(NAVBAR_ACTIONS_WHITE_TEXT_CLASS);
+    }
+  );
 
-  it("明亮主题混合布局经典蓝侧边栏使用白色文字", () => {
-    expect(
-      resolveNavbarActionsTextClass({
-        theme: ThemeMode.LIGHT,
-        sidebarColorScheme: SidebarColor.CLASSIC_BLUE,
-        layout: LayoutMode.MIX,
-      })
-    ).toBe(NAVBAR_ACTIONS_WHITE_TEXT_CLASS);
-  });
-
-  it("明亮主题左侧布局和极简白侧边栏使用深色文字", () => {
-    expect(
-      resolveNavbarActionsTextClass({
-        theme: ThemeMode.LIGHT,
-        sidebarColorScheme: SidebarColor.CLASSIC_BLUE,
-        layout: LayoutMode.LEFT,
-      })
-    ).toBe(NAVBAR_ACTIONS_DARK_TEXT_CLASS);
-
+  it("明亮主题极简白侧边栏使用深色文字", () => {
     expect(
       resolveNavbarActionsTextClass({
         theme: ThemeMode.LIGHT,

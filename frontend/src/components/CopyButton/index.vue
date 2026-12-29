@@ -1,6 +1,6 @@
 <!-- 复制组件 -->
 <template>
-  <el-button link :style="style" @click="handleClipboard">
+  <el-button link :style="style" aria-label="复制" title="复制" @click="handleClipboard">
     <slot>
       <AppIcon name="copy" :size="16" color="var(--el-color-primary)" />
     </slot>
@@ -35,10 +35,10 @@ function handleClipboard() {
     navigator.clipboard
       .writeText(props.text)
       .then(() => {
-        ElMessage.success("Copy successfully");
+        ElMessage.success("复制成功");
       })
       .catch((error) => {
-        ElMessage.warning("Copy failed");
+        ElMessage.warning("复制失败");
         copyButtonLogger.error("复制失败:", error);
       });
   } else {
@@ -52,12 +52,12 @@ function handleClipboard() {
     try {
       const successful = document.execCommand("copy");
       if (successful) {
-        ElMessage.success("Copy successfully!");
+        ElMessage.success("复制成功");
       } else {
-        ElMessage.warning("Copy failed!");
+        ElMessage.warning("复制失败");
       }
     } catch (err) {
-      ElMessage.error("Copy failed.");
+      ElMessage.error("复制失败");
       copyButtonLogger.error("兼容复制失败:", err);
     } finally {
       document.body.removeChild(input);

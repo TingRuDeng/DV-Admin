@@ -140,8 +140,8 @@ describe("dashboard permission gating", () => {
     });
     await flushPromises();
 
-    expect(wrapper.findAll(".dashboard-metric")).toHaveLength(1);
-    expect(wrapper.find(".dashboard-metrics--single").exists()).toBe(true);
+    expect(wrapper.findAll(".dashboard-metric")).toHaveLength(0);
+    expect(wrapper.find(".dashboard-metrics").exists()).toBe(false);
     expect(wrapper.find(".dashboard-recent-logs").exists()).toBe(false);
     expect(LogAPI.getVisitStats).not.toHaveBeenCalled();
     expect(LogAPI.getPage).not.toHaveBeenCalled();

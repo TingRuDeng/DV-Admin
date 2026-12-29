@@ -1,10 +1,15 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LogPageVO } from "@/api/system/log-api";
+import NoticeAPI from "@/api/system/notice-api";
 import DashboardMetricCard from "../DashboardMetricCard.vue";
 import DashboardQuickActions from "../DashboardQuickActions.vue";
 import DashboardRecentLogs from "../DashboardRecentLogs.vue";
 import DashboardUnreadNotices from "../DashboardUnreadNotices.vue";
+
+vi.mock("@/api/system/notice-api", () => ({
+  default: { getDetail: vi.fn() },
+}));
 
 const elButtonStub = {
   template: "<button><slot /></button>",
@@ -72,7 +77,14 @@ describe("dashboard components", () => {
     expect(items[0].find(".dashboard-notice__meta").text()).toContain("管理员");
   });
 
-  it("navigates to my notices when a notice is clicked", async () => {
+  it("loads the notice detail, marks it read and removes it from the list", async () => {
+    vi.mocked(NoticeAPI.getDetail).mockResolvedValue({
+      id: "1",
+      title: "待读通知",
+      content: "内容",
+      publishStatus: 1,
+      publisherName: "管理员",
+    });
     const wrapper = mount(DashboardUnreadNotices, {
       props: {
         notices: [{ id: "1", title: "待读通知", publisherName: "管理员" }],
@@ -82,8 +94,13 @@ describe("dashboard components", () => {
     });
 
     await wrapper.find(".dashboard-notice").trigger("click");
+    await Promise.resolve();
+    await Promise.resolve();
 
-    expect(wrapper.emitted("navigate")?.[0]).toEqual(["/my-notice"]);
+    expect(NoticeAPI.getDetail).toHaveBeenCalledWith("1");
+    expect(wrapper.emitted("read")?.[0]).toEqual(["1"]);
+    expect(wrapper.findAll(".dashboard-notice")).toHaveLength(0);
+    expect(wrapper.find(".dashboard-notices__badge").text()).toBe("0");
   });
 
   it("renders recent operation logs with semantic status tags", () => {
@@ -126,6 +143,15 @@ describe("dashboard components", () => {
     await wrapper.find(".dashboard-recent-logs__all").trigger("click");
 
     expect(wrapper.emitted("navigate")?.[0]).toEqual(["/system/log"]);
+  });
+
+  it("hides the full log link when the log page is unreachable", () => {
+    const wrapper = mount(DashboardRecentLogs, {
+      props: { logs: [], canNavigateToLogs: false },
+      global: { stubs: { "el-tag": elTagStub } },
+    });
+
+    expect(wrapper.find(".dashboard-recent-logs__all").exists()).toBe(false);
   });
 
   it("omits the operator placeholder when a log has no username", () => {

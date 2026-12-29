@@ -11,6 +11,7 @@
           v-model="queryParams.search"
           class="ff-management-toolbar__keyword"
           placeholder="输入部门名称"
+          clearable
           @keyup.enter="handleQuery"
         >
           <template #prefix><AppIcon name="search" :size="15" /></template>
@@ -46,7 +47,8 @@
           v-hasPerm="['system:departments:delete']"
           type="danger"
           plain
-          :disabled="selectIds.length === 0"
+          :loading="loading"
+          :disabled="selectIds.length === 0 || loading"
           class="ff-button-danger"
           @click="handleDelete()"
         >
@@ -64,6 +66,7 @@
         :params="queryParams"
         :show-pagination="false"
         :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
+        :expand-row-keys="rootExpandKeys"
         @selection-change="handleSelectionChange"
       >
         <template #default>
@@ -93,12 +96,8 @@
                   type="primary"
                   link
                   size="small"
-                  class="ff-row-action-icon"
-                  title="新增"
-                  aria-label="新增"
                   @click.stop="handleOpenDialog(scope.row.id, undefined)"
                 >
-                  <template #icon><AppIcon name="plus" :size="15" /></template>
                   新增
                 </el-button>
                 <el-button
@@ -106,12 +105,8 @@
                   type="primary"
                   link
                   size="small"
-                  class="ff-row-action-icon"
-                  title="编辑"
-                  aria-label="编辑"
                   @click.stop="handleOpenDialog(scope.row.parentId, scope.row.id)"
                 >
-                  <template #icon><AppIcon name="pencil" :size="15" /></template>
                   编辑
                 </el-button>
                 <el-button
@@ -119,12 +114,8 @@
                   type="danger"
                   link
                   size="small"
-                  class="ff-row-action-icon"
-                  title="删除"
-                  aria-label="删除"
-                  @click.stop="handleDelete(scope.row.id)"
+                  @click.stop="handleDelete(scope.row)"
                 >
-                  <template #icon><AppIcon name="trash" :size="15" /></template>
                   删除
                 </el-button>
               </div>
@@ -166,15 +157,21 @@ import ProTable from "@/components/ProTable/index.vue";
 import type { ProTableExpose } from "@/components/ProTable/types";
 import { createListRequest } from "@/utils/pro-table-request";
 import { hasFilterValue } from "@/utils/filter-value";
+import { runExclusive } from "@/utils/exclusive-action";
+import { createLogger } from "@/utils/logger";
 import DeptAPI, { DeptForm, DeptQuery, DeptVO } from "@/api/system/dept-api";
 import DeptFormDrawer from "./components/DeptFormDrawer.vue";
+
+const deptLogger = createLogger("Dept");
 
 const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const deptFormRef = ref<InstanceType<typeof DeptFormDrawer> | null>(null);
 const tableRef = ref<ProTableExpose | null>(null);
 
 const formLoading = ref(false);
+const loading = ref(false);
 const selectIds = ref<string[]>([]);
+const rootExpandKeys = ref<string[]>([]);
 const queryParams = reactive<DeptQuery>({});
 
 const dialog = reactive({
@@ -197,9 +194,15 @@ const rules = reactive({
   sort: [{ required: true, message: "显示排序不能为空", trigger: "blur" }],
 });
 
-const requestTableData = createListRequest<DeptQuery, DeptVO>(DeptAPI.getList, {
-  stripPagination: true,
-});
+// 返回结果后记录顶层部门，供 el-table 首次渲染时默认展开首层
+const requestTableData = createListRequest<DeptQuery, DeptVO>(
+  async (query) => {
+    const list = await DeptAPI.getList(query);
+    rootExpandKeys.value = list.filter((item) => !item.parentId).map((item) => String(item.id));
+    return list;
+  },
+  { stripPagination: true }
+);
 
 function handleQuery() {
   tableRef.value?.reload(true);
@@ -303,28 +306,37 @@ function handleSubmit() {
   });
 }
 
-function handleDelete(deptId?: string | number) {
-  const deptIds = deptId !== undefined ? [deptId] : selectIds.value;
-  if (!deptIds || (Array.isArray(deptIds) && deptIds.length === 0)) {
+function handleDelete(row?: DeptVO) {
+  const deptIds = row?.id ? [row.id] : selectIds.value;
+  if (deptIds.length === 0) {
     ElMessage.warning("请勾选删除项");
     return;
   }
 
-  ElMessageBox.confirm("确认删除该部门? 请确保部门下无子部门。", "警告", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  }).then(
-    () => {
-      DeptAPI.deleteByIds(deptIds)
-        .then(() => {
-          ElMessage.success("删除成功");
-          tableRef.value?.reload(true);
-        })
-        .finally(() => undefined);
-    },
-    () => undefined
-  );
+  const confirmMessage = row?.id
+    ? `确认删除部门「${row.name ?? row.id}」？请确保部门下无子部门。`
+    : `确认删除已选中的 ${deptIds.length} 个部门？请确保部门下无子部门。`;
+
+  void runExclusive(loading, async () => {
+    try {
+      await ElMessageBox.confirm(confirmMessage, "警告", {
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      });
+    } catch {
+      return;
+    }
+
+    try {
+      await DeptAPI.deleteByIds(deptIds);
+      ElMessage.success("删除成功");
+      tableRef.value?.reload(true);
+    } catch (error: unknown) {
+      // 请求拦截器负责用户提示，这里保留页面侧错误上下文并消费拒绝。
+      deptLogger.error("删除部门失败:", error);
+    }
+  });
 }
 
 function resetForm() {

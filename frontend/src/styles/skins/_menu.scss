@@ -25,6 +25,14 @@
   background: var(--ff-hover) !important;
 }
 
+// 键盘 Tab 进入菜单时给出清晰焦点圈，鼠标点击不触发
+.el-menu-item:focus-visible,
+.el-sub-menu__title:focus-visible,
+.menu-item-link:focus-visible {
+  outline: 2px solid var(--ff-iri-b);
+  outline-offset: -2px;
+}
+
 .el-menu-item.is-active {
   position: relative;
   font-weight: 600 !important;
@@ -226,4 +234,17 @@ html.sidebar-color-blue .layout-double__rail {
 
 html.sidebar-color-blue .layout-double__panel-title {
   color: #ffffff;
+}
+
+// 经典蓝深底下焦点圈用白色，否则与底色糊在一起
+html.sidebar-color-blue
+  :is(
+    .layout__sidebar,
+    .layout__sidebar--left,
+    .layout__mobile-menu,
+    .layout-double__panel,
+    .layout__header
+  )
+  :is(.el-menu-item, .el-sub-menu__title, .menu-item-link):focus-visible {
+  outline-color: rgba(255, 255, 255, 0.85);
 }

@@ -7,7 +7,12 @@
       >
         {{ translateRouteTitle(item.meta.title) }}
       </span>
-      <a v-else class="breadcrumb-item__label" @click.prevent="handleLink(item)">
+      <a
+        v-else
+        class="breadcrumb-item__label"
+        :href="resolveLinkHref(item)"
+        @click.prevent="handleLink(item)"
+      >
         {{ translateRouteTitle(item.meta.title) }}
       </a>
     </el-breadcrumb-item>
@@ -15,19 +20,23 @@
 </template>
 
 <script setup lang="ts">
-import type { RouteLocationMatched, RouteLocationRaw } from "vue-router";
+import type { RouteLocationMatched, RouteLocationRaw, RouteLocationResolved } from "vue-router";
 import { compile } from "path-to-regexp";
 import router from "@/router";
 import { translateRouteTitle } from "@/utils/i18n";
 import { createLogger } from "@/utils/logger";
 
-type BreadcrumbRoute = Pick<RouteLocationMatched, "path" | "name" | "meta" | "redirect">;
+type BreadcrumbRoute = Pick<
+  RouteLocationMatched,
+  "path" | "name" | "meta" | "redirect" | "children"
+>;
 
 const DASHBOARD_BREADCRUMB: BreadcrumbRoute = {
   path: "/dashboard",
   name: "Dashboard",
   meta: { title: "dashboard" },
   redirect: undefined,
+  children: [],
 };
 
 const breadcrumbLogger = createLogger("Breadcrumb");
@@ -65,8 +74,17 @@ function isDashboard(route: BreadcrumbRoute | undefined) {
 function handleLink(item: BreadcrumbRoute) {
   const { redirect, path } = item;
   if (redirect) {
-    router.push(resolveRedirect(redirect)).catch((err) => {
-      breadcrumbLogger.warn("面包屑重定向跳转失败:", err);
+    const target = resolveRedirect(redirect);
+    if (isReachableTarget(target)) {
+      router.push(target).catch((err) => {
+        breadcrumbLogger.warn("面包屑重定向跳转失败:", err);
+      });
+      return;
+    }
+    const fallback = findFirstReachableChild(item, item.path);
+    if (!fallback) return;
+    router.push(fallback).catch((err) => {
+      breadcrumbLogger.warn("面包屑子路由回退失败:", err);
     });
     return;
   }
@@ -80,6 +98,55 @@ function resolveRedirect(redirect: NonNullable<BreadcrumbRoute["redirect"]>): Ro
     return redirect(currentRoute, currentRoute);
   }
   return redirect;
+}
+
+function isReachableResolved(resolved: RouteLocationResolved) {
+  if (!resolved.matched.length) return false;
+  return !resolved.matched.some(
+    (record) => record.name === "NotFound" || record.path.includes("pathMatch")
+  );
+}
+
+function isReachableTarget(target: RouteLocationRaw) {
+  try {
+    return isReachableResolved(router.resolve(target));
+  } catch {
+    return false;
+  }
+}
+
+function joinChildPath(parentPath: string, childPath: string) {
+  if (childPath.startsWith("/")) return childPath;
+  const base = parentPath.endsWith("/") ? parentPath.slice(0, -1) : parentPath;
+  return `${base}/${childPath}`.replace(/\/+/g, "/");
+}
+
+function findFirstReachableChild(
+  item: BreadcrumbRoute,
+  parentPath: string
+): RouteLocationRaw | undefined {
+  for (const child of item.children ?? []) {
+    if (child.meta?.hidden) continue;
+    const childPath = joinChildPath(parentPath, child.path);
+    if (child.children?.length) {
+      const nested = findFirstReachableChild(child as BreadcrumbRoute, childPath);
+      if (nested) return nested;
+      continue;
+    }
+    if (isReachableTarget(childPath)) return childPath;
+  }
+  return undefined;
+}
+
+function resolveLinkHref(item: BreadcrumbRoute) {
+  if (item.redirect && item.redirect !== "noredirect") {
+    const target = resolveRedirect(item.redirect);
+    if (typeof target === "string") return target;
+    if (target && typeof target === "object" && "path" in target && target.path) {
+      return String(target.path);
+    }
+  }
+  return item.path;
 }
 
 watch(

@@ -32,7 +32,9 @@
     "oidcProvider": "Enterprise account",
     "oidcBack": "Back to sign in",
     "oidcPending": "Completing single sign-on",
-    "oidcDisabledTip": "Enterprise login is not enabled — contact your administrator to configure OIDC"
+    "oidcDisabledTip": "Enterprise login is not enabled — contact your administrator to configure OIDC",
+    "captchaRefresh": "Refresh verification code",
+    "captchaAlt": "Verification code image"
   },
   "navbar": {
     "logout": "Logout",
@@ -85,12 +87,13 @@
     "restore": "Exit maximize"
   },
   "error": {
-    "unauthorizedTitle": "You don't have access to this page",
-    "unauthorizedDesc": "Contact your administrator to request permission.",
+    "unauthorizedTitle": "Your session has expired",
+    "unauthorizedDesc": "Your login credentials are no longer valid. Please sign in again.",
     "notFoundTitle": "Page not found",
     "notFoundDesc": "Please double-check the URL, or click below to go home.",
     "backHome": "Back to home",
     "goBack": "Go back",
+    "relogin": "Sign in again",
     "forbiddenTitle": "Access denied",
     "forbiddenDesc": "Contact your administrator if you think this is a mistake."
   },
@@ -103,7 +106,8 @@
     "fair": "Fair",
     "good": "Good",
     "strong": "Strong",
-    "aria": "Password strength: {label}"
+    "aria": "Password strength: {label}",
+    "minLengthHint": "{count} characters to go"
   },
   "common": {
     "reset": "Reset"

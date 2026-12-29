@@ -95,7 +95,14 @@ async function open(id: string) {
   }
 }
 
+function openDetail(notice: NoticeDetailVO) {
+  loadSeq += 1;
+  currentNotice.value = notice;
+  detailDialog.visible = true;
+}
+
 defineExpose({
   open,
+  openDetail,
 });
 </script>

@@ -4,6 +4,7 @@
       type="button"
       class="navbar-icon-button"
       :aria-label="notificationAriaLabel"
+      :title="notificationAriaLabel"
       aria-haspopup="menu"
     >
       <el-badge v-if="noticeList.length > 0" :value="noticeList.length" :max="99">
@@ -14,21 +15,28 @@
     </button>
 
     <template #dropdown>
-      <div class="p-5">
+      <div
+        class="notification-panel p-5"
+        :class="noticeList.length > 0 ? 'notification-panel--list' : 'notification-panel--empty'"
+      >
         <template v-if="noticeList.length > 0">
-          <div v-for="(item, index) in noticeList" :key="index" class="w-500px py-3">
-            <div class="flex-y-center">
+          <div
+            v-for="(item, index) in noticeList"
+            :key="index"
+            class="notification-panel__item py-3"
+          >
+            <div class="flex-y-center min-w-0">
               <NoticeOptionTag kind="type" :value="item.type" size="small" />
               <el-text
                 size="small"
-                class="w-200px cursor-pointer !ml-2 !flex-1"
+                class="notification-panel__title min-w-0 cursor-pointer !ml-2 !flex-1"
                 truncated
                 @click="handleReadNotice(item.id)"
               >
                 {{ item.title }}
               </el-text>
 
-              <div class="text-xs text-gray">
+              <div class="notification-panel__time flex-none text-xs text-gray">
                 {{ item.publishTime }}
               </div>
             </div>
@@ -50,7 +58,7 @@
           </div>
         </template>
         <template v-else>
-          <div class="flex-center h-150px w-350px">
+          <div class="flex-center h-150px">
             <el-empty :image-size="50" description="暂无消息" />
           </div>
         </template>
@@ -98,6 +106,7 @@ import { registerRealtimeConnection, unregisterRealtimeConnection } from "@/plug
 import AppIcon from "@/components/AppIcon/index.vue";
 import NoticeOptionTag from "@/views/system/notice/components/NoticeOptionTag.vue";
 import { NOTICE_READ_EVENT } from "@/constants/notice-events";
+import { AuthStorage } from "@/utils/auth";
 
 const noticeList = ref<NoticePageVO[]>([]);
 const noticeDialogVisible = ref(false);
@@ -246,6 +255,8 @@ function handleNoticeReadEvent(event: Event) {
 onMounted(() => {
   registerRealtimeConnection("noticeStream", noticeStream);
   window.addEventListener(NOTICE_READ_EVENT, handleNoticeReadEvent);
+  // 未登录或令牌已失效时不发请求、不建流，避免 401 与无意义的实时连接重试
+  if (!AuthStorage.getAccessToken()) return;
   featchMyNotice();
   noticeStream.start();
 });
@@ -258,4 +269,32 @@ onBeforeUnmount(() => {
 });
 </script>
 
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+// 通知面板随视口收缩，窄屏保留 16px 左右安全边距，避免 500px/350px 固定宽度横向溢出
+.notification-panel {
+  min-width: 0;
+  max-width: calc(100vw - 32px);
+}
+
+.notification-panel--list {
+  width: min(460px, calc(100vw - 48px));
+}
+
+.notification-panel--empty {
+  width: min(320px, calc(100vw - 48px));
+}
+
+.notification-panel__item {
+  width: 100%;
+  min-width: 0;
+}
+
+.notification-panel__title {
+  min-width: 0;
+}
+
+.notification-panel__time {
+  margin-left: 8px;
+  white-space: nowrap;
+}
+</style>

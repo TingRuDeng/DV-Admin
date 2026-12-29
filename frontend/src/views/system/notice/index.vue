@@ -127,7 +127,7 @@
           <el-table-column align="right" fixed="right" label="操作" width="206">
             <template #default="scope">
               <div class="ff-management-row-actions">
-                <el-button type="primary" link @click="openDetailDialog(scope.row.id)">
+                <el-button type="primary" link size="small" @click="openDetailDialog(scope.row.id)">
                   查看
                 </el-button>
                 <el-button
@@ -135,7 +135,9 @@
                   v-hasPerm="['system:notices:publish']"
                   type="primary"
                   link
-                  @click="handlePublish(scope.row.id)"
+                  size="small"
+                  :disabled="loading"
+                  @click="handlePublish(scope.row)"
                 >
                   发布
                 </el-button>
@@ -144,7 +146,9 @@
                   v-hasPerm="['system:notices:revoke']"
                   type="primary"
                   link
-                  @click="handleRevoke(scope.row.id)"
+                  size="small"
+                  :disabled="loading"
+                  @click="handleRevoke(scope.row)"
                 >
                   撤回
                 </el-button>
@@ -153,6 +157,7 @@
                   v-hasPerm="['system:notices:edit']"
                   type="primary"
                   link
+                  size="small"
                   @click="handleOpenDialog(scope.row.id)"
                 >
                   编辑
@@ -162,9 +167,10 @@
                   v-hasPerm="['system:notices:delete']"
                   type="danger"
                   link
+                  size="small"
                   :loading="loading"
                   :disabled="loading"
-                  @click="handleDelete(scope.row.id)"
+                  @click="handleDelete(scope.row)"
                 >
                   删除
                 </el-button>
@@ -215,6 +221,7 @@ import NoticeFormDrawer from "./components/NoticeFormDrawer.vue";
 import NoticeStatusTag from "./components/NoticeStatusTag.vue";
 
 const noticeBatchDeleteLogger = createLogger("NoticeBatchDelete");
+const noticeActionLogger = createLogger("NoticeAction");
 const queryFormRef = ref<InstanceType<typeof ManagementToolbar> | null>(null);
 const noticeDetailDialogRef = ref<InstanceType<typeof NoticeDetailDialog> | null>(null);
 const noticeFormDrawerRef = ref<InstanceType<typeof NoticeFormDrawer> | null>(null);
@@ -253,19 +260,59 @@ async function handleOpenDialog(id?: string) {
   await noticeFormDrawerRef.value?.openCreate();
 }
 
-// 发布通知公告
-function handlePublish(id: string) {
-  NoticeAPI.publish(id).then(() => {
-    ElMessage.success("发布成功");
-    tableRef.value?.reload(true);
+// 发布通知公告：确认框与请求共用互斥状态，避免连点弹出多个确认框或重复提交
+function handlePublish(row: NoticePageVO) {
+  const id = row.id;
+  if (!id) return;
+
+  void runExclusive(loading, async () => {
+    try {
+      await ElMessageBox.confirm(
+        `确认发布通知「${row.title ?? id}」？发布后将即时推送给目标用户。`,
+        "提示",
+        {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning",
+        }
+      );
+    } catch {
+      return;
+    }
+
+    try {
+      await NoticeAPI.publish(id);
+      ElMessage.success("发布成功");
+      tableRef.value?.reload(true);
+    } catch (error: unknown) {
+      noticeActionLogger.error("发布通知失败:", error);
+    }
   });
 }
 
-// 撤回通知公告
-function handleRevoke(id: string) {
-  NoticeAPI.revoke(id).then(() => {
-    ElMessage.success("撤回成功");
-    tableRef.value?.reload(true);
+// 撤回通知公告：确认框与请求共用互斥状态，避免连点弹出多个确认框或重复提交
+function handleRevoke(row: NoticePageVO) {
+  const id = row.id;
+  if (!id) return;
+
+  void runExclusive(loading, async () => {
+    try {
+      await ElMessageBox.confirm(`确认撤回通知「${row.title ?? id}」？`, "提示", {
+        confirmButtonText: "确定",
+        cancelButtonText: "取消",
+        type: "warning",
+      });
+    } catch {
+      return;
+    }
+
+    try {
+      await NoticeAPI.revoke(id);
+      ElMessage.success("撤回成功");
+      tableRef.value?.reload(true);
+    } catch (error: unknown) {
+      noticeActionLogger.error("撤回通知失败:", error);
+    }
   });
 }
 
@@ -289,16 +336,20 @@ function presentBatchDeleteResult(result: BatchDeleteResult) {
 }
 
 // 删除通知公告
-function handleDelete(id?: string) {
-  const deleteIds = id !== undefined ? [id] : selectIds.value;
+function handleDelete(row?: NoticePageVO) {
+  const deleteIds = row?.id ? [row.id] : selectIds.value;
   if (deleteIds.length === 0) {
     ElMessage.warning("请勾选删除项");
     return;
   }
 
+  const confirmMessage = row?.id
+    ? `确认删除通知公告「${row.title ?? row.id}」？该操作不可撤销。`
+    : `确认删除已选中的 ${deleteIds.length} 条通知公告？该操作不可撤销。`;
+
   void runExclusive(loading, async () => {
     try {
-      await ElMessageBox.confirm("确认删除已选中的通知公告? 该操作不可撤销。", "警告", {
+      await ElMessageBox.confirm(confirmMessage, "警告", {
         confirmButtonText: "确定",
         cancelButtonText: "取消",
         type: "warning",

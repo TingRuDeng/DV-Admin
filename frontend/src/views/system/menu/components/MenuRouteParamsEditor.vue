@@ -18,21 +18,25 @@
 
       <el-input v-model="item.value" placeholder="参数值" style="width: 100px" />
 
-      <AppIcon
+      <button
         v-if="params.indexOf(item) === params.length - 1"
-        name="plus"
-        :size="18"
-        class="cursor-pointer text-success"
-        style="vertical-align: -0.15em"
+        type="button"
+        class="ff-inline-icon-button ff-inline-icon-button--success"
+        title="新增一行路由参数"
+        aria-label="新增一行路由参数"
         @click="params.push({ key: '', value: '' })"
-      />
-      <AppIcon
-        name="trash"
-        :size="18"
-        class="cursor-pointer text-danger"
-        style="vertical-align: -0.15em"
+      >
+        <AppIcon name="plus" :size="18" />
+      </button>
+      <button
+        type="button"
+        class="ff-inline-icon-button ff-inline-icon-button--danger"
+        title="删除该路由参数"
+        aria-label="删除该路由参数"
         @click="params.splice(params.indexOf(item), 1)"
-      />
+      >
+        <AppIcon name="trash" :size="18" />
+      </button>
     </div>
   </div>
 </template>

@@ -21,17 +21,22 @@
       <div class="navbar-actions__item">
         <LangSelect />
       </div>
-
-      <!-- 通知 -->
-      <div class="navbar-actions__item">
-        <Notification />
-      </div>
     </template>
+
+    <!-- 通知：窄屏也保留，未读与实时推送不能因为屏幕小就消失 -->
+    <div class="navbar-actions__item">
+      <Notification />
+    </div>
 
     <!-- 用户菜单 -->
     <div class="navbar-actions__item">
       <el-dropdown trigger="click">
-        <button type="button" class="user-profile" :aria-label="t('navbar.userMenu')">
+        <button
+          type="button"
+          class="user-profile"
+          :aria-label="t('navbar.userMenu')"
+          :title="t('navbar.userMenu')"
+        >
           <img
             v-if="avatarUrl && !avatarLoadFailed"
             class="user-profile__avatar"
@@ -83,6 +88,7 @@
       type="button"
       class="navbar-actions__item navbar-actions__button"
       :aria-label="t('navbar.settings')"
+      :title="t('navbar.settings')"
       @click="handleSettingsClick"
     >
       <AppIcon name="palette" :size="17" />

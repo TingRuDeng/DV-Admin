@@ -264,12 +264,3 @@ $breakpoint-2xl: 1536px; // 超超大屏幕
   min-width: 44px;
   min-height: 44px;
 }
-
-// 移动端按钮优化
-@include md-down {
-  .el-button {
-    min-height: 44px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-  }
-}

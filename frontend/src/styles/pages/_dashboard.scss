@@ -92,10 +92,6 @@
   gap: 12px;
 }
 
-.dashboard-metrics--single {
-  grid-template-columns: minmax(0, 320px);
-}
-
 .dashboard-metric {
   --metric-accent: var(--ff-iri-b);
 
@@ -279,9 +275,6 @@
   font-size: 13px;
   color: var(--ff-color-text-secondary);
   text-align: center;
-  background: var(--ff-color-bg-panel);
-  border: 1px solid var(--ff-line);
-  border-radius: var(--ff-radius-control);
 }
 
 .dashboard-recent {

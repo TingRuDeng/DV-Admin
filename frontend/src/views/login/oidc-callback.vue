@@ -40,6 +40,8 @@ const userStore = useUserStore();
 
 const providerName = import.meta.env.VITE_OIDC_PROVIDER_NAME || t("login.oidcProvider");
 const errorMessage = ref("");
+// 回调失败时带用户回到发起登录前的目标页，避免重登后丢失原页面
+const savedRedirect = ref<string | undefined>();
 
 function queryText(name: string) {
   const value = route.query[name];
@@ -47,6 +49,11 @@ function queryText(name: string) {
 }
 
 function backToLogin() {
+  const redirect = resolveSafeRedirect(savedRedirect.value);
+  if (redirect && redirect !== "/") {
+    router.replace({ path: "/login", query: { redirect } });
+    return;
+  }
   router.replace("/login");
 }
 
@@ -58,6 +65,7 @@ onMounted(async () => {
   // 授权码只能用一次，也不应留在地址栏、浏览器历史或之后的 Referer 里
   window.history.replaceState(window.history.state, "", route.path);
   const flow = takeOidcFlow();
+  savedRedirect.value = flow?.redirect;
 
   if (providerError) {
     errorMessage.value = MESSAGE_PROVIDER_DENIED;

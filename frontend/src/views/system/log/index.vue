@@ -120,7 +120,7 @@
           start-placeholder="开始时间"
           end-placeholder="截止时间"
           value-format="YYYY-MM-DD"
-          style="width: 200px"
+          style="width: 248px"
         />
       </el-form-item>
 

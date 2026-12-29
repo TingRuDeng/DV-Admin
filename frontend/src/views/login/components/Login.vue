@@ -6,6 +6,7 @@
       :rules="loginRules"
       size="large"
       :validate-on-rule-change="false"
+      @submit.prevent="handleLoginSubmit"
     >
       <!-- 用户名 -->
       <el-form-item prop="username">
@@ -33,8 +34,8 @@
             autocomplete="current-password"
             type="password"
             show-password
-            @keyup="checkCapsLock"
-            @keyup.enter="handleLoginSubmit"
+            @keydown="checkCapsLock"
+            @blur="isCapsLock = false"
           />
         </el-form-item>
       </el-tooltip>
@@ -52,9 +53,14 @@
             autocomplete="off"
             clearable
             class="flex-1"
-            @keyup.enter="handleLoginSubmit"
           />
-          <div cursor-pointer h-42px w-120px flex-center @click="getCaptcha">
+          <button
+            type="button"
+            class="login-captcha__refresh"
+            :aria-label="t('login.captchaRefresh')"
+            :title="t('login.captchaRefresh')"
+            @click="getCaptcha"
+          >
             <AppIcon v-if="codeLoading" name="loader-circle" :size="20" class="is-loading" />
 
             <img
@@ -65,10 +71,10 @@
               object-cover
               shadow="[0_0_0_1px_rgba(0,0,0,0.06)_inset]"
               :src="captchaBase64"
-              alt="captchaCode"
+              :alt="t('login.captchaAlt')"
             />
             <el-text v-else type="info" size="small">点击获取</el-text>
-          </div>
+          </button>
         </div>
       </el-form-item>
 
@@ -82,8 +88,8 @@
         <el-button
           :loading="loading"
           type="primary"
+          native-type="submit"
           class="login-form__submit"
-          @click="handleLoginSubmit"
         >
           {{ t("login.login") }}
         </el-button>
@@ -144,14 +150,14 @@ const loginRules = computed(() => {
     username: [
       {
         required: true,
-        trigger: "blur",
+        trigger: ["blur", "change"],
         message: t("login.message.username.required"),
       },
     ],
     password: [
       {
         required: true,
-        trigger: "blur",
+        trigger: ["blur", "change"],
         message: t("login.message.password.required"),
       },
     ],
@@ -162,7 +168,7 @@ const loginRules = computed(() => {
     rules.captchaCode = [
       {
         required: true,
-        trigger: "blur",
+        trigger: ["blur", "change"],
         message: t("login.message.captchaCode.required"),
       },
     ];
@@ -175,6 +181,8 @@ const loginRules = computed(() => {
 const codeLoading = ref(false);
 function getCaptcha() {
   codeLoading.value = true;
+  // 每次刷新都会换一张图，之前输入的验证码必然失效，直接清空避免提交旧值
+  loginFormData.value.captchaCode = "";
   AuthAPI.getCaptcha()
     .then((data) => {
       loginFormData.value.captchaKey = data.captchaKey;
@@ -211,10 +219,31 @@ async function handleLoginSubmit() {
 }
 
 // 检查输入大小写
-function checkCapsLock(event: KeyboardEvent) {
+function checkCapsLock(event: Event | KeyboardEvent) {
   // 防止浏览器密码自动填充时报错
   if (event instanceof KeyboardEvent) {
     isCapsLock.value = event.getModifierState("CapsLock");
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.login-captcha__refresh {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 42px;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+
+  &:focus-visible {
+    outline: 2px solid var(--el-color-primary-light-5);
+    outline-offset: 2px;
+  }
+}
+</style>
