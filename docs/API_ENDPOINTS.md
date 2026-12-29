@@ -451,8 +451,8 @@ POST /api/v1/system/users/export/               # 导出用户
 > 后台用户创建/更新请求中显式写入非空 `mobile/email` 时，需要 `system:users:field:write` 或 `is_superuser`。
 > 用户列表、详情、下拉选项、权限查询、状态更新、密码重置和删除均受角色数据范围约束；范围外 ID 按不存在处理。列表默认按 `-is_active, id` 排序：正常账号在前、禁用账号在后，同状态按 ID 升序，分页在默认排序下稳定无重复或遗漏；显式传 `ordering=id` / `ordering=-id` 时按该参数排序。批量删除初次请求会先预检全部 ID，任一 ID 不存在或不可见时整批拒绝且不删除目标；预检通过后，当前用户等保护对象或单条执行异常会作为失败项返回，不阻塞其他目标。`batch-delete/retry/` 对全量可见操作者返回 `ALREADY_DELETED`，对受限操作者统一返回 `NOT_FOUND`，两种缺失结果都不返回对象名称。
 > 创建用户或显式变更用户部门时，目标部门必须处于操作者的数据范围；仅本人（`SELF`）范围不能创建用户。提交角色 ID 时必须全部有效，不存在的角色不会被静默忽略。
-> 模板和导出响应统一返回 `{ filename, content, contentType }`，其中 `content` 是 Base64 编码；模板为 `.xlsx`，导出文件为带 UTF-8 BOM 的 CSV。前端不得把该 JSON 响应当作 Blob。
-> 用户导出仅包含当前操作者范围内的用户，并复用 `mobile/email` 脱敏规则；用户导入仅接受 `.xlsx`，逐行校验目标部门、敏感字段写入权限和全部角色 ID，失败行不会创建用户。
+> 模板和导出响应统一返回 `{ filename, content, contentType }`，其中 `content` 是 Base64 编码；模板为 `.xlsx`，导出文件为带 UTF-8 BOM 的 CSV。前端不得把该 JSON 响应当作 Blob。CSV 导出对以 `= + - @`、Tab 或 CR 开头，或去除前导空白后以 `= + - @` 开头的单元格前加单引号，防止公式注入。
+> 用户导出仅包含当前操作者范围内的用户，并复用 `mobile/email` 脱敏规则；用户导入仅接受 `.xlsx`，单次最多允许 500 行非空数据（全空行忽略，超过返回 400），逐行校验目标部门、敏感字段写入权限和全部角色 ID，失败行不会创建用户。
 
 用户导入的唯一字段、部门和角色预加载只查询当前文件引用值，每批最多 500 项；用户名或手机号已存在的行按幂等重试语义计入 `skippedCount`，业务校验失败计入 `invalidCount`，唯一约束竞态也会转换为跳过结果。`validCount`、`skippedCount`、`invalidCount` 和 `messageList` 同时返回；事务失败仍整体回滚。本项不新增异步导入任务，导入失败由调用方按相同文件重试。
 
@@ -617,7 +617,7 @@ DELETE /api/v1/system/logs/clear/{days}            # 清理历史日志
 - Django 权限码 `system:logs:query` / `system:logs:delete` 与 Go 一致；`/logs/page` 和 `/logs/{id}` 字段集合由双后端字段契约 `logs_out` 锁定。
 - `/logs/page` 与 `/logs/{id}` 输出中的 `requestBody/responseBody/ip` 默认保留字段但返回脱敏值；拥有 `system:logs:field:plain` 或 `is_superuser` 时返回原文。
 - 日志通过稳定业务命名关联对象：`objectType`（如 `system.users`、`system.roles`）与 `objectId` 均为精确匹配字段；非标准动作由业务入口显式登记，不从 URL 或 ORM 表名推断。
-- `requestContext` 保存脱敏后的结构化上下文，包括路径参数、查询参数、请求体摘要、白名单 Header、文件元数据、变更字段、请求体哈希及批量元数据；上下文超过大小上限时保留 `truncated=true`。白名单中的 Referer 仅保留 URL 结构和参数名，查询与片段参数值统一掩码。Go 审计中间件对可能携带请求体的请求设置采集上限：超过上限或缺少合法 `Content-Length` 时不读取整包请求体，改为记录 `bodyCapture.status/reason/maxBytes` 并保留 `truncated=true`，不影响业务端点继续消费上传流；无体方法在没有 body 信号时仍按空 body 处理。
+- `requestContext` 保存脱敏后的结构化上下文，包括路径参数、查询参数、请求体摘要、白名单 Header、文件元数据、变更字段、请求体哈希及批量元数据；上下文超过大小上限时保留 `truncated=true`。白名单中的 Referer 仅保留 URL 结构和参数名，查询与片段参数值统一掩码。两端审计采集均设置 64 KiB 请求体上限：Django 在 `Content-Length` 或实际读取字节数超过上限时不解析请求体，记录 `bodyCapture.status=skipped/reason=content-length-exceeds-limit/maxBytes` 与 `truncated=true`，对 `/api/v1/oauth/oidc` 开头路径跳过采集并记录 `reason=excluded-path`；Go 在超过上限或缺少合法 `Content-Length` 时不读取整包请求体，改为记录 `bodyCapture.status/reason/maxBytes` 并保留 `truncated=true`，不影响业务端点继续消费上传流；无体方法在没有 body 信号时仍按空 body 处理。
 - `/logs/page`、`/logs/{id}`、`/logs/visit-trend`、`/logs/visit-stats`、删除和历史清理统一复用日志数据范围；不在当前用户可见范围内的 ID 按不存在处理。
 - `/logs/visit-trend` 两端均在数据库按日聚合并为缺失日期补 0；反向区间或超过 366 个自然日的查询返回 400。Go 以 `startDate/endDate` 为公开参数，并在过渡期兼容 `start_date/end_date`。
 - 批量删除日志采用全有或全无语义，任一 ID 不存在或不可见时不删除任何目标；历史清理只清理当前用户范围内的日志。

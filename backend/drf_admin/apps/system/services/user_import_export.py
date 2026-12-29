@@ -27,7 +27,12 @@ from drf_admin.apps.system.services.field_permission import (
     mask_mobile,
 )
 from drf_admin.apps.system.services.grant_boundary import GrantBoundary
-from drf_admin.utils.import_lookup import collect_import_keys, query_batches
+from drf_admin.utils.import_lookup import (
+    MAX_IMPORT_DATA_ROWS,
+    collect_import_keys,
+    query_batches,
+    row_is_empty,
+)
 from drf_admin.utils.password_validation import validate_password
 
 XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -105,12 +110,15 @@ def export_users(current_user: Users, *, role_id: int | None = None) -> dict[str
     for user in queryset:
         writer.writerow(
             [
-                user.username,
-                user.name or "",
-                (user.email if can_view_plain else mask_email(user.email)) or "",
-                (user.mobile if can_view_plain else mask_mobile(user.mobile)) or "",
-                "启用" if user.is_active else "禁用",
-                user.date_joined.strftime("%Y-%m-%d %H:%M:%S") if user.date_joined else "",
+                sanitize_csv_cell(value)
+                for value in (
+                    user.username,
+                    user.name or "",
+                    (user.email if can_view_plain else mask_email(user.email)) or "",
+                    (user.mobile if can_view_plain else mask_mobile(user.mobile)) or "",
+                    "启用" if user.is_active else "禁用",
+                    user.date_joined.strftime("%Y-%m-%d %H:%M:%S") if user.date_joined else "",
+                )
             ]
         )
     content = ("\ufeff" + buffer.getvalue()).encode("utf-8")
@@ -131,7 +139,8 @@ def import_users(
     worksheet, workbook = _load_worksheet(file)
     try:
         columns = _parse_columns(worksheet)
-        context = _build_context(worksheet, columns, dept_id)
+        data_rows = _collect_data_rows(worksheet)
+        context = _build_context(data_rows, columns, dept_id)
         default_roles = list(Roles.objects.filter(is_default=1, status=1).select_for_update()[:1])
         visible_dept_ids = get_visible_department_ids(current_user)
         can_write_sensitive = can_write_sensitive_user_fields(current_user)
@@ -140,10 +149,7 @@ def import_users(
         invalid_count = 0
         messages: list[str] = []
 
-        for row_idx, row in enumerate(
-            worksheet.iter_rows(min_row=2, values_only=True),
-            start=2,
-        ):
+        for row_idx, row in data_rows:
             duplicate_before_parse = _row_has_existing_unique_value(row, columns, context)
             parsed = _parse_row(
                 row_idx,
@@ -219,6 +225,16 @@ def _load_worksheet(file: BinaryIO):
     return workbook.active, workbook
 
 
+def sanitize_csv_cell(value: str) -> str:
+    """对可能触发表格公式的单元格加前缀单引号。"""
+    if not value:
+        return value
+    stripped = value.lstrip(" \t\r\n")
+    if value[0] in "=+-@\t\r" or (stripped and stripped[0] in "=+-@"):
+        return "'" + value
+    return value
+
+
 def _parse_columns(worksheet) -> ImportColumns:
     headers = [cell.value for cell in worksheet[1]]
     if not headers or headers[0] is None:
@@ -240,10 +256,29 @@ def _parse_columns(worksheet) -> ImportColumns:
     )
 
 
-def _build_context(worksheet, columns: ImportColumns, dept_id: int | None) -> ImportContext:
-    """两遍流式读取：只预加载本文件引用，数据库 IN 查询每批最多 500 项。"""
-    keys = collect_import_keys(
+def _collect_data_rows(worksheet) -> list[tuple[int, tuple[Any, ...]]]:
+    """单遍流式收集非空数据行，超过上限时在任何预查询前失败。"""
+    data_rows: list[tuple[int, tuple[Any, ...]]] = []
+    for row_idx, row in enumerate(
         worksheet.iter_rows(min_row=2, values_only=True),
+        start=2,
+    ):
+        if row_is_empty(row):
+            continue
+        data_rows.append((row_idx, row))
+        if len(data_rows) > MAX_IMPORT_DATA_ROWS:
+            raise ValidationError("导入数据行数不能超过 500 行")
+    return data_rows
+
+
+def _build_context(
+    data_rows: list[tuple[int, tuple[Any, ...]]],
+    columns: ImportColumns,
+    dept_id: int | None,
+) -> ImportContext:
+    """只预加载已收集数据行引用的记录，数据库 IN 查询每批最多 500 项。"""
+    keys = collect_import_keys(
+        (row for _row_idx, row in data_rows),
         username=columns.username, mobile=columns.mobile, dept=columns.dept,
         role=columns.role, default_dept=dept_id,
     )

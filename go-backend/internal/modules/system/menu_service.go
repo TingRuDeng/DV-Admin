@@ -99,12 +99,25 @@ func (s *Service) ListMenus(ctx context.Context) ([]MenuTree, error) {
 }
 
 func buildMenuTree(menus []MenuOut, parentID *int32) []MenuTree {
+	return buildMenuTreeWithAncestors(menus, parentID, make(map[int32]struct{}))
+}
+
+func buildMenuTreeWithAncestors(
+	menus []MenuOut,
+	parentID *int32,
+	ancestors map[int32]struct{},
+) []MenuTree {
 	tree := make([]MenuTree, 0)
 	for _, menu := range menus {
 		if !sameOptionalID(menu.ParentID, parentID) {
 			continue
 		}
-		children := buildMenuTree(menus, &menu.ID)
+		if _, seen := ancestors[menu.ID]; seen {
+			continue
+		}
+		ancestors[menu.ID] = struct{}{}
+		children := buildMenuTreeWithAncestors(menus, &menu.ID, ancestors)
+		delete(ancestors, menu.ID)
 		tree = append(tree, MenuTree{
 			MenuOut:  menu,
 			Label:    menu.Name,

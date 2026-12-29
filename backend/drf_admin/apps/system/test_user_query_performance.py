@@ -11,7 +11,11 @@ from drf_admin.apps.system.services.data_scope import (
     apply_notice_admin_data_scope,
     apply_user_data_scope,
 )
-from drf_admin.apps.system.services.user_import_export import _build_context, _parse_columns
+from drf_admin.apps.system.services.user_import_export import (
+    _build_context,
+    _collect_data_rows,
+    _parse_columns,
+)
 
 
 @pytest.fixture
@@ -63,18 +67,19 @@ def test_import_only_preloads_batch_keys(ten_thousand_users):
     worksheet = workbook.active
     worksheet.append(["用户名*", "手机号", "部门ID", "角色ID(多个用逗号分隔)"])
     role = Roles.objects.get(code="scope")
-    for i in range(1001):
+    for i in range(500):
         worksheet.append([f"probe-{i:05}", f"139{i:08}", ten_thousand_users.dept_id, str(role.id)])
     columns = _parse_columns(worksheet)
+    data_rows = _collect_data_rows(worksheet)
     with QueryProbe("django-import-context") as probe, connection.execute_wrapper(probe.django_execute):
-        context = _build_context(worksheet, columns, ten_thousand_users.dept_id)
+        context = _build_context(data_rows, columns, ten_thousand_users.dept_id)
     workbook.close()
     print({"cached_usernames": len(context.existing_usernames), "cached_mobiles": len(context.existing_mobiles)})
-    assert len(context.existing_usernames) == 1001
-    assert len(context.existing_mobiles) == 1001
+    assert len(context.existing_usernames) == 500
+    assert len(context.existing_mobiles) == 500
     assert probe.metrics["max_parameters"] <= 501
     assert len(context.all_depts) == len(context.all_roles) == 1
-    assert len([n for sql, n in probe.queries if "system_users" in sql and " IN " in sql]) == 6
+    assert len([n for sql, n in probe.queries if "system_users" in sql and " IN " in sql]) == 2
 
 
 def test_scope_union_empty_disabled_and_unrestricted(db):

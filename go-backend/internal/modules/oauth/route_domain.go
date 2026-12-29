@@ -63,10 +63,33 @@ func BuildRouteTree(records []PermissionRecord) []*RouteNode {
 		if !exists {
 			continue
 		}
+		if routeAncestorCreatesCycle(node, nodesByID) {
+			continue
+		}
 		parent.Children = append(parent.Children, node)
 	}
 	sortRouteNodes(roots)
 	return roots
+}
+
+func routeAncestorCreatesCycle(node *RouteNode, nodesByID map[int32]*RouteNode) bool {
+	cursor := node.ParentID
+	visited := make(map[int32]struct{})
+	for cursor != nil {
+		if *cursor == node.ID {
+			return true
+		}
+		if _, seen := visited[*cursor]; seen {
+			return true
+		}
+		visited[*cursor] = struct{}{}
+		parent, exists := nodesByID[*cursor]
+		if !exists {
+			return false
+		}
+		cursor = parent.ParentID
+	}
+	return false
 }
 
 func sortRouteNodes(nodes []*RouteNode) {
