@@ -273,6 +273,22 @@ class TreeSerializer(serializers.ModelSerializer):
     parent = serializers.PrimaryKeyRelatedField(read_only=True)
 
 
+def _tree_parent_creates_cycle(node_id, parent_id, tree_dict) -> bool:
+    """沿已建树字典向上检查，避免异常成环数据生成循环引用。"""
+    cursor = parent_id
+    visited = set()
+    while cursor is not None:
+        if cursor == node_id or cursor in visited:
+            return True
+        visited.add(cursor)
+        ancestor = tree_dict.get(cursor)
+        if ancestor is None:
+            return False
+        parent_key = 'parent_id' if 'parent_id' in ancestor else 'parent'
+        cursor = ancestor.get(parent_key)
+    return False
+
+
 class TreeAPIView(ListAPIView):
     """
     定义Element Tree树结构
@@ -290,8 +306,10 @@ class TreeAPIView(ListAPIView):
             for i in tree_dict:
                 parent_key = 'parent_id' if 'parent_id' in tree_dict[i] else 'parent'
                 if tree_dict[i].get(parent_key):
-                    parent = tree_dict[i][parent_key]
-                    parent = tree_dict[parent]
+                    parent_id = tree_dict[i][parent_key]
+                    parent = tree_dict[parent_id]
+                    if _tree_parent_creates_cycle(i, parent_id, tree_dict):
+                        continue
                     parent.setdefault('children', []).append(tree_dict[i])
                 else:
                     tree_data.append(tree_dict[i])

@@ -144,8 +144,14 @@ def validate_production_configuration(
     if debug:
         errors.append("生产环境 DEBUG 必须为 false")
     errors.extend(_secret_key_errors(secret_key))
-    if not [host for host in allowed_hosts if str(host).strip()]:
+    normalized_hosts = [str(host).strip() for host in allowed_hosts]
+    if not normalized_hosts:
         errors.append("ALLOWED_HOSTS 必须显式配置")
+    else:
+        if any(not host for host in normalized_hosts):
+            errors.append("ALLOWED_HOSTS 不能包含空主机")
+        if any("*" in host for host in normalized_hosts):
+            errors.append("ALLOWED_HOSTS 不能包含通配符 *")
     if not database_url.strip():
         errors.append("DATABASE_URL 必须显式配置")
     elif is_sqlite_database_url(database_url):

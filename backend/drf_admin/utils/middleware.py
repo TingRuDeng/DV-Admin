@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from drf_admin.apps.oauth.utils import get_request_ip
 from drf_admin.utils.audit import (
     build_request_context,
+    capture_request_body,
     get_audit_object,
     serialize_query_params,
 )
@@ -78,13 +79,15 @@ class OperationLogMiddleware:
         # 前端异常上报只进入 client_error 日志，完全不进入操作日志文本或数据库。
         if is_client_error_report_path(request.path):
             return self.get_response(request)
-        request_body = self._parse_request_body(request)
+        request_body, body_skipped = self._parse_request_body_with_skip(request)
 
         if request.method == "GET":
-            request_body.update(dict(request.GET))
+            if not body_skipped:
+                request_body.update(dict(request.GET))
             logger = self.query_logger
         else:
-            request_body.update(dict(request.POST))
+            if not body_skipped:
+                request_body.update(dict(request.POST))
             logger = self.operation_logger
 
         request_body = mask_sensitive_data(request_body)
@@ -196,17 +199,24 @@ class OperationLogMiddleware:
             logging.error(f"操作日志落库失败: {exc}, 请求URL：{request.path}")
 
     def _parse_request_body(self, request: HttpRequest) -> dict:
-        """解析请求体"""
+        request_body, _body_skipped = self._parse_request_body_with_skip(request)
+        return request_body
+
+    def _parse_request_body_with_skip(self, request: HttpRequest) -> tuple[dict, bool]:
+        """解析请求体；超限或排除路径与审计上下文共享跳过判断。"""
         request_body = {}
         content_type = request.META.get("CONTENT_TYPE", "")
+        raw_body, body_capture, _truncated = capture_request_body(request)
+        if body_capture is not None:
+            return request_body, True
         try:
-            if "application/json" in content_type and request.body != b"":
-                request_body = json.loads(request.body)
+            if "application/json" in content_type and raw_body != b"":
+                request_body = json.loads(raw_body)
                 if not isinstance(request_body, dict):
                     request_body = {}
         except Exception as e:
             logging.error(f"JSON解析请求体失败: {e}，请求url：{request.path}")
-        return request_body
+        return request_body, False
 
     def _extract_response_body(self, response: HttpResponse) -> Any:
         """提取响应体"""

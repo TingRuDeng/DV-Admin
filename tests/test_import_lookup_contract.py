@@ -53,6 +53,22 @@ class ImportLookupContractTests(unittest.TestCase):
         self.assertEqual(list(lookup.query_batches(set())), [])
         self.assertEqual(list(lookup.query_batches({4, 2, 1})), [[1, 2, 4]])
 
+    def test_django_declares_and_uses_max_import_data_rows(self):
+        self.assertEqual(lookup.MAX_IMPORT_DATA_ROWS, 500)
+        self.assertTrue(lookup.row_is_empty((None, "", "   ")))
+        self.assertFalse(lookup.row_is_empty((None, "姓名", "")))
+        source = SOURCE.read_text(encoding="utf-8")
+        self.assertIn("MAX_IMPORT_DATA_ROWS = 500", source)
+        service_source = (
+            ROOT / "backend/drf_admin/apps/system/services/user_import_export.py"
+        ).read_text(encoding="utf-8")
+        for snippet in (
+            "MAX_IMPORT_DATA_ROWS",
+            "row_is_empty",
+            "导入数据行数不能超过 500 行",
+        ):
+            self.assertIn(snippet, service_source)
+
     def test_collects_only_references_without_replacing_row_validation(self):
         keys = lookup.collect_import_keys(
             [(" user ", " 13900000000 ", "7", "3, 4,3"), (None, None, "invalid", "bad"), ("user", "", 8, None)],

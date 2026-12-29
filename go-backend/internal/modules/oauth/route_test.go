@@ -33,6 +33,19 @@ func TestBuildRouteTreeSortsAndSkipsMissingParents(t *testing.T) {
 	}
 }
 
+func TestBuildRouteTreeSkipsCyclicParentEdges(t *testing.T) {
+	parentID := func(value int32) *int32 { return &value }
+	records := []PermissionRecord{
+		{ID: 1, Name: "节点一", Type: "MENU", Sort: 1, Visible: 1, ParentID: parentID(2)},
+		{ID: 2, Name: "节点二", Type: "MENU", Sort: 2, Visible: 1, ParentID: parentID(1)},
+		{ID: 3, Name: "自环节点", Type: "MENU", Sort: 3, Visible: 1, ParentID: parentID(3)},
+	}
+	tree := BuildRouteTree(records)
+	if len(tree) != 0 {
+		t.Fatalf("cyclic edges should not form roots or children: %#v", tree)
+	}
+}
+
 func TestAdaptRoutesMatchesVueRouteVOContract(t *testing.T) {
 	routeName := func(value string) *string { return &value }
 	routePath := func(value string) *string { return &value }

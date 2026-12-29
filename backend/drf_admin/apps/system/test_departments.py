@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from drf_admin.apps.system.models import Departments
+from drf_admin.apps.system.serializers.departments import DepartmentsSerializer
 from drf_admin.apps.system.test_helpers import create_admin_user
 
 
@@ -68,6 +69,24 @@ class DepartmentsCreateTestCase(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_create_under_cyclic_ancestor_chain_is_rejected(self):
+        """测试创建部门挂载到已存在异常祖先环路时被拒绝"""
+        first = Departments.objects.create(name="环部门一", status=1)
+        second = Departments.objects.create(name="环部门二", status=1)
+        Departments.objects.filter(id=first.id).update(parent_id=second.id)
+        Departments.objects.filter(id=second.id).update(parent_id=first.id)
+        before = Departments.objects.count()
+
+        response = self.client.post(
+            "/api/v1/system/departments/",
+            {"name": "挂环部门", "parentId": first.id, "sort": 1, "status": 1},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("父部门层级存在循环引用", str(response.data))
+        self.assertEqual(Departments.objects.count(), before)
+
 
 class DepartmentsDetailTestCase(TestCase):
     """部门详情接口测试"""
@@ -103,6 +122,41 @@ class DepartmentsDetailTestCase(TestCase):
         }, format="json")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_update_under_cyclic_ancestor_chain_is_rejected(self):
+        """测试更新部门挂载到已存在异常祖先环路时被拒绝"""
+        first = Departments.objects.create(name="环部门一", status=1)
+        second = Departments.objects.create(name="环部门二", status=1)
+        Departments.objects.filter(id=first.id).update(parent_id=second.id)
+        Departments.objects.filter(id=second.id).update(parent_id=first.id)
+
+        response = self.client.patch(
+            f"/api/v1/system/departments/{self.dept.id}/",
+            {"parentId": first.id},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("父部门层级存在循环引用", str(response.data))
+        self.dept.refresh_from_db()
+        self.assertIsNone(self.dept.parent_id)
+
+    def test_update_refreshes_instance_after_lock_to_avoid_lost_update(self):
+        """测试锁内刷新最新字段，避免 PATCH 覆盖并发事务的未提交字段"""
+        stale = Departments.objects.get(pk=self.dept.id)
+        Departments.objects.filter(pk=self.dept.id).update(sort=99)
+        serializer = DepartmentsSerializer(
+            instance=stale,
+            data={"name": "刷新后的部门"},
+            partial=True,
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
+        serializer.save()
+
+        self.dept.refresh_from_db()
+        self.assertEqual(self.dept.name, "刷新后的部门")
+        self.assertEqual(self.dept.sort, 99)
 
     def test_update_self_as_parent(self):
         """测试将部门自身设为父部门"""
@@ -179,3 +233,15 @@ class DepartmentsTreeTestCase(TestCase):
         response = self.client.get("/api/v1/system/departments/tree/")
         
         self.assertIn(response.status_code, [status.HTTP_200_OK, status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND])
+
+    def test_list_skips_cyclic_parent_edges(self):
+        """异常成环部门数据不会生成循环树结构。"""
+        first = Departments.objects.create(name="环部门一", status=1)
+        second = Departments.objects.create(name="环部门二", status=1)
+        Departments.objects.filter(id=first.id).update(parent_id=second.id)
+        Departments.objects.filter(id=second.id).update(parent_id=first.id)
+
+        response = self.client.get("/api/v1/system/departments/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"], [])

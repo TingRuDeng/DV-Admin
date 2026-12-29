@@ -14,8 +14,13 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from drf_admin.apps.system.models import Departments, Permissions, Roles, Users
-from drf_admin.apps.system.services.user_import_export import ImportContext
+from drf_admin.apps.system.services.user_import_export import (
+    ImportContext,
+    _collect_data_rows,
+    sanitize_csv_cell,
+)
 from drf_admin.apps.system.test_helpers import create_admin_user
+from drf_admin.utils.import_lookup import MAX_IMPORT_DATA_ROWS
 
 
 def grant_permission(user: Users, code: str) -> None:
@@ -145,6 +150,66 @@ class UserImportExportTestCase(TestCase):
         self.assertEqual(first.status_code, status.HTTP_200_OK)
         self.assertEqual(second.status_code, status.HTTP_200_OK)
         self.assertEqual(first.data["data"], second.data["data"])
+
+    def test_sanitize_csv_cell_escapes_formulas_and_keeps_normal_values(self):
+        cases = {
+            "=HYPERLINK(...)": "'=HYPERLINK(...)",
+            "+cmd": "'+cmd",
+            "-1+1": "'-1+1",
+            "@SUM(A1)": "'@SUM(A1)",
+            " =1+1": "' =1+1",
+            "\t=1+1": "'\t=1+1",
+            "\r=1+1": "'\r=1+1",
+            "\n=1+1": "'\n=1+1",
+            "\tplain": "'\tplain",
+            "normal_user": "normal_user",
+            "普通姓名": "普通姓名",
+            "": "",
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(sanitize_csv_cell(raw), expected)
+
+    def test_export_sanitizes_formula_cells_and_keeps_normal_fields(self):
+        grant_permission(self.user, "system:users:export")
+        formula_values = [
+            '=HYPERLINK("http://example.com")',
+            "+cmd",
+            "-1+1",
+            "@SUM(A1)",
+            " =1+1",
+            "\t=1+1",
+        ]
+        for index, value in enumerate(formula_values):
+            Users.objects.create_user(
+                username=f"formula_export_{index}",
+                password="admin123",
+                name=value,
+                is_active=1,
+            )
+        normal = Users.objects.create_user(
+            username="normal_export_field",
+            password="admin123",
+            name="普通姓名",
+            is_active=1,
+        )
+
+        response = self.client.post("/api/v1/system/users/export/")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        rows = list(
+            csv.reader(
+                io.StringIO(base64.b64decode(response.data["data"]["content"]).decode("utf-8-sig"))
+            )
+        )
+        self.assertEqual(rows[0], ["用户名", "姓名", "邮箱", "手机号", "状态", "创建时间"])
+        exported = {row[0]: row for row in rows[1:]}
+        for index, value in enumerate(formula_values):
+            with self.subTest(value=value):
+                self.assertEqual(exported[f"formula_export_{index}"][1], "'" + value)
+        self.assertEqual(exported[normal.username][0], normal.username)
+        self.assertEqual(exported[normal.username][1], normal.name)
+        self.assertEqual(exported[normal.username][4], "启用")
 
     def test_export_role_filter_aliases_and_data_scope(self):
         context = create_dept_scoped_user_context(("system:users:export",))
@@ -445,6 +510,77 @@ class UserImportExportTestCase(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("仅支持 .xlsx", str(response.data))
+
+    def test_import_rejects_more_than_500_non_empty_rows_before_lookup(self):
+        grant_permission(self.user, "system:users:import")
+        uploaded = build_import_file(
+            [
+                [f"over_limit_{index}", "超限用户", "", "", "0", "", ""]
+                for index in range(MAX_IMPORT_DATA_ROWS + 1)
+            ]
+        )
+
+        with patch(
+            "drf_admin.apps.system.services.user_import_export._build_context"
+        ) as build_context_mock:
+            response = self.client.post(
+                "/api/v1/system/users/import",
+                {"file": uploaded},
+                format="multipart",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["code"], 40000)
+        self.assertIn("导入数据行数不能超过 500 行", str(response.data))
+        build_context_mock.assert_not_called()
+        self.assertFalse(Users.objects.filter(username__startswith="over_limit_").exists())
+
+    def test_import_ignores_empty_rows_and_keeps_partial_rows_for_validation(self):
+        grant_permission(self.user, "system:users:import")
+        uploaded = build_import_file(
+            [
+                ["empty_row_skip_valid", "有效用户", "", "", "0", "", ""],
+                [None, None, None, None, None, None, None],
+                ["", "仅姓名", "", "", "1", "", ""],
+                [None] * 7,
+                ["   ", "   ", "", "", "", "", ""],
+            ]
+        )
+
+        response = self.client.post(
+            "/api/v1/system/users/import",
+            {"file": uploaded},
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["data"]["validCount"], 1)
+        self.assertEqual(response.data["data"]["invalidCount"], 1)
+        self.assertEqual(response.data["data"]["skippedCount"], 0)
+        self.assertEqual(
+            response.data["data"]["messageList"],
+            ["第4行: 用户名不能为空"],
+        )
+        self.assertTrue(Users.objects.filter(username="empty_row_skip_valid").exists())
+
+    def test_collect_data_rows_ignores_trailing_empty_rows_at_limit(self):
+        workbook = Workbook()
+        worksheet = workbook.active
+        worksheet.append(
+            ["用户名*", "姓名", "邮箱", "手机号", "性别", "部门ID", "角色ID(多个用逗号分隔)"]
+        )
+        for index in range(MAX_IMPORT_DATA_ROWS):
+            worksheet.append([f"limit_user_{index}", "边界用户", "", "", "0", "", ""])
+        for _ in range(3):
+            worksheet.append([None] * 7)
+        try:
+            rows = _collect_data_rows(worksheet)
+        finally:
+            workbook.close()
+
+        self.assertEqual(len(rows), MAX_IMPORT_DATA_ROWS)
+        self.assertEqual(rows[0][0], 2)
+        self.assertEqual(rows[-1][0], MAX_IMPORT_DATA_ROWS + 1)
 
     @override_settings(MAX_UPLOAD_SIZE=4)
     def test_import_rejects_oversize_file_before_parsing(self):

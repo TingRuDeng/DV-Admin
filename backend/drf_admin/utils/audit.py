@@ -14,6 +14,7 @@ from typing import Any
 from django.http import HttpRequest
 
 MAX_REQUEST_CONTEXT_BYTES = 16 * 1024
+MAX_REQUEST_BODY_BYTES = 64 * 1024
 MAX_OBJECT_TYPE_LENGTH = 100
 MAX_OBJECT_ID_LENGTH = 255
 MAX_CONTEXT_DEPTH = 10
@@ -28,6 +29,7 @@ _RESERVED_CONTEXT_KEYS = frozenset(
         "fileMeta",
         "changedFields",
         "bodyHash",
+        "bodyCapture",
         "objectType",
         "objectId",
         "truncated",
@@ -37,6 +39,7 @@ _PRIORITY_CONTEXT_KEYS = (
     "objectType",
     "objectId",
     "bodyHash",
+    "bodyCapture",
     "pathParams",
     "changedFields",
     "batchCount",
@@ -226,7 +229,7 @@ def _trim_value(
 def limit_request_context(context: Mapping[str, Any]) -> dict[str, Any]:
     """将结构化上下文限制在固定字节数内，并显式标记截断。"""
     original = copy.deepcopy(dict(context))
-    original["truncated"] = False
+    original["truncated"] = bool(original.get("truncated", False))
     if len(_json_bytes(original)) <= MAX_REQUEST_CONTEXT_BYTES:
         return original
 
@@ -404,23 +407,58 @@ def get_audit_object(request: HttpRequest) -> dict[str, str] | None:
     }
 
 
-def build_request_context(request: HttpRequest) -> dict[str, Any]:
-    """采集路径、查询、请求体、白名单 Header 和文件元数据。"""
-    raw_body = b""
+def _valid_content_length(request: HttpRequest) -> int | None:
+    raw_value = request.META.get("CONTENT_LENGTH")
+    if raw_value in (None, ""):
+        return None
+    try:
+        value = int(str(raw_value).strip())
+    except (TypeError, ValueError):
+        return None
+    return value if value >= 0 else None
+
+
+def _skipped_body_capture(content_length: int) -> dict[str, Any]:
+    return {
+        "status": "skipped",
+        "reason": "content-length-exceeds-limit",
+        "contentLength": content_length,
+        "maxBytes": MAX_REQUEST_BODY_BYTES,
+    }
+
+
+def capture_request_body(
+    request: HttpRequest,
+) -> tuple[bytes, dict[str, Any] | None, bool]:
+    """共享请求体采集判断：返回可解析原始体、跳过标记与上下文截断标记。"""
+    if str(getattr(request, "path", "") or "").startswith("/api/v1/oauth/oidc"):
+        return b"", {"status": "skipped", "reason": "excluded-path"}, False
+    content_length = _valid_content_length(request)
+    if content_length is not None and content_length > MAX_REQUEST_BODY_BYTES:
+        return b"", _skipped_body_capture(content_length), True
     try:
         raw_body = request.body or b""
     except Exception:  # noqa: BLE001 - 已被消费的请求体不能阻断审计
         raw_body = b""
+    if len(raw_body) > MAX_REQUEST_BODY_BYTES:
+        return b"", _skipped_body_capture(len(raw_body)), True
+    return raw_body, None, False
+
+
+def build_request_context(request: HttpRequest) -> dict[str, Any]:
+    """采集路径、查询、请求体、白名单 Header 和文件元数据。"""
+    raw_body, body_capture, body_truncated = capture_request_body(request)
 
     body: Any = {}
     content_type = str(request.META.get("CONTENT_TYPE", ""))
-    if raw_body and "application/json" in content_type:
-        try:
-            body = json.loads(raw_body.decode("utf-8"))
-        except (UnicodeDecodeError, TypeError, ValueError):
-            body = {"_invalid": True}
-    elif getattr(request, "POST", None):
-        body = _query_values(request.POST)
+    if body_capture is None:
+        if raw_body and "application/json" in content_type:
+            try:
+                body = json.loads(raw_body.decode("utf-8"))
+            except (UnicodeDecodeError, TypeError, ValueError):
+                body = {"_invalid": True}
+        elif getattr(request, "POST", None):
+            body = _query_values(request.POST)
 
     resolver_match = getattr(request, "resolver_match", None)
     raw_path_params = getattr(resolver_match, "kwargs", {}) if resolver_match else {}
@@ -446,10 +484,14 @@ def build_request_context(request: HttpRequest) -> dict[str, Any]:
         "query": _query_values(request.GET),
         "body": mask_sensitive_data(body),
         "selectedHeaders": headers,
-        "fileMeta": _file_metadata(getattr(request, "FILES", {})),
+        "fileMeta": _file_metadata(getattr(request, "FILES", {})) if body_capture is None else [],
         "changedFields": list(changed_fields),
         "bodyHash": hashlib.sha256(raw_body).hexdigest() if raw_body else "",
     }
+    if body_capture is not None:
+        context["bodyCapture"] = body_capture
+    if body_truncated:
+        context["truncated"] = True
     object_info = get_audit_object(request)
     if object_info:
         context["objectType"] = object_info["type"]
@@ -467,6 +509,7 @@ def build_request_context(request: HttpRequest) -> dict[str, Any]:
 __all__ = [
     "MAX_OBJECT_ID_LENGTH",
     "MAX_OBJECT_TYPE_LENGTH",
+    "MAX_REQUEST_BODY_BYTES",
     "MAX_REQUEST_CONTEXT_BYTES",
     "build_request_context",
     "get_changed_fields",

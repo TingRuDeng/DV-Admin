@@ -122,6 +122,18 @@ func rowIsEmpty(row []string) bool {
 	return true
 }
 
+func sanitizeCSVCell(value string) string {
+	if value == "" {
+		return value
+	}
+	stripped := strings.TrimLeft(value, " \t\r\n")
+	if strings.ContainsRune("=+-@\t\r", rune(value[0])) ||
+		(stripped != "" && strings.ContainsRune("=+-@", rune(stripped[0]))) {
+		return "'" + value
+	}
+	return value
+}
+
 func parseImportColumns(headers []string) (importColumns, error) {
 	if len(headers) == 0 || strings.TrimSpace(headers[0]) == "" {
 		return importColumns{}, validationError("Excel 文件格式错误，缺少表头")
@@ -723,12 +735,12 @@ func (s *Service) ExportUsers(
 			createdAt = timestampValue(user.DateJoined)
 		}
 		row := []string{
-			user.Username,
-			user.Name,
-			derefString(email),
-			derefString(mobile),
-			status,
-			createdAt.In(shanghaiLocation).Format("2006-01-02 15:04:05"),
+			sanitizeCSVCell(user.Username),
+			sanitizeCSVCell(user.Name),
+			sanitizeCSVCell(derefString(email)),
+			sanitizeCSVCell(derefString(mobile)),
+			sanitizeCSVCell(status),
+			sanitizeCSVCell(createdAt.In(shanghaiLocation).Format("2006-01-02 15:04:05")),
 		}
 		if err := writer.Write(row); err != nil {
 			return EncodedFile{}, err

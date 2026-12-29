@@ -66,12 +66,25 @@ func (s *Service) ListDepartments(
 }
 
 func buildDeptTree(departments []DeptOut, parentID *int32) []DeptTree {
+	return buildDeptTreeWithAncestors(departments, parentID, make(map[int32]struct{}))
+}
+
+func buildDeptTreeWithAncestors(
+	departments []DeptOut,
+	parentID *int32,
+	ancestors map[int32]struct{},
+) []DeptTree {
 	tree := make([]DeptTree, 0)
 	for _, dept := range departments {
 		if !sameOptionalID(dept.ParentID, parentID) {
 			continue
 		}
-		children := buildDeptTree(departments, &dept.ID)
+		if _, seen := ancestors[dept.ID]; seen {
+			continue
+		}
+		ancestors[dept.ID] = struct{}{}
+		children := buildDeptTreeWithAncestors(departments, &dept.ID, ancestors)
+		delete(ancestors, dept.ID)
 		tree = append(tree, DeptTree{
 			DeptOut:  dept,
 			Label:    dept.Name,

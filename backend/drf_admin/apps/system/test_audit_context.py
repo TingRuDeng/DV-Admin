@@ -4,15 +4,18 @@
 import hashlib
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
+from urllib.parse import urlencode
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
-from django.test import RequestFactory, TestCase
+from django.test import Client, RequestFactory, TestCase
 from rest_framework.test import APIClient
 
 from drf_admin.apps.system.models import OperationLog
 from drf_admin.apps.system.test_helpers import create_admin_user, grant_log_permissions
 from drf_admin.utils.audit import (
+    MAX_REQUEST_BODY_BYTES,
     MAX_REQUEST_CONTEXT_BYTES,
     build_request_context,
     limit_request_context,
@@ -20,6 +23,7 @@ from drf_admin.utils.audit import (
     set_audit_context,
     set_audit_object,
 )
+from drf_admin.utils.middleware import OperationLogMiddleware
 
 
 class OperationLogObjectContextTestCase(TestCase):
@@ -105,6 +109,70 @@ class OperationLogObjectContextTestCase(TestCase):
         self.assertEqual(log.object_type, "system.users")
         self.assertTrue(log.object_id)
         self.assertEqual(log.request_context.get("objectId"), log.object_id)
+
+
+class OperationLogRequestBodySkipIntegrationTestCase(TestCase):
+    """完整中间件链路下的请求体跳过采集回归测试。"""
+
+    def setUp(self):
+        self.client = Client()
+
+    def test_oidc_form_post_does_not_persist_form_fields_in_request_body(self):
+        """OIDC 表单 POST 不把 state/code/flowSecret 合并进操作日志请求体。"""
+        self.client.post(
+            "/api/v1/oauth/oidc/login/",
+            data=urlencode(
+                {
+                    "state": "oidc-state-secret",
+                    "code": "oidc-code-secret",
+                    "flowSecret": "oidc-flow-secret",
+                }
+            ),
+            content_type="application/x-www-form-urlencoded",
+            HTTP_X_REQUEST_ID="rework-oidc-form-skip",
+        )
+
+        log = OperationLog.objects.filter(
+            request_id="rework-oidc-form-skip",
+            method="POST",
+        ).latest("created_at")
+        self.assertEqual(log.request_body, "{}")
+        for value in (
+            "state",
+            "code",
+            "flowSecret",
+            "oidc-state-secret",
+            "oidc-code-secret",
+            "oidc-flow-secret",
+        ):
+            self.assertNotIn(value, log.request_body)
+        self.assertEqual(
+            log.request_context.get("bodyCapture"),
+            {"status": "skipped", "reason": "excluded-path"},
+        )
+
+    def test_oversize_form_post_skips_request_post_merge(self):
+        """超 64 KiB 表单 POST 不合并 request.POST 且记录超限采集标记。"""
+        form_body = urlencode({"payload": "x" * (MAX_REQUEST_BODY_BYTES + 1)})
+        self.assertGreater(len(form_body), MAX_REQUEST_BODY_BYTES)
+
+        self.client.post(
+            "/api/v1/system/audit-oversize-form-missing/",
+            data=form_body,
+            content_type="application/x-www-form-urlencoded",
+            HTTP_X_REQUEST_ID="rework-oversize-form-skip",
+        )
+
+        log = OperationLog.objects.filter(
+            request_id="rework-oversize-form-skip",
+            method="POST",
+        ).latest("created_at")
+        self.assertEqual(log.request_body, "{}")
+        self.assertTrue(log.request_context.get("truncated"))
+        self.assertEqual(
+            log.request_context.get("bodyCapture", {}).get("reason"),
+            "content-length-exceeds-limit",
+        )
 
 
 class OperationLogRequestContextTestCase(TestCase):
@@ -197,6 +265,94 @@ class OperationLogRequestContextTestCase(TestCase):
         encoded = json.dumps(context, ensure_ascii=False, separators=(",", ":")).encode()
         self.assertLessEqual(len(encoded), MAX_REQUEST_CONTEXT_BYTES)
         self.assertTrue(context["truncated"])
+
+    def test_context_skips_oversize_json_body_before_parsing(self):
+        body = json.dumps({"notes": "x" * MAX_REQUEST_BODY_BYTES}).encode()
+        request = self.factory.post(
+            "/api/v1/system/users/7/",
+            data=body,
+            content_type="application/json",
+        )
+
+        with patch("drf_admin.utils.audit.json.loads") as loads_mock:
+            context = build_request_context(request)
+
+        loads_mock.assert_not_called()
+        self.assertEqual(context["body"], {})
+        self.assertEqual(context["bodyHash"], "")
+        self.assertTrue(context["truncated"])
+        self.assertEqual(
+            context["bodyCapture"],
+            {
+                "status": "skipped",
+                "reason": "content-length-exceeds-limit",
+                "contentLength": len(body),
+                "maxBytes": MAX_REQUEST_BODY_BYTES,
+            },
+        )
+
+    def test_context_skips_oversize_body_when_content_length_underreported(self):
+        body = json.dumps({"notes": "x" * (MAX_REQUEST_BODY_BYTES + 100)}).encode()
+        request = self.factory.post(
+            "/api/v1/system/users/7/",
+            data=body,
+            content_type="application/json",
+        )
+        request.META["CONTENT_LENGTH"] = str(MAX_REQUEST_BODY_BYTES - 10)
+
+        with patch("drf_admin.utils.audit.json.loads") as loads_mock:
+            context = build_request_context(request)
+
+        loads_mock.assert_not_called()
+        self.assertEqual(context["body"], {})
+        self.assertEqual(context["bodyHash"], "")
+        self.assertTrue(context["truncated"])
+        self.assertEqual(
+            context["bodyCapture"],
+            {
+                "status": "skipped",
+                "reason": "content-length-exceeds-limit",
+                "contentLength": len(body),
+                "maxBytes": MAX_REQUEST_BODY_BYTES,
+            },
+        )
+
+    def test_context_skips_oidc_request_body_without_parsing(self):
+        body = json.dumps(
+            {"authorizationCode": "oidc-code-secret", "flowSecret": "oidc-flow-secret"}
+        ).encode()
+        request = self.factory.post(
+            "/api/v1/oauth/oidc/callback/",
+            data=body,
+            content_type="application/json",
+        )
+
+        with patch("drf_admin.utils.audit.json.loads") as loads_mock:
+            context = build_request_context(request)
+
+        loads_mock.assert_not_called()
+        self.assertEqual(context["body"], {})
+        self.assertEqual(context["bodyHash"], "")
+        self.assertEqual(
+            context["bodyCapture"],
+            {"status": "skipped", "reason": "excluded-path"},
+        )
+        self.assertNotIn("oidc-code-secret", json.dumps(context))
+        self.assertNotIn("oidc-flow-secret", json.dumps(context))
+
+    def test_middleware_shares_oversize_and_oidc_body_skip(self):
+        middleware = OperationLogMiddleware(lambda request: None)
+        body = json.dumps({"notes": "x" * MAX_REQUEST_BODY_BYTES}).encode()
+        for path in ("/api/v1/system/users/7/", "/api/v1/oauth/oidc/callback/"):
+            with self.subTest(path=path):
+                request = self.factory.post(
+                    path,
+                    data=body,
+                    content_type="application/json",
+                )
+                with patch("drf_admin.utils.middleware.json.loads") as loads_mock:
+                    self.assertEqual(middleware._parse_request_body(request), {})
+                loads_mock.assert_not_called()
 
     def test_canonical_request_fields_cannot_be_overridden_by_extra_context(self):
         """请求采集字段和显式对象字段必须优先于业务附加上下文。"""

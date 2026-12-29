@@ -8,6 +8,7 @@ from itertools import islice
 from typing import Any, TypeVar
 
 IMPORT_QUERY_BATCH_SIZE = 500
+MAX_IMPORT_DATA_ROWS = 500
 T = TypeVar("T", str, int)
 
 
@@ -17,6 +18,11 @@ class ImportKeys:
     mobiles: set[str] = field(default_factory=set)
     departments: set[int] = field(default_factory=set)
     roles: set[int] = field(default_factory=set)
+
+
+def row_is_empty(row: Iterable[Any]) -> bool:
+    """所有单元格为 None 或空白字符串时视为全空行，与 Go rowIsEmpty 对齐。"""
+    return all(cell is None or str(cell).strip() == "" for cell in row)
 
 
 def collect_import_keys(
