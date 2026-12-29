@@ -3,6 +3,7 @@
     <div class="navbar__primary">
       <!-- 菜单折叠按钮 -->
       <Hamburger
+        v-if="showHamburger"
         :is-active="isSidebarOpened"
         controls="layout-sidebar"
         @toggle-click="toggleSideBar"
@@ -22,6 +23,16 @@ import { useAppStore } from "@/store";
 import Hamburger from "@/components/Hamburger/index.vue";
 import Breadcrumb from "@/components/Breadcrumb/index.vue";
 import NavbarActions from "./components/NavbarActions.vue";
+
+withDefaults(
+  defineProps<{
+    // 双列布局没有子菜单时收起按钮无实际作用，由调用方关闭
+    showHamburger?: boolean;
+  }>(),
+  {
+    showHamburger: true,
+  }
+);
 
 const appStore = useAppStore();
 

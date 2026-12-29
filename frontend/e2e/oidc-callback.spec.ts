@@ -114,6 +114,6 @@ test.describe("单点登录回调", () => {
     expect(page.url()).not.toContain("code-1");
     expect(bodies).toEqual([]);
     await page.getByRole("button", { name: "返回登录" }).click();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?redirect=/);
   });
 });

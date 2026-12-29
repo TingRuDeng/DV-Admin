@@ -18,6 +18,13 @@
       <el-form-item label="昵称">
         <el-input v-model="profileForm.name" />
       </el-form-item>
+      <el-form-item label="性别">
+        <el-radio-group v-model="profileForm.gender">
+          <el-radio :value="1">男</el-radio>
+          <el-radio :value="2">女</el-radio>
+          <el-radio :value="0">保密</el-radio>
+        </el-radio-group>
+      </el-form-item>
     </el-form>
 
     <el-form
@@ -33,7 +40,10 @@
       </el-form-item>
       <el-form-item label="新密码" prop="newPassword">
         <el-input v-model="passwordForm.newPassword" type="password" show-password />
-        <PasswordStrengthBar :password="passwordForm.newPassword || ''" />
+        <PasswordStrengthBar
+          :password="passwordForm.newPassword || ''"
+          :min-length="passwordPolicy?.minLength ?? 15"
+        />
       </el-form-item>
       <el-form-item label="确认密码" prop="confirmPassword">
         <el-input v-model="passwordForm.confirmPassword" type="password" show-password />

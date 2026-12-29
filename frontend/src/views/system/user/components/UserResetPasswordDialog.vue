@@ -19,7 +19,11 @@
           autocomplete="new-password"
           placeholder="请输入新密码"
         />
-        <PasswordStrengthBar :password="formData.newPassword" class="ff-reset-password__strength" />
+        <PasswordStrengthBar
+          :password="formData.newPassword"
+          :min-length="policy?.minLength ?? 15"
+          class="ff-reset-password__strength"
+        />
       </el-form-item>
 
       <el-form-item label="确认密码" prop="confirmPassword">

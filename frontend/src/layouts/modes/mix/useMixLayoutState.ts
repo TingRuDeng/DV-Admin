@@ -35,11 +35,14 @@ export function resolveMixSideMenuPath(routePath: string, activeTopMenuPath: str
     return routePath;
   }
 
+  // 一级菜单路径为 "/" 时不能再当前缀拼接，否则会得到双斜杠路径
+  const basePath = activeTopMenuPath === "/" ? "" : activeTopMenuPath;
+
   if (routePath.startsWith("/")) {
-    return activeTopMenuPath + routePath;
+    return `${basePath}${routePath}`;
   }
 
-  return `${activeTopMenuPath}/${routePath}`;
+  return `${basePath}/${routePath}`;
 }
 
 // 完整菜单树的一级路由已是绝对路径，不能再拼接顶部菜单前缀。
@@ -75,10 +78,6 @@ export function useMixLayoutState({
 
   // TagsView 切换可能绕过顶部菜单点击，需要把顶部菜单和左侧菜单同步到当前路由。
   function syncMixMenusByRoutePath(routePath: string) {
-    if (routePath.startsWith(activeTopMenuPath.value)) {
-      return;
-    }
-
     const topMenuPath = getMixTopMenuPath(routePath);
     if (topMenuPath === activeTopMenuPath.value) {
       return;

@@ -59,7 +59,9 @@
               <br />
               如果是叶子节点，请选择"否"。
             </template>
-            <AppIcon name="circle-help" :size="15" class="ml-1 cursor-pointer text-primary" />
+            <button type="button" class="ff-help-trigger" aria-label="始终显示说明">
+              <AppIcon name="circle-help" :size="15" />
+            </button>
           </el-tooltip>
         </div>
       </template>

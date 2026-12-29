@@ -5,6 +5,7 @@
     append-to-body
     class="ff-drawer"
     :size="size"
+    :close-on-click-modal="closeOnClickModal"
     @close="handleClose"
   >
     <el-form
@@ -51,6 +52,7 @@ const props = withDefaults(
     loading?: boolean;
     size?: string | number;
     labelWidth?: string | number;
+    closeOnClickModal?: boolean;
     formAttrs?: Partial<FormProps>;
   }>(),
   {
@@ -58,6 +60,7 @@ const props = withDefaults(
     loading: false,
     size: "600px",
     labelWidth: "80px",
+    closeOnClickModal: false,
     formAttrs: () => ({}),
   }
 );

@@ -160,7 +160,7 @@
                       :loading="loading"
                       :disabled="loading"
                       size="small"
-                      @click="handleDelete(scope.row.id)"
+                      @click="handleDelete(scope.row)"
                     >
                       删除
                     </el-button>
@@ -389,10 +389,10 @@ function presentBatchDeleteResult(result: BatchDeleteResult) {
 /**
  * 删除用户
  *
- * @param id  用户ID
+ * @param row 待删除的用户；不传时删除已勾选用户
  */
-function handleDelete(id?: string) {
-  const userIds = id !== undefined ? [id] : selectIds.value;
+function handleDelete(row?: UserPageVO) {
+  const userIds = row?.id ? [row.id] : selectIds.value;
   if (userIds.length === 0) {
     ElMessage.warning("请勾选删除项");
     return;
@@ -400,14 +400,18 @@ function handleDelete(id?: string) {
 
   // 安全检查：防止删除当前登录用户
   const currentUserInfo = userStore.userInfo;
-  if (isDeletingCurrentUser(id, selectIds.value, currentUserInfo)) {
+  if (isDeletingCurrentUser(row?.id, selectIds.value, currentUserInfo)) {
     ElMessage.error("不能删除当前登录用户");
     return;
   }
 
+  const confirmMessage = row?.id
+    ? `确认删除用户「${row.username ?? row.id}」？该操作不可撤销。`
+    : `确认删除已选中的 ${userIds.length} 个用户？该操作不可撤销。`;
+
   void runExclusive(loading, async () => {
     try {
-      await ElMessageBox.confirm("确认删除已选中的用户? 该操作不可撤销。", "警告", {
+      await ElMessageBox.confirm(confirmMessage, "警告", {
         confirmButtonText: "确定",
         cancelButtonText: "取消",
         type: "warning",

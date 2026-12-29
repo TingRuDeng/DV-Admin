@@ -74,6 +74,13 @@ export function useTopMenuNavigation() {
 
   function selectTopMenu(topMenuPath: string) {
     activate(topMenuPath);
+
+    // 点击的一级菜单有子菜单时左栏会出现内容，侧栏收起状态下自动展开，避免看起来没有响应
+    const targetMenu = permissionStore.routes.find((item) => item.path === topMenuPath);
+    if (targetMenu && hasSubMenus(targetMenu) && !appStore.sidebar.opened) {
+      appStore.openSideBar();
+    }
+
     navigateToFirstLeaf(permissionStore.mixLayoutSideMenus);
   }
 

@@ -205,7 +205,7 @@ const { activeLeftMenuPath, isLogoCollapsed, sidebarMenuRoutes, resolvePath } = 
         width: 100%;
         height: 50px;
         line-height: 50px;
-        background: var(--ff-color-bg-sheet);
+        background: transparent;
         border-top: 1px solid var(--ff-line);
         border-radius: 0;
       }

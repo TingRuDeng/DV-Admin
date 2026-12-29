@@ -10,10 +10,12 @@
     <el-tree
       ref="deptTreeRef"
       class="mt-2"
+      node-key="id"
       :data="deptList"
       :props="{ children: 'children', label: 'label', disabled: '' }"
       :expand-on-click-node="false"
       :filter-node-method="handleFilter"
+      highlight-current
       default-expand-all
       @node-click="handleNodeClick"
     />
@@ -61,9 +63,25 @@ function handleFilter(value: string, data: { label?: string }) {
 
 /** 部门树节点 Click */
 function handleNodeClick(data: OptionType) {
+  // 再次点击同一部门取消筛选，否则只能通过工具栏重置清空
+  if (deptId.value === data.id) {
+    deptId.value = undefined;
+    deptTreeRef.value?.setCurrentKey(undefined);
+    emits("node-click");
+    return;
+  }
   deptId.value = data.id;
   emits("node-click");
 }
+
+watch(
+  () => props.modelValue,
+  (value) => {
+    if (value === undefined || value === null || value === "") {
+      deptTreeRef.value?.setCurrentKey(undefined);
+    }
+  }
+);
 
 onBeforeMount(() => {
   DeptAPI.getOptions().then((data) => {

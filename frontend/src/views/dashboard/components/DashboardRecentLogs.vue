@@ -3,6 +3,7 @@
     <header class="dashboard-recent-logs__header">
       <h2 id="dashboard-recent-logs-title" class="dashboard-section__title">最近操作</h2>
       <button
+        v-if="canNavigateToLogs"
         type="button"
         class="dashboard-recent-logs__all"
         @click="emit('navigate', '/system/log')"
@@ -50,8 +51,9 @@ const props = withDefaults(
   defineProps<{
     logs: LogPageVO[];
     loading?: boolean;
+    canNavigateToLogs?: boolean;
   }>(),
-  { loading: false }
+  { loading: false, canNavigateToLogs: true }
 );
 
 const emit = defineEmits<{

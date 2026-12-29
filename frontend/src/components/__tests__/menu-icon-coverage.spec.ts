@@ -26,6 +26,8 @@ interface FixtureRecord {
 
 const SHELL_ONLY_ICONS = [
   "columns",
+  "fullscreen",
+  "exit-fullscreen",
   "moon",
   "sun",
   "palette",

@@ -20,6 +20,57 @@
   margin-bottom: 0;
 }
 
+// 表单标签里的问号提示：可键盘聚焦，视觉上仍是轻量图标
+.ff-help-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  margin-left: 4px;
+  color: var(--el-color-primary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+
+  &:focus-visible {
+    outline: 2px solid var(--ff-iri-b);
+    outline-offset: 1px;
+  }
+}
+
+// 行内小图标操作：语义上是按钮，视觉上仍保持图标体积
+.ff-inline-icon-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--ff-color-text-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  transition: color var(--ff-duration-fast) var(--ff-ease-standard);
+
+  &:hover {
+    color: var(--ff-color-text-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ff-iri-b);
+    outline-offset: 1px;
+  }
+
+  &--success {
+    color: var(--el-color-success);
+  }
+
+  &--danger {
+    color: var(--el-color-danger);
+  }
+}
+
 .ff-form .el-form-item__label {
   font-weight: 500;
   color: var(--ff-color-text-regular);

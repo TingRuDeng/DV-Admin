@@ -3,6 +3,7 @@
     type="button"
     class="navbar-icon-button theme-toggle"
     :aria-label="t('navbar.themeToggle')"
+    :title="t('navbar.themeToggle')"
     :aria-pressed="isDark"
     @click="toggleTheme"
   >

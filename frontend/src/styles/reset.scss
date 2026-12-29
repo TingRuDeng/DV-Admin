@@ -80,8 +80,7 @@ a:hover {
   cursor: pointer;
 }
 
-a:focus,
-a:active,
-div:focus {
+// 只在鼠标等非键盘交互时移除焦点圈，键盘 Tab 仍需要可见焦点
+:where(a, div):focus:not(:focus-visible) {
   outline: none;
 }

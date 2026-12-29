@@ -72,7 +72,10 @@ describe("单点登录回调页", () => {
     expect(loginWithOidc).not.toHaveBeenCalled();
     expect(wrapper.get('[role="alert"]').text()).toContain("登录状态无效或已过期");
     await wrapper.get("button").trigger("click");
-    expect(router.replace).toHaveBeenCalledWith("/login");
+    expect(router.replace).toHaveBeenCalledWith({
+      path: "/login",
+      query: { redirect: "/system/roles" },
+    });
 
     sessionStorage.clear();
     await renderCallback({ code: "c1", state: "s1" });

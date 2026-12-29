@@ -1,22 +1,13 @@
 <template>
-  <div class="login-form__sso">
+  <div v-if="enabled" class="login-form__sso">
     <span class="login-form__divider" aria-hidden="true" />
-    <el-tooltip v-if="!enabled" :content="t('login.oidcDisabledTip')" placement="top">
-      <span class="login-form__sso-button--wrap">
-        <el-button disabled class="login-form__sso-button">
-          <AppIcon name="lock" :size="15" class="login-form__sso-button-icon" />
-          {{ providerName }}
-        </el-button>
-      </span>
-    </el-tooltip>
-    <el-button v-else :loading="loading" class="login-form__sso-button" @click="startOidcLogin">
+    <el-button :loading="loading" class="login-form__sso-button" @click="startOidcLogin">
       {{ providerName }}
     </el-button>
   </div>
 </template>
 
 <script setup lang="ts">
-import AppIcon from "@/components/AppIcon/index.vue";
 import AuthAPI from "@/api/auth-api";
 import { createLogger } from "@/utils/logger";
 import { resolveSafeRedirect } from "@/utils/safe-redirect";

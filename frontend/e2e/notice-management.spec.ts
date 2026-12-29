@@ -286,11 +286,13 @@ test.describe("通知公告权限链路 smoke", () => {
     expect(state.detailRequests).toEqual(["801"]);
 
     await draftRow.getByRole("button", { name: "发布" }).click();
+    await page.locator(".el-message-box").getByRole("button", { name: "确定" }).click();
     await expect.poll(() => state.notices[0].publishStatus).toBe(1);
     await expect(draftRow).toContainText("已发布");
 
     const publishedRow = page.locator(".el-table__row", { hasText: "安全提醒" });
     await publishedRow.getByRole("button", { name: "撤回" }).click();
+    await page.locator(".el-message-box").getByRole("button", { name: "确定" }).click();
     await expect.poll(() => state.notices[1].publishStatus).toBe(-1);
     await expect(publishedRow).toContainText("已撤回");
 

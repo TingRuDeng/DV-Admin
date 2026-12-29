@@ -48,12 +48,13 @@ import type { LayoutOption } from "./types";
 const { t } = useI18n();
 const settingsStore = useSettingsStore();
 
-const layoutOptions: LayoutOption[] = [
+// 语言切换后需要重新求值，避免设置面板保留旧语言文案
+const layoutOptions = computed<LayoutOption[]>(() => [
   { value: LayoutMode.LEFT, label: t("settings.leftLayout"), className: "left" },
   { value: LayoutMode.TOP, label: t("settings.topLayout"), className: "top" },
   { value: LayoutMode.MIX, label: t("settings.mixLayout"), className: "mix" },
   { value: LayoutMode.DOUBLE, label: t("settings.doubleLayout"), className: "double" },
-];
+]);
 
 function handleLayoutChange(layout: LayoutMode) {
   if (settingsStore.layout === layout) return;

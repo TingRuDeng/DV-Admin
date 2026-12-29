@@ -4,6 +4,7 @@
     :title="title"
     :size="size"
     :append-to-body="appendToBody"
+    :close-on-click-modal="closeOnClickModal"
     class="ff-drawer"
     v-bind="drawerAttrs"
     @close="handleClose"
@@ -47,6 +48,7 @@ const props = withDefaults(
     showFooter?: boolean;
     showConfirmButton?: boolean;
     showCancelButton?: boolean;
+    closeOnClickModal?: boolean;
     confirmText?: string;
     cancelText?: string;
     drawerAttrs?: Partial<DrawerProps>;
@@ -59,6 +61,7 @@ const props = withDefaults(
     showFooter: true,
     showConfirmButton: true,
     showCancelButton: true,
+    closeOnClickModal: false,
     confirmText: "确 定",
     cancelText: "取 消",
     drawerAttrs: () => ({}),

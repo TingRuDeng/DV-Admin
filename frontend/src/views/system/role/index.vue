@@ -109,7 +109,7 @@
                   :loading="loading"
                   :disabled="loading"
                   size="small"
-                  @click="handleDelete(scope.row.id)"
+                  @click="handleDelete(scope.row)"
                 >
                   删除
                 </el-button>
@@ -219,17 +219,21 @@ function presentBatchDeleteResult(result: BatchDeleteResult) {
   batchDeleteResultDialogRef.value?.open(result);
 }
 
-// 删除角色
-function handleDelete(roleId?: number) {
-  const roleIds = roleId !== undefined ? [roleId] : ids.value;
+// 删除角色：传入行时只删该角色，否则删除勾选角色
+function handleDelete(row?: RolePageVO) {
+  const roleIds = row?.id ? [Number(row.id)] : ids.value;
   if (roleIds.length === 0) {
     ElMessage.warning("请勾选删除项");
     return;
   }
 
+  const confirmMessage = row?.id
+    ? `确认删除角色「${row.name ?? row.id}」？该操作不可撤销。`
+    : `确认删除已选中的 ${roleIds.length} 个角色？该操作不可撤销。`;
+
   void runExclusive(loading, async () => {
     try {
-      await ElMessageBox.confirm("确认删除已选中的角色? 该操作不可撤销。", "警告", {
+      await ElMessageBox.confirm(confirmMessage, "警告", {
         confirmButtonText: "确定",
         cancelButtonText: "取消",
         type: "warning",

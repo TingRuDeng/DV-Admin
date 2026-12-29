@@ -4,10 +4,16 @@
       <el-descriptions-item label="用户名">
         {{ profile.username }}
         <AppIcon
-          :name="profile.gender === 1 ? 'mars' : 'venus'"
+          v-if="profile.gender === 1"
+          name="mars"
           :size="16"
-          class="ff-profile-gender"
-          :class="profile.gender === 1 ? 'male' : 'female'"
+          class="ff-profile-gender male"
+        />
+        <AppIcon
+          v-else-if="profile.gender === 2"
+          name="venus"
+          :size="16"
+          class="ff-profile-gender female"
         />
       </el-descriptions-item>
       <el-descriptions-item label="手机号码">

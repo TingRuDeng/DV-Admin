@@ -1,5 +1,5 @@
 <template>
-  <div class="error-page" role="main">
+  <div class="error-page">
     <div class="error-page__visual" aria-hidden="true">
       <img src="@/assets/images/404.svg" alt="" class="error-page__image" />
     </div>
@@ -27,72 +27,5 @@ const back = () => router.push("/");
 </script>
 
 <style lang="scss" scoped>
-.error-page {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3rem;
-  align-items: center;
-  justify-content: center;
-  min-height: 100%;
-  padding: 4rem var(--ff-shell-gutter);
-}
-
-.error-page__visual {
-  flex: 0 1 420px;
-}
-
-.error-page__image {
-  width: 100%;
-  max-width: 420px;
-  animation: ff-panel-enter 0.6s var(--ff-ease-out) backwards;
-}
-
-.error-page__content {
-  flex: 0 1 340px;
-  animation: ff-panel-enter 0.6s var(--ff-ease-out) 80ms backwards;
-}
-
-.error-page__code {
-  margin: 0 0 0.5rem;
-  font-size: 4.5rem;
-  font-weight: 800;
-  line-height: 1;
-  color: transparent;
-  letter-spacing: -0.03em;
-  background: var(--ff-iri);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-.error-page__title {
-  margin: 0 0 0.75rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--ff-color-text-primary);
-}
-
-.error-page__desc {
-  margin: 0 0 2rem;
-  font-size: 0.9375rem;
-  line-height: 1.7;
-  color: var(--ff-color-text-secondary);
-}
-
-.error-page__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-
-.error-page__btn {
-  gap: 6px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .error-page__image,
-  .error-page__content {
-    opacity: 1;
-    animation: none;
-  }
-}
+@use "./error-page";
 </style>

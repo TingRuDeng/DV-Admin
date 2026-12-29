@@ -43,7 +43,6 @@
           children: 'children',
           hasChildren: 'hasChildren',
         }"
-        @row-click="handleRowClick"
       >
         <template #default>
           <el-table-column label="菜单名称" min-width="170">
@@ -209,9 +208,6 @@ const loading = ref(false);
 // 查询参数
 const queryParams = reactive<MenuQuery>({});
 
-// 选择表格的行菜单ID
-const selectedMenuId = ref<string | undefined>();
-
 const requestTableData = createListRequest<MenuQuery, MenuVO>(MenuAPI.getList);
 
 // 查询菜单
@@ -223,11 +219,6 @@ function handleQuery() {
 function handleResetQuery() {
   queryFormRef.value?.resetFields();
   tableRef.value?.reload(true);
-}
-
-// 行点击事件
-function handleRowClick(row: MenuVO) {
-  selectedMenuId.value = row.id;
 }
 
 /**

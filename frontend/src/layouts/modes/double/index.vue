@@ -45,7 +45,7 @@
       :class="{ hasTagsView: isShowTagsView, 'layout__main--with-panel': isPanelVisible }"
       class="layout__main"
     >
-      <NavBar />
+      <NavBar :show-hamburger="hasTopSubMenus" />
       <TagsView v-if="isShowTagsView" />
       <AppMain />
     </div>
@@ -86,9 +86,8 @@ const activeTopMenu = computed(() =>
   routes.value.find((item) => item.path === activeTopMenuPath.value)
 );
 // 顶栏的折叠按钮收起第二列；只有一个可见子菜单的一级菜单直接当叶子，不显示第二列
-const isPanelVisible = computed(
-  () => isSidebarOpen.value && !!activeTopMenu.value && hasSubMenus(activeTopMenu.value)
-);
+const hasTopSubMenus = computed(() => !!activeTopMenu.value && hasSubMenus(activeTopMenu.value));
+const isPanelVisible = computed(() => isSidebarOpen.value && hasTopSubMenus.value);
 const panelTitle = computed(() => translateRouteTitle(activeTopMenu.value?.meta?.title));
 </script>
 

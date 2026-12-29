@@ -3,10 +3,11 @@
     type="button"
     class="navbar-icon-button"
     :aria-label="t(isFullscreen ? 'navbar.exitFullscreen' : 'navbar.enterFullscreen')"
+    :title="t(isFullscreen ? 'navbar.exitFullscreen' : 'navbar.enterFullscreen')"
     :aria-pressed="isFullscreen"
     @click="toggle"
   >
-    <AppIcon :name="isFullscreen ? 'minimize' : 'maximize'" :size="17" />
+    <AppIcon :name="isFullscreen ? 'exit-fullscreen' : 'fullscreen'" :size="17" />
   </button>
 </template>
 

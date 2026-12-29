@@ -52,12 +52,10 @@ describe("单点登录入口", () => {
     expect(isOidcEnabled({})).toBe(false);
   });
 
-  it("未开启时显示置灰按钮（不可点击）", () => {
+  it("未开启时不渲染入口", () => {
     vi.stubEnv("VITE_OIDC_ENABLED", "false");
     const wrapper = renderButton();
-    // 按钮仍然渲染，但处于 disabled 状态
-    expect(wrapper.find("button").exists()).toBe(true);
-    expect(wrapper.find("button").attributes("disabled")).toBeDefined();
+    expect(wrapper.find("button").exists()).toBe(false);
   });
 
   it("按钮文字优先使用环境变量，默认使用 i18n 文案", () => {
